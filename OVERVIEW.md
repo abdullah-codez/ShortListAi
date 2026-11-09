@@ -7,9 +7,9 @@
 
 ## 📌 Executive Summary
 
-**ShortListAI** is a full-stack, AI-orchestrated resume intelligence platform that bridges the gap between candidate experience and job descriptions. Instead of relying on brittle, direct LLM-to-LaTeX prompts that hallucinate facts or break formatting, ShortListAI employs a **deterministic, multi-agent pipeline centered around an Abstract Syntax Tree (AST)**.
+**ShortListAI** is a full-stack, AI-orchestrated resume intelligence platform that bridges the gap between candidate experience and job descriptions. Instead of relying on brittle, direct LLM-to-LaTeX prompts that hallucinate qualifications or produce broken code, ShortListAI employs a **deterministic, multi-agent pipeline centered around an Abstract Syntax Tree (AST)**.
 
-The platform extracts candidate information, analyzes the target job description, optimizes bullet points using proven engineering formulas (STAR and Google XYZ), enforces strict ATS formatting rules, and compiles pixel-perfect PDFs using an embedded, standalone LaTeX compiler (**Tectonic**). Candidates then refine their resume in a **Live Interactive Studio** featuring a side-by-side structured form editor and real-time PDF preview.
+The platform extracts candidate information, analyzes the target job description, optimizes bullet points using proven engineering formulas (STAR and Google XYZ), enforces strict ATS formatting rules, and compiles pixel-perfect PDFs using an embedded, standalone LaTeX compiler (**Tectonic**). Candidates then inspect and refine their tailored resume in a **Live Interactive Studio** featuring a side-by-side structured form editor and real-time PDF preview.
 
 ---
 
@@ -17,10 +17,11 @@ The platform extracts candidate information, analyzes the target job description
 
 | Common AI Resume Flaws | How ShortListAI Solves It |
 |---|---|
-| **Hallucinated Skills & Roles** | Strict grounded parsing. Skills are only extracted from verified background or adjacent technologies explicitly selected by the user. |
+| **Hallucinated Skills & Roles** | **Strict Grounded Parsing**. Skills are only extracted from verified background or adjacent technologies explicitly selected by the user. |
 | **Arbitrary Content Deletion** | **100% Content Preservation**. The engine never drops or truncates projects, jobs, or sections to force a 1-page fit. |
-| **Broken LaTeX Code** | **Zero LLM-generated LaTeX**. The LLM produces clean JSON AST models; rendering is 100% deterministic via Jinja2 templates and local Tectonic compilation. |
-| **Parsing Rejection by ATS** | Strict single-column hierarchy, standard headings, no tables/graphics/multi-column columns, and ATS glyph mapping (`glyphtounicode`). |
+| **Broken LaTeX Code** | **Zero LLM-Generated LaTeX**. LLMs only produce structured JSON AST models; rendering is 100% deterministic via Jinja2 templates and local Tectonic compilation. |
+| **Parsing Rejection by ATS** | Strict single-column hierarchy, standard headings, no tables/graphics/multi-column layouts, and ATS glyph mapping (`glyphtounicode`). |
+| **Dead Project Titles** | **Interactive Hyperlinks**. Project titles automatically become clickable links in the compiled PDF and `.tex` source when a repository or demo link is provided. |
 | **Clunky Download-Only UX** | **Live Interactive Studio** with instant split-screen editing, drag/arrow section reordering, live multi-page PDF preview, and independent scrolling. |
 
 ---
@@ -43,26 +44,31 @@ The platform extracts candidate information, analyzes the target job description
   - Flags missing metrics with non-destructive `[X%]` placeholders for candidate review.
 - **Aggressive (Maximum Keyword Match)**:
   - Includes closely related adjacent technologies (e.g., Kubernetes if Docker experience exists).
-  - Maximizes ATS filter pass rates while generating explicit interview-preparation notes.
+  - Maximizes ATS filter pass rates while generating strategic interview-preparation notes.
 
 ### 4. Interactive Live Studio & Form Editor
-- **Split-Screen Studio**: Left pane form editor + right pane live PDF rendering.
+- **Split-Screen Studio**: Left pane form editor + right pane live PDF rendering with toggleable Split, Editor-only, and Preview-only view modes.
 - **Full Section Control**: Reorder any section, job, project, or bullet point up and down with instant feedback.
 - **Dynamic Section Support**:
   - Contact Information (email, phone, location, LinkedIn, GitHub, portfolio, clearances).
   - Professional Summary (toggleable).
   - Work Experience & Job Subheadings.
   - Technical Skills (categorized or linear).
-  - Projects (technologies, live links, date ranges).
+  - Projects (technologies, live links, date ranges, and clickable title hyperlinks).
   - Education (degrees, GPA, coursework).
   - Certifications (side-by-side title and issuing body formatting).
   - Publications, Awards & Achievements, Leadership & Volunteering.
   - Custom Sections (add any user-defined section with clean formatting).
 - **Independent Scroll & Zoom Controls**: Right-side preview container scrolls independently with responsive zoom (60% to 160%).
-- **Live Re-Rendering**: Automatic recompile on edit or manual click with instant high-resolution page bitmaps rendered via `pypdfium2`.
+- **Live Re-Rendering**: Automatic debounced recompile on edit or manual click with instant high-resolution page bitmaps rendered via `pypdfium2`.
 - **One-Click Exports**: Direct download of compiled ATS-compliant **PDF** and raw **LaTeX (.tex)** source.
 
-### 5. Automated Deterministic Quality Linter
+### 5. Strategic Tailoring Insights & Action Items
+- Distinct high-priority callout banner directly within the studio.
+- Summarizes role-aligned skills injected during Aggressive mode with discrete **Interview Prep** tags.
+- Highlights unquantified bullets with **`[X%]`** placeholders to prompt candidates to enter real impact metrics before exporting.
+
+### 6. Automated Deterministic Quality Linter
 - **Active Verb Enforcement**: Replaces weak verbs with high-impact engineering verbs.
 - **Grammar & Cleanliness**: Strips trailing periods from bullet lists, removes personal pronouns (*I, my, we*), and normalizes technology spelling (e.g., *React.js*, *Node.js*, *PostgreSQL*).
 - **ATS Scoring**: Real-time evaluation score reflecting parsing readiness and bullet strength.
@@ -88,19 +94,20 @@ The platform extracts candidate information, analyzes the target job description
          ▼                                   ▼
 ┌──────────────────┐               ┌──────────────────┐
 │  AI ORCHESTRATOR │               │ DETERMINISTIC    │
-│  OpenRouter      │               │ COMPILER         │
-│  (Nemotron)      │               │ Jinja2 Templates │
-│  Groq (Failover) │               │ Standalone       │
-│  OpenAI / Gemini │               │ Tectonic Engine  │
+│  Groq (Fast)     │               │ COMPILER         │
+│  OpenRouter      │               │ Jinja2 Templates │
+│  DeepSeek/OpenAI │               │ Standalone       │
+│  Auto-Failover   │               │ Tectonic Engine  │
 └──────────────────┘               └──────────────────┘
 ```
 
 ### Frontend
 - **Framework**: [React 18](https://react.dev/) with [TypeScript](https://www.typescriptlang.org/)
 - **Bundler & Dev Server**: [Vite 5](https://vitejs.dev/)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/) with a dark, high-contrast palette (`#1b1a17`, `#21201d`, `#81b64c`)
+- **Styling**: [Tailwind CSS](https://tailwindcss.com/) with a tactile Chess.com-inspired dark aesthetic (`#1b1a17` canvas, `#262522` panels, `#21201d` cards, `#81b64c` green accents with 3D drop-shadows)
 - **Icons**: [Lucide React](https://lucide.dev/)
-- **State & Live Updates**: Real-time WebSocket connection for background job status + reactive state synchronization
+- **Progress Animation**: Two-phase engaging loader (smooth fast-start to 75% in 5.5s, asymptotic crawl to 94%, glowing progress head, and track shimmer sweep)
+- **State & Live Updates**: Real-time WebSocket connection for background job status with fallback polling
 
 ### Backend
 - **Framework**: [FastAPI](https://fastapi.tiangolo.com/) (Asynchronous Python 3.10+)
@@ -111,16 +118,20 @@ The platform extracts candidate information, analyzes the target job description
 - **Templating**: [Jinja2](https://jinja.palletsprojects.com/)
 
 ### LLM Orchestration & Failover
-- **Primary Provider**: OpenRouter (`nvidia/nemotron-3.5-lightning:free` / `nvidia/nemotron-3-ultra-550b-a55b:free`)
-- **Secondary Failover**: Groq (`qwen/qwen3.8-27b`, `openai/gpt-oss-120b`, `llama-3.3-70b-versatile`)
+- **Priority Order**:
+  1. **Groq**: High-throughput sub-second inference (`qwen/qwen3.8-27b`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`)
+  2. **OpenRouter**: Secondary fallback (`nvidia/nemotron-3.5-lightning:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`)
+  3. **DeepSeek**: `deepseek-chat`
+  4. **OpenAI**: `gpt-4o-mini`
+  5. **Deterministic Fallback Engine**: Pure regex and rule-based fallback if remote APIs are exhausted
 - **Safety Mechanisms**:
-  - Automatic exponential backoff and rate-limit regex parsing.
-  - Per-request output token capping (`max_tokens=900`) to prevent OTPM admission rejection.
-  - Request pacing delays between pipeline stages to eliminate concurrency spikes.
+  - Automatic retry window detection on HTTP 429 (`try again in Xs`).
+  - Output token capping (`max_tokens=900`) to prevent OTPM admission rejection on free tiers.
+  - Inter-call pacing delays (`0.3s`) to prevent burst rate-limits.
 
 ### Storage & Database
 - **Local Storage**: Job outputs, PDFs, `.tex` files, and rendered PNG page previews saved under `storage/outputs/<job_id>/`.
-- **Database**: In-memory database with pluggable [Supabase](https://supabase.com/) client support for session tracking, generation limits, and feedback storage.
+- **Database**: Dual-mode database service with local in-memory storage and pluggable [Supabase](https://supabase.com/) client support for session tracking, generation limits, and feedback storage.
 
 ---
 
@@ -161,6 +172,33 @@ flowchart TD
 
 ---
 
+## 🤖 Agent Architecture & API Call Economics
+
+The pipeline executes through **5 specialized agents**. To prevent unpredictable latency and cost, LLM calls are strictly bounded and partitioned:
+
+| Agent | File | Purpose | Execution Mode | API Calls (Happy Path) |
+| :--- | :--- | :--- | :---: | :---: |
+| **Agent 1: Parser** | `agent1_parser.py` | Extracts resume text into a strongly typed `ResumeAST`. Runs a deterministic regex parser first, then an LLM call for high-fidelity extraction. | Hybrid (Deterministic + LLM) | **1 Call** |
+| **Agent 2: JD Analyzer** | `agent2_jd_analyzer.py` | Analyzes job description requirements, role level, domain keywords, and high-impact ATS keywords. | LLM with Deterministic Fallback | **1 Call** |
+| **Agent 3: Strategist** | `agent3_strategist.py` | Semantic keyword overlap scoring, experience/project ranking, YoE section ordering, and safe skill adjacency mapping. | **100% Deterministic** | **0 Calls** |
+| **Agent 4: Bullet Rewriter** | `agent4_rewriter.py` | Rewrites bullets into active Google XYZ format. Batches bullets per job and per project to minimize network requests. | LLM with Deterministic Fallback | **$N_{\text{jobs}} + N_{\text{projects}}$ Calls** |
+| **Agent 5: ATS Linter** | `agent5_linter.py` | r/EngineeringResumes rules, removes weak verbs/pronouns/forbidden soft skills, standardizes spellings, and calculates ATS score. | **100% Deterministic** | **0 Calls** |
+| **Page Budget Engine** | `page_budget.py` | Calculates vertical line heights and enforces strict 1-page or 2-page document limits. | **Deterministic Math** | **0 Calls** |
+| **LaTeX Renderer** | `latex_renderer.py` | Generates `.tex` from AST and compiles PDF via embedded Tectonic compiler. | **Local Binary Execution** | **0 Calls** |
+
+### API Call Scaling Formula
+
+$$\mathbf{\text{Total Pipeline API Calls} = 2 + N_{\text{jobs with bullets}} + N_{\text{projects with bullets}}}$$
+
+* **Entry-Level / Student Resume (1 job, 2 projects)**: $2 + 1 + 2 = \mathbf{5 \text{ calls}}$
+* **Mid-Level Engineer (2 jobs, 3 projects)**: $2 + 2 + 3 = \mathbf{7 \text{ calls}}$
+* **Senior Engineer (5 jobs, 3 projects)**: $2 + 5 + 3 = \mathbf{10 \text{ calls}}$
+
+> [!NOTE]
+> Document difficulty or page count does **not** increase the number of API calls for Agent 1 or Agent 2. Only the number of discrete work experience and project entries affects total calls.
+
+---
+
 ## 🔄 End-to-End Execution Stages
 
 1. **Ingestion & AST Construction**:
@@ -174,7 +212,7 @@ flowchart TD
 5. **Quality & ATS Linting**:
    Applies deterministic formatting rules (verifying action verbs, removing pronouns, fixing technology capitalization, eliminating trailing periods).
 6. **Deterministic LaTeX Rendering**:
-   Passes sanitized AST to Jinja2, escaping all special characters (`&`, `%`, `$`, `#`, `_`, `{`, `}`) and assembling a single-column LaTeX document.
+   Passes sanitized AST to Jinja2, escaping all special characters (`&`, `%`, `$`, `#`, `_`, `{`, `}`) and assembling a single-column LaTeX document with clickable project hyperlinks.
 7. **On-Premise PDF Compilation**:
    Tectonic executes locally to produce an artifact PDF without external LaTeX web service dependencies.
 8. **Live Studio Interactive Loop**:
@@ -185,7 +223,7 @@ flowchart TD
 ## 📁 Repository Directory Structure
 
 ```
-ATS_Resume/
+ShortListAi/
 ├── backend/
 │   ├── agents/                   # Multi-agent AI logic
 │   │   ├── agent1_parser.py      # Extracts resume into AST
@@ -194,32 +232,35 @@ ATS_Resume/
 │   │   ├── agent4_rewriter.py    # Bullet rewriting (STAR / XYZ)
 │   │   ├── agent5_linter.py      # Deterministic quality & grammar rules
 │   │   └── llm_client.py         # Multi-provider client with auto-failover
-│   ├── bin/
-│   │   └── tectonic.exe          # Standalone on-premise LaTeX compiler
+│   ├── bin/                      # Auto-downloaded compiler binaries (ignored in git)
 │   ├── db/
 │   │   └── supabase_client.py    # Session management & feedback storage
 │   ├── renderer/
-│   │   ├── latex_escaper.py      # Deep AST LaTeX sanitizer
+│   │   ├── latex_escaper.py      # Deep AST LaTeX sanitizer & URL escaper
 │   │   ├── latex_renderer.py     # Tectonic & pdflatex compiler wrapper
 │   │   ├── page_budget.py        # 1-to-2 page length budget manager
 │   │   └── templates/
-│   │       └── resume.tex.j2     # Master Jinja2 LaTeX template
+│   │       └── resume.tex.j2     # Master Jinja2 LaTeX template with \href links
 │   ├── schemas/
+│   │   ├── jd.py                 # Job description analysis models
 │   │   ├── job.py                # Job lifecycle & pipeline schemas
 │   │   └── resume.py             # ResumeAST data contract
 │   ├── config.py                 # Environment settings & directory paths
 │   ├── main.py                   # FastAPI REST routes & WebSockets
-│   └── pipeline.py               # Asynchronous pipeline orchestrator
+│   ├── pipeline.py               # Asynchronous pipeline orchestrator
+│   └── requirements.txt          # Python dependencies
 ├── frontend/
 │   ├── public/                   # Static assets, logos, and favicons
 │   │   ├── app-icon.png          # High-resolution brand emblem
-│   │   └── favicon.ico           # Multi-resolution browser favicon
+│   │   ├── favicon.ico           # Multi-resolution browser favicon
+│   │   └── images/
+│   │       └── shortlisted-hero.jpg # Hero landscape illustration
 │   ├── src/
 │   │   ├── components/wizard/
 │   │   │   ├── FeedbackGate.tsx  # Daily generation quota & feedback form
 │   │   │   ├── ResumeEditor.tsx  # Dynamic form editor with drag/arrow ordering
 │   │   │   ├── ResumePreview.tsx # Live multi-page PDF preview & zoom engine
-│   │   │   ├── StepResult.tsx    # Split-screen studio container
+│   │   │   ├── StepResult.tsx    # Split-screen studio & insights banner
 │   │   │   └── StepStretch.tsx   # Tailoring intensity strategy selector
 │   │   ├── lib/
 │   │   │   └── api.ts            # Client API bindings & TypeScript types
@@ -229,14 +270,19 @@ ATS_Resume/
 │   ├── index.html                # HTML entry point with favicon links
 │   ├── package.json              # Frontend dependencies
 │   ├── tsconfig.json             # TypeScript compiler settings
-│   └── vite.config.ts            # Vite configuration
+│   └── vite.config.ts            # Vite configuration with WebSocket proxy
 ├── storage/                      # Local filesystem storage
 │   ├── outputs/                  # Compiled PDFs, .tex files, and page PNGs
 │   ├── temp/                     # Ephemeral extraction scratch space
 │   └── uploads/                  # Raw user-uploaded resume documents
+├── .env.example                  # Template for environment configuration
+├── .gitignore                    # Git exclusion rules
+├── ATS.md                        # Applicant Tracking System parsing guidelines
 ├── GUIDELINES.md                 # r/EngineeringResumes knowledge base & rules
 ├── MANUAL_TEST.md                # Verification test plans and scenarios
-└── OVERVIEW.md                   # System documentation & architectural reference
+├── README.md                     # GitHub landing page & quickstart
+├── TEMPLATE.md                   # LaTeX resume template documentation
+└── OVERVIEW.md                   # This comprehensive technical manual
 ```
 
 ---
@@ -246,35 +292,44 @@ ATS_Resume/
 ### Prerequisites
 - **Python**: Version 3.10 or higher
 - **Node.js**: Version 18 or higher (with npm)
-- **API Keys**: At least one LLM key (OpenRouter, Groq, or OpenAI)
+- **API Keys**: At least one LLM key (Groq, OpenRouter, or OpenAI)
 
 ### 1. Environment Configuration
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` in the project root:
 ```env
+# Primary LLM API Keys
+GROQ_API_KEY=your_groq_api_key_here
 OPENROUTER_API_KEY=your_openrouter_key_here
 OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
 
 # Optional failover keys
-GROQ_API_KEY=your_groq_key_here
 OPENAI_API_KEY=your_openai_key_here
+DEEPSEEK_API_KEY=your_deepseek_key_here
 
-# Daily usage limit
+# Daily usage limit for beta users
 BETA_MAX_GENERATIONS=2
 ```
 
 ### 2. Backend Setup
 ```bash
+# Create and activate virtual environment
+python -m venv venv
+# Windows:
+.\venv\Scripts\activate
+# Linux/macOS:
+source venv/bin/activate
+
 # Install Python dependencies
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 
 # Start FastAPI server
 uvicorn backend.main:app --reload --port 8000
 ```
-The API documentation will be available at `http://localhost:8000/docs`.
+The interactive API documentation is available at `http://localhost:8000/docs`.
 
 ### 3. Frontend Setup
 ```bash
-# Navigate to frontend directory
+# In a separate terminal
 cd frontend
 
 # Install dependencies
@@ -293,4 +348,3 @@ Open `http://localhost:5173` in your browser.
 - **Core Formatting Standards**: Grounded in the [r/EngineeringResumes Community Wiki](https://old.reddit.com/r/EngineeringResumes/wiki/index) and Jake Gutierrez's MIT LaTeX Architecture.
 
 *© 2026 ShortListAI. All Rights Reserved.*
-
