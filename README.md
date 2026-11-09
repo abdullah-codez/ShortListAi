@@ -94,3 +94,4 @@ Visit `http://localhost:5173` to start tailoring resumes!
 
 ## 📄 License
 MIT License.
+

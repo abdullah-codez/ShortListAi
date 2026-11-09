@@ -11,7 +11,16 @@ from backend.config import settings
 logger = logging.getLogger(__name__)
 
 # Timeout per LLM call (seconds)
-DEFAULT_TIMEOUT = 12.0
+DEFAULT_TIMEOUT = 90.0
+
+MODEL_ALIASES = {
+    "deepseek-v4.1-flash-1017": "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek-v4-pro-0813": "deepseek/deepseek-v4-pro-0813",
+    "deepseek-v4-pro": "deepseek/deepseek-v4-pro-0813",
+    "deepseek/deepseek-v4.1-flash-1017": "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek/deepseek-v4-pro-0813": "deepseek/deepseek-v4-pro-0813",
+}
 
 
 def _extract_json(raw: str) -> Optional[Dict[str, Any]]:
@@ -35,6 +44,25 @@ def _extract_json(raw: str) -> Optional[Dict[str, Any]]:
     except json.JSONDecodeError:
         pass
 
+    # Helper to strip single-line // comments (preserving http:// and https://)
+    def clean_comments_and_trailing(text: str) -> str:
+        lines = []
+        for line in text.splitlines():
+            idx = line.find("//")
+            if idx != -1:
+                prefix = line[:idx]
+                if prefix.count('"') % 2 == 0 and not prefix.endswith(":"):
+                    line = prefix
+            lines.append(line)
+        cleaned = "\n".join(lines)
+        return re.sub(r',\s*([\}\]])', r'\1', cleaned)
+
+    # Clean comments and trailing commas
+    try:
+        return json.loads(clean_comments_and_trailing(s))
+    except json.JSONDecodeError:
+        pass
+
     # Find outermost { ... } block
     start = s.find('{')
     end = s.rfind('}')
@@ -43,9 +71,8 @@ def _extract_json(raw: str) -> Optional[Dict[str, Any]]:
         try:
             return json.loads(candidate)
         except json.JSONDecodeError:
-            cleaned = re.sub(r',\s*([\}\]])', r'\1', candidate)
             try:
-                return json.loads(cleaned)
+                return json.loads(clean_comments_and_trailing(candidate))
             except json.JSONDecodeError:
                 pass
 
@@ -62,12 +89,8 @@ class ProviderConfig:
 
 class LLMGateway:
     """
-    Resilient Multi-Provider LLM Gateway with Automatic Instant Failover.
-    Supported upstream providers in priority order:
-    1. OpenRouter (nvidia/nemotron-3.5-lightning:free, nvidia/nemotron-3-ultra-550b-a55b:free)
-    2. Groq (qwen/qwen3.8-27b, openai/gpt-oss-120b, openai/gpt-oss-20b with auto-wait & retry)
-    3. DeepSeek / OpenAI (If configured)
-    4. Deterministic engine fallback (if all remote providers are unavailable)
+    LLM Gateway supporting exact model routing for DeepSeek models
+    via OpenRouter and direct DeepSeek endpoints.
     """
 
     def __init__(self):
@@ -79,23 +102,7 @@ class LLMGateway:
     def _init_providers(self):
         self.providers = []
 
-        # 1. Groq (High throughput, sub-second inference)
-        if settings.GROQ_API_KEY:
-            try:
-                groq_client = OpenAI(
-                    base_url="https://api.groq.com/openai/v1",
-                    api_key=settings.GROQ_API_KEY,
-                    timeout=10.0,
-                    max_retries=0,
-                )
-                self.providers.append(ProviderConfig("groq-qwen", groq_client, "qwen/qwen3.8-27b"))
-                self.providers.append(ProviderConfig("groq-120b", groq_client, "openai/gpt-oss-120b"))
-                self.providers.append(ProviderConfig("groq-20b", groq_client, "openai/gpt-oss-20b"))
-                logger.info("Configured Groq providers (qwen/qwen3.8-27b, openai/gpt-oss-120b, openai/gpt-oss-20b)")
-            except Exception as e:
-                logger.warning(f"Failed to configure Groq: {e}")
-
-        # 2. OpenRouter (Secondary fallback with fast timeout)
+        # 1. OpenRouter (Primary host for DeepSeek-V4.1-Flash-1017 and DeepSeek-V4-Pro-0813)
         if settings.OPENROUTER_API_KEY:
             try:
                 or_client = OpenAI(
@@ -104,13 +111,12 @@ class LLMGateway:
                     timeout=DEFAULT_TIMEOUT,
                     max_retries=0,
                 )
-                primary_model = settings.OPENROUTER_MODEL or "nvidia/nemotron-3.5-lightning:free"
-                self.providers.append(ProviderConfig("openrouter-primary", or_client, primary_model))
-                logger.info(f"Configured OpenRouter provider (primary: {primary_model})")
+                self.providers.append(ProviderConfig("openrouter", or_client, "deepseek/deepseek-v4.1-flash-1017"))
+                logger.info("Configured OpenRouter provider for DeepSeek models")
             except Exception as e:
                 logger.warning(f"Failed to configure OpenRouter: {e}")
 
-        # 3. DeepSeek
+        # 2. DeepSeek Direct API (if configured)
         if settings.DEEPSEEK_API_KEY:
             try:
                 ds_client = OpenAI(
@@ -119,12 +125,26 @@ class LLMGateway:
                     timeout=DEFAULT_TIMEOUT,
                     max_retries=0,
                 )
-                self.providers.append(ProviderConfig("deepseek", ds_client, "deepseek-chat"))
-                logger.info("Configured DeepSeek provider")
+                self.providers.append(ProviderConfig("deepseek-direct", ds_client, "deepseek-chat"))
+                logger.info("Configured direct DeepSeek provider")
             except Exception as e:
-                logger.warning(f"Failed to configure DeepSeek: {e}")
+                logger.warning(f"Failed to configure DeepSeek direct: {e}")
 
-        # 4. OpenAI
+        # 3. Groq (for general fallback)
+        if settings.GROQ_API_KEY:
+            try:
+                groq_client = OpenAI(
+                    base_url="https://api.groq.com/openai/v1",
+                    api_key=settings.GROQ_API_KEY,
+                    timeout=30.0,
+                    max_retries=0,
+                )
+                self.providers.append(ProviderConfig("groq", groq_client, "openai/gpt-oss-120b"))
+                logger.info("Configured Groq provider")
+            except Exception as e:
+                logger.warning(f"Failed to configure Groq: {e}")
+
+        # 4. OpenAI (if configured)
         if settings.OPENAI_API_KEY:
             try:
                 oa_client = OpenAI(
@@ -145,12 +165,16 @@ class LLMGateway:
         system_prompt: str,
         user_prompt: str,
         model: Optional[str] = None,
+        max_tokens: int = 4000,
         timeout: float = DEFAULT_TIMEOUT,
     ) -> Optional[Dict[str, Any]]:
         """
-        Executes a structured JSON completion across configured providers with instant failover.
-        Includes request rate pacing and short-duration auto-wait retry on rate limits.
-        Returns parsed dictionary or None if all providers fail or are rate-limited.
+        Executes a structured JSON completion targeting the exact model requested.
+        Enforces:
+        - Exact model routing for DeepSeek models
+        - Explicit max_tokens capping to prevent OpenRouter credit-reservation failures
+        - JSON format enforcement
+        - Single retry on brief rate-limits
         """
         if not self.providers:
             self._init_providers()
@@ -158,58 +182,79 @@ class LLMGateway:
         if not self.providers:
             return None
 
-        # Enforce brief inter-call pacing to prevent burst rate-limits
+        # Enforce brief inter-call pacing
         with self._lock:
             elapsed = time.time() - self._last_call_time
-            if elapsed < 0.3:
-                time.sleep(0.3 - elapsed)
+            if elapsed < 0.2:
+                time.sleep(0.2 - elapsed)
             self._last_call_time = time.time()
 
+        # Resolve model name
+        target_model = None
+        if model:
+            target_model = MODEL_ALIASES.get(model.lower(), model)
+
+        # Find appropriate provider for target model
+        candidate_providers = []
+        if target_model and ("deepseek" in target_model.lower() or "/" in target_model):
+            # Target is a specific OpenRouter model
+            candidate_providers = [p for p in self.providers if p.name == "openrouter"]
+            if not candidate_providers and settings.DEEPSEEK_API_KEY:
+                candidate_providers = [p for p in self.providers if p.name == "deepseek-direct"]
+        else:
+            candidate_providers = self.providers
+
+        if not candidate_providers:
+            candidate_providers = self.providers
+
         now = time.time()
-        for prov in self.providers:
+        for prov in candidate_providers:
             if now < prov.cooldown_until:
                 continue
 
-            target_model = model if (model and "openrouter" in prov.name) else prov.default_model
+            active_model = target_model or prov.default_model
+
+            # Allocate token budget respecting OpenRouter in-flight credit limits
+            safe_tokens = min(max_tokens, 2800) if "pro" in active_model.lower() else min(max_tokens, 3500)
 
             kwargs: Dict[str, Any] = {
-                "model": target_model,
+                "model": active_model,
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
                 "temperature": 0.2,
                 "timeout": timeout,
+                "max_tokens": safe_tokens,
+                "response_format": {"type": "json_object"}
             }
-            if "gpt" in target_model.lower():
-                kwargs["response_format"] = {"type": "json_object"}
-            if prov.name.startswith("groq"):
-                # Groq on_demand tier has strict 1,000 OTPM ceiling; capping max_tokens prevents admission rejection
-                kwargs["max_tokens"] = 900
+
+            if prov.name == "openrouter":
+                # For high throughput structured extraction and strategy JSON, disable internal reasoning tokens
+                # so the entire context window is dedicated to the comprehensive structured output without token starvation.
+                kwargs["extra_body"] = {"reasoning": {"effort": "none"}}
 
             try:
+                logger.info(f"Invoking [{prov.name}] with model [{active_model}] (max_tokens={safe_tokens})...")
                 response = prov.client.chat.completions.create(**kwargs)
                 raw = response.choices[0].message.content
                 parsed = _extract_json(raw)
                 if parsed is not None:
                     return parsed
-                logger.warning(f"[{prov.name}:{target_model}] Output did not yield valid JSON. Attempting next provider...")
+                logger.warning(
+                    f"[{prov.name}:{active_model}] Output did not yield valid JSON. "
+                    f"Finish: {response.choices[0].finish_reason}. "
+                    f"Raw len: {len(raw or '')}. Preview: {repr(raw[:300] if raw else None)}"
+                )
             except RateLimitError as e:
                 err_str = str(e)
-                # OpenRouter daily exhaustion
-                if "free-models-per-day" in err_str:
-                    prov.cooldown_until = time.time() + 3600.0
-                    logger.warning(f"[{prov.name}:{target_model}] OpenRouter free daily limit reached. Failing over to next provider.")
-                    continue
-
-                # Check if provider specified a brief retry wait time (e.g. Groq 2-5s window)
                 m = re.search(r'try again in (\d+(?:\.\d+)?)s', err_str)
                 if m:
                     wait_sec = float(m.group(1))
-                    if wait_sec <= 6.0:
-                        sleep_duration = wait_sec + 0.5
-                        logger.info(f"[{prov.name}:{target_model}] Rate limit pause: waiting {sleep_duration:.1f}s for quota window reset...")
-                        time.sleep(sleep_duration)
+                    if wait_sec <= 8.0:
+                        sleep_dur = wait_sec + 1.0
+                        logger.info(f"Rate limit pause: waiting {sleep_dur:.1f}s...")
+                        time.sleep(sleep_dur)
                         try:
                             response = prov.client.chat.completions.create(**kwargs)
                             raw = response.choices[0].message.content
@@ -217,20 +262,26 @@ class LLMGateway:
                             if parsed is not None:
                                 return parsed
                         except Exception as retry_err:
-                            logger.warning(f"[{prov.name}:{target_model}] Retry after wait failed: {retry_err}. Failing over.")
-                            prov.cooldown_until = time.time() + 60.0
-                            continue
-
-                prov.cooldown_until = time.time() + 60.0
-                logger.warning(f"[{prov.name}:{target_model}] Rate limit reached (429). Failing over to next provider. Details: {e}")
-            except (APITimeoutError, APIConnectionError) as e:
-                prov.cooldown_until = time.time() + 45.0
-                logger.warning(f"[{prov.name}:{target_model}] Connection/timeout error. Failing over. Details: {e}")
+                            logger.warning(f"Retry after wait failed: {retry_err}")
+                logger.warning(f"[{prov.name}:{active_model}] Rate limit: {e}")
             except Exception as e:
-                prov.cooldown_until = time.time() + 30.0
-                logger.warning(f"[{prov.name}:{target_model}] Request error: {e}. Failing over to next provider.")
+                err_str = str(e)
+                m_afford = re.search(r'can only afford (\d+)', err_str)
+                if m_afford:
+                    affordable = int(int(m_afford.group(1)) * 0.9)
+                    logger.info(f"Credit reservation adjustment: retrying with max_tokens={affordable}...")
+                    kwargs["max_tokens"] = affordable
+                    try:
+                        response = prov.client.chat.completions.create(**kwargs)
+                        raw = response.choices[0].message.content
+                        parsed = _extract_json(raw)
+                        if parsed is not None:
+                            return parsed
+                    except Exception as retry_err:
+                        logger.warning(f"Credit retry failed: {retry_err}")
+                logger.warning(f"[{prov.name}:{active_model}] Invocation error: {e}")
 
-        logger.info("All LLM providers unavailable or exhausted. Using fast deterministic engine.")
+        logger.warning("LLM completion returned None. Calling agent fallback.")
         return None
 
 

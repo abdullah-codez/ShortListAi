@@ -142,13 +142,18 @@ flowchart TD
     User([User Ingestion]) -->|Upload Resume + Paste Job Description| API[FastAPI /jobs Endpoint]
     API --> Pipeline[Multi-Agent Pipeline]
 
-    subgraph Analysis & Transformation
-        Pipeline --> A1[Agent 1: Parser]
-        Pipeline --> A2[Agent 2: JD Analyzer]
-        A1 -->|Structured ResumeAST| A3[Agent 3: Strategist]
-        A2 -->|Keywords & Target Skills| A3
-        A3 -->|Relevance-Ranked AST| A4[Agent 4: Bullet Rewriter]
-        A4 -->|STAR/XYZ Formatted Bullets| A5[Agent 5: ATS Linter]
+    subgraph Concurrent Ingestion & Deep Analysis
+        Pipeline -->|asyncio.gather| A1[Agent 1: JD Intelligence Agent<br/>DeepSeek-V4.1-Flash-1017]
+        Pipeline -->|asyncio.gather| A2[Agent 2: Candidate 360° Profile Agent<br/>DeepSeek-V4.1-Flash-1017]
+    end
+
+    subgraph Strategic Reasoning & Writing
+        A1 -->|JD Intelligence Tree JSON| A3[Agent 3: Gap Analysis & Strategy Agent<br/>DeepSeek-V4-Pro-0813 Reasoning Model]
+        A2 -->|Candidate 360° Profile JSON| A3
+        A3 -->|Actionable Implementation Plan JSON| A4[Agent 4: Resume Writing Agent<br/>DeepSeek-V4.1-Flash-1017]
+        A1 -.->|JD Terminology & Requirements| A4
+        A2 -.->|Grounded Candidate Evidence| A4
+        A4 -->|Validated Complete ResumeAST| A5[Agent 5: ATS Linter<br/>Deterministic Rule Engine]
         A5 -->|Cleaned AST + Quality Score| PB[Page Budget Enforcer]
     end
 
@@ -172,30 +177,35 @@ flowchart TD
 
 ---
 
-## 🤖 Agent Architecture & API Call Economics
+## 🤖 Agent Architecture & Fixed-Call Economics
 
-The pipeline executes through **5 specialized agents**. To prevent unpredictable latency and cost, LLM calls are strictly bounded and partitioned:
+The pipeline executes through **4 specialized upstream LLM agents** followed by a **100% deterministic downstream verification and compilation engine**. 
 
-| Agent | File | Purpose | Execution Mode | API Calls (Happy Path) |
-| :--- | :--- | :--- | :---: | :---: |
-| **Agent 1: Parser** | `agent1_parser.py` | Extracts resume text into a strongly typed `ResumeAST`. Runs a deterministic regex parser first, then an LLM call for high-fidelity extraction. | Hybrid (Deterministic + LLM) | **1 Call** |
-| **Agent 2: JD Analyzer** | `agent2_jd_analyzer.py` | Analyzes job description requirements, role level, domain keywords, and high-impact ATS keywords. | LLM with Deterministic Fallback | **1 Call** |
-| **Agent 3: Strategist** | `agent3_strategist.py` | Semantic keyword overlap scoring, experience/project ranking, YoE section ordering, and safe skill adjacency mapping. | **100% Deterministic** | **0 Calls** |
-| **Agent 4: Bullet Rewriter** | `agent4_rewriter.py` | Rewrites bullets into active Google XYZ format. Batches bullets per job and per project to minimize network requests. | LLM with Deterministic Fallback | **$N_{\text{jobs}} + N_{\text{projects}}$ Calls** |
-| **Agent 5: ATS Linter** | `agent5_linter.py` | r/EngineeringResumes rules, removes weak verbs/pronouns/forbidden soft skills, standardizes spellings, and calculates ATS score. | **100% Deterministic** | **0 Calls** |
-| **Page Budget Engine** | `page_budget.py` | Calculates vertical line heights and enforces strict 1-page or 2-page document limits. | **Deterministic Math** | **0 Calls** |
-| **LaTeX Renderer** | `latex_renderer.py` | Generates `.tex` from AST and compiles PDF via embedded Tectonic compiler. | **Local Binary Execution** | **0 Calls** |
+To guarantee predictable latency, strict cost bounds, and zero token starvation, the architecture enforces **exactly 4 LLM API calls per resume generation** regardless of resume length, complexity, or number of jobs/projects:
 
-### API Call Scaling Formula
+| Agent | File | Assigned Model | Primary Purpose | API Calls |
+| :--- | :--- | :--- | :--- | :---: |
+| **Agent 1: JD Intelligence** | `agent1_jd_intelligence.py` | `DeepSeek-V4.1-Flash-1017` | Extracts hierarchical job requirements, technical domains, mandatory vs. preferred skills, explicit vs. implied competencies, and seniority expectations. | **Exactly 1 Call** |
+| **Agent 2: Candidate 360° Profile** | `agent2_candidate_profile.py` | `DeepSeek-V4.1-Flash-1017` | Multi-tier text extraction (PDF/DOCX/TXT), deep sentence-level decomposition (action, object, technologies, purpose, domain, metrics), and verified skill-evidence mapping. | **Exactly 1 Call** |
+| **Agent 3: Gap Analysis & Strategy** | `agent3_gap_analysis.py` | `DeepSeek-V4-Pro-0813` | Deep technical reasoning comparing JD requirements vs. candidate evidence. Synthesizes rephrasing strategy, adjacent skills (Aggressive mode only), [X%] placeholders, and actionable implementation plan. **Does not write resume bullets.** | **Exactly 1 Call** |
+| **Agent 4: Resume Writer** | `agent4_resume_writer.py` | `DeepSeek-V4.1-Flash-1017` | Executes the Agent 3 implementation plan in a single unified synthesis. Writes professional summary, active Google XYZ bullets, technical skills taxonomy, and produces complete, validated `ResumeAST`. | **Exactly 1 Call** |
+| **Agent 5: ATS Linter** | `agent5_linter.py` | *Deterministic Python Engine* | Enforces strict r/EngineeringResumes rules, purges forbidden soft skills/IDEs, standardizes technology spellings, strips trailing periods/pronouns, and computes ATS score. | **0 Calls** |
+| **Page Budget Engine** | `page_budget.py` | *Deterministic Math* | Line-height estimation and vertical budget enforcement (1 page for <10 YoE, 2 pages for 10+ YoE). | **0 Calls** |
+| **LaTeX Renderer** | `latex_renderer.py` | *Tectonic Standalone Binary* | Escapes special characters, renders via Jinja2 template (`resume.tex.j2`), and compiles to PDF via local Tectonic binary. | **0 Calls** |
 
-$$\mathbf{\text{Total Pipeline API Calls} = 2 + N_{\text{jobs with bullets}} + N_{\text{projects with bullets}}}$$
+### Execution Concurrency & Call Invariance
 
-* **Entry-Level / Student Resume (1 job, 2 projects)**: $2 + 1 + 2 = \mathbf{5 \text{ calls}}$
-* **Mid-Level Engineer (2 jobs, 3 projects)**: $2 + 2 + 3 = \mathbf{7 \text{ calls}}$
-* **Senior Engineer (5 jobs, 3 projects)**: $2 + 5 + 3 = \mathbf{10 \text{ calls}}$
+```
+Total LLM API Calls = Exactly 4 per generation (Constant O(1))
+```
 
-> [!NOTE]
-> Document difficulty or page count does **not** increase the number of API calls for Agent 1 or Agent 2. Only the number of discrete work experience and project entries affects total calls.
+* **Parallel Concurrent Stage**: Agent 1 and Agent 2 execute simultaneously via `asyncio.gather()`, cutting initial ingestion latency in half.
+* **Sequential Reasoning Stage**: Agent 3 consumes the outputs of Agents 1 & 2 to generate the strategy plan.
+* **Unified Writing Stage**: Agent 4 writes the entire resume AST in one comprehensive call (replacing legacy per-job and per-project looping).
+* **Deterministic Downstream Stage**: Agents 5, Page Budget, and LaTeX Compiler execute 100% on-premise without external network or LLM dependencies.
+
+> [!IMPORTANT]
+> The number of jobs, projects, or bullet points does **not** alter the total API call count. Every generation is strictly 4 calls.
 
 ---
 

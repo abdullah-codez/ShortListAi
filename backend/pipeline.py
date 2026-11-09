@@ -7,16 +7,22 @@ from pathlib import Path
 from backend.config import settings
 from backend.schemas.job import ResumeJob, JobStatus, LintReport
 from backend.schemas.resume import StretchLevel
+from backend.schemas.jd import jd_intelligence_to_analysis
 from backend.db.supabase_client import db
-from backend.agents.agent1_parser import parse_resume
-from backend.agents.agent2_jd_analyzer import analyze_job_description
-from backend.agents.agent3_strategist import strategize_resume
-from backend.agents.agent4_rewriter import rewrite_resume_bullets
+
+from backend.agents.agent1_jd_intelligence import run_agent1_jd_intelligence
+from backend.agents.agent2_candidate_profile import run_agent2_candidate_profile
+from backend.agents.agent3_gap_analysis import run_agent3_gap_analysis
+from backend.agents.agent4_resume_writer import run_agent4_resume_writer, _build_deterministic_ast_from_profile
+from backend.schemas.gap_analysis import GapAnalysisStrategy
+
+# Downstream deterministic pipeline (Preserved exactly as required)
 from backend.agents.agent5_linter import lint_and_autofix_resume
 from backend.renderer.page_budget import enforce_page_budget
 from backend.renderer.latex_renderer import renderer
 
 logger = logging.getLogger(__name__)
+
 
 async def run_pipeline(
     job_id: str,
@@ -28,9 +34,12 @@ async def run_pipeline(
     progress_callback: Optional[Callable[[str, int, str], None]] = None
 ) -> ResumeJob:
     """
-    Executes the end-to-end multi-agent pipeline:
-    Agent 1 (Parse) + Agent 2 (JD) [concurrent] ->
-    Agent 3 (Strategy) -> Agent 4 (Rewrite) -> Agent 5 (Lint) -> Page Budget -> LaTeX Render
+    Executes the refactored 4-agent upstream pipeline + deterministic downstream compiler:
+    1. Agent 1 (JD Intelligence) & Agent 2 (Candidate 360) [CONCURRENT PARALLEL EXECUTION]
+    2. Agent 3 (Gap Analysis & Strategy)
+    3. Agent 4 (Resume Writing - Produces complete ResumeAST)
+    4. Deterministic Downstream: Agent 5 (Linter) -> Page Budget -> Tectonic LaTeX Compiler
+    Total LLM API calls: Exactly 4 per successful generation.
     """
     def notify(stage: str, pct: int, msg: str):
         if progress_callback:
@@ -51,41 +60,64 @@ async def run_pipeline(
         db.save_job(job)
 
     try:
-        # Step 1: Extract & structure resume
-        notify("parsing", 10, "Extracting and parsing resume...")
-        job.status = JobStatus.parsing
-        db.save_job(job)
-
         loop = asyncio.get_event_loop()
-        ast = await loop.run_in_executor(None, parse_resume, file_bytes, filename, candidate_context)
-        job.original_resume_ast = ast
-        db.save_job(job)
 
-        notify("analyzing_jd", 25, "Analyzing target job description...")
+        # -------------------------------------------------------------
+        # STAGE 1: Parallel Execution of Agent 1 and Agent 2
+        # Model: DeepSeek-V4.1-Flash-1017 (1 call each = 2 calls)
+        # -------------------------------------------------------------
+        notify("analyzing_jd", 15, "Analyzing job requirements & building Candidate 360° Profile in parallel (DeepSeek-V4.1-Flash)...")
         job.status = JobStatus.analyzing_jd
         db.save_job(job)
-        await asyncio.sleep(0.2)
 
-        jd_analysis = await loop.run_in_executor(None, analyze_job_description, jd_text)
-        job.jd_analysis = jd_analysis
+        agent1_future = loop.run_in_executor(
+            None, run_agent1_jd_intelligence, jd_text
+        )
+        agent2_future = loop.run_in_executor(
+            None, run_agent2_candidate_profile, file_bytes, filename, candidate_context
+        )
+
+        jd_intel, candidate_profile = await asyncio.gather(agent1_future, agent2_future)
+
+        # Store baseline extracted artifacts for UI / session reference
+        job.jd_analysis = jd_intelligence_to_analysis(jd_intel)
+        job.original_resume_ast = _build_deterministic_ast_from_profile(
+            candidate_profile, GapAnalysisStrategy()
+        )
         db.save_job(job)
 
-        # Step 3: Gap Analysis & Relevance Ranking (pure deterministic — fast)
-        notify("gap_analysis", 42, "Ranking experiences & mapping skill gaps...")
+        # -------------------------------------------------------------
+        # STAGE 2: Agent 3 - Gap Analysis & Strategy Reasoning
+        # Model: DeepSeek-V4-Pro-0813 (Exactly 1 call)
+        # -------------------------------------------------------------
+        notify("gap_analysis", 45, "Synthesizing gap analysis & tailoring strategy plan (DeepSeek-V4-Pro)...")
         job.status = JobStatus.gap_analysis
         db.save_job(job)
-        ast = strategize_resume(ast, jd_analysis, stretch_level)
-        db.save_job(job)
 
-        # Step 4: Content Transformation & Bullet Rewriting
-        notify("rewriting", 62, "Tailoring bullet points with strong action verbs...")
+        strategy = await loop.run_in_executor(
+            None, run_agent3_gap_analysis, jd_intel, candidate_profile, stretch_level
+        )
+
+        # -------------------------------------------------------------
+        # STAGE 3: Agent 4 - Resume Writing
+        # Model: DeepSeek-V4.1-Flash-1017 (Exactly 1 call)
+        # Produces: Complete, validated ResumeAST
+        # -------------------------------------------------------------
+        notify("rewriting", 70, "Writing optimized resume aligned with strategy (DeepSeek-V4.1-Flash)...")
         job.status = JobStatus.rewriting
         db.save_job(job)
-        ast = await loop.run_in_executor(None, rewrite_resume_bullets, ast, jd_analysis, stretch_level)
-        db.save_job(job)
 
-        # Step 5: ATS & r/EngineeringResumes Deterministic Linter
-        notify("linting", 82, "Checking ATS compliance and formatting rules...")
+        ast = await loop.run_in_executor(
+            None, run_agent4_resume_writer, jd_intel, candidate_profile, strategy
+        )
+
+        # -------------------------------------------------------------
+        # STAGE 4: Downstream Deterministic Pipeline (100% PRESERVED)
+        # 0 LLM calls - Pure on-premise verification & compilation
+        # -------------------------------------------------------------
+
+        # Agent 5: ATS & r/EngineeringResumes Rule Linter
+        notify("linting", 88, "Checking ATS compliance and formatting rules...")
         job.status = JobStatus.linting
         db.save_job(job)
         ast, lint_report = lint_and_autofix_resume(ast)
@@ -99,18 +131,18 @@ async def run_pipeline(
         job.metric_placeholders = ast.metric_placeholders
         db.save_job(job)
 
-        # Step 6: LaTeX Compilation & Output Generation
-        notify("rendering", 92, "Generating high-resolution resume PDF...")
+        # LaTeX Compilation & Output Generation via Tectonic
+        notify("rendering", 95, "Compiling ATS-ready PDF via Tectonic...")
         job.status = JobStatus.rendering
         db.save_job(job)
 
         tex_path, pdf_path, compile_err = renderer.compile_pdf(job_id, ast)
         job.output_tex_path = tex_path
-        job.output_pdf_path = pdf_path  # Will be None/empty if pdflatex not installed
+        job.output_pdf_path = pdf_path
         if compile_err:
             logger.info(f"Compilation note: {compile_err}")
 
-        # Generate initial high-res preview page PNGs
+        # High-res preview generation
         if pdf_path and Path(pdf_path).exists():
             try:
                 import pypdfium2 as pdfium
@@ -137,4 +169,3 @@ async def run_pipeline(
         notify("failed", 100, f"Error: {e}")
 
     return job
-
