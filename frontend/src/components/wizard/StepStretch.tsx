@@ -80,12 +80,12 @@ export const StepStretch: React.FC<StepStretchProps> = ({ value, onChange }) => 
           onClick={() => onChange('aggressive')}
           className={`cursor-pointer rounded-xl p-5 transition-all text-left relative border-2 ${
             value === 'aggressive'
-              ? 'bg-[#242e1b] border-[#81b64c] shadow-[0_4px_0_#537b2b]'
-              : 'bg-[#21201d] border-[#383632] hover:border-[#4d4a44] hover:bg-[#262522] shadow-[0_3px_0_#1b1a17]'
+              ? 'bg-[#291717] border-[#ca3431] shadow-[0_4px_0_#8b201e]'
+              : 'bg-[#21201d] border-[#383632] hover:border-[#ca3431]/50 hover:bg-[#251e1e] shadow-[0_3px_0_#1b1a17]'
           }`}
         >
           {value === 'aggressive' && (
-            <div className="absolute top-3.5 right-3.5 w-5 h-5 rounded-full bg-[#81b64c] text-white flex items-center justify-center shadow-md">
+            <div className="absolute top-3.5 right-3.5 w-5 h-5 rounded-full bg-[#ca3431] text-white flex items-center justify-center shadow-md">
               <Check className="w-3.5 h-3.5 stroke-[3]" />
             </div>
           )}
@@ -93,7 +93,7 @@ export const StepStretch: React.FC<StepStretchProps> = ({ value, onChange }) => 
             <div
               className={`w-9 h-9 rounded-lg flex items-center justify-center border transition-colors ${
                 value === 'aggressive'
-                  ? 'bg-[#1d2616] text-[#81b64c] border-[#81b64c]/40'
+                  ? 'bg-[#241414] text-[#fa412d] border-[#ca3431]/40'
                   : 'bg-[#2a2825] text-[#9e9c97] border-[#3e3c37]'
               }`}
             >
@@ -103,7 +103,7 @@ export const StepStretch: React.FC<StepStretchProps> = ({ value, onChange }) => 
               <div className="text-sm font-black text-white uppercase tracking-wider">Aggressive</div>
               <div
                 className={`text-[10px] font-bold uppercase ${
-                  value === 'aggressive' ? 'text-[#81b64c]' : 'text-[#9e9c97]'
+                  value === 'aggressive' ? 'text-[#fa412d]' : 'text-[#9e9c97]'
                 }`}
               >
                 Maximum Keyword Coverage
@@ -116,7 +116,7 @@ export const StepStretch: React.FC<StepStretchProps> = ({ value, onChange }) => 
           <div
             className={`text-[10px] font-extrabold px-2.5 py-1 rounded-md border inline-block uppercase transition-colors ${
               value === 'aggressive'
-                ? 'text-[#81b64c] bg-[#1d2616] border-[#81b64c]/40'
+                ? 'text-[#fa412d] bg-[#241414] border-[#ca3431]/40'
                 : 'text-[#9e9c97] bg-[#1d1c1a] border-[#383632]'
             }`}
           >
