@@ -192,11 +192,49 @@ def test_project_heading_link():
     assert err is None
     assert pdf_path is not None
 
+def test_skills_categories_preservation_and_rendering():
+    # 1. Test when only legacy fields are passed: linter populates categories
+    ast = ResumeAST(
+        contact=ContactInfo(name="Jane Developer", email="jane@example.com"),
+        skills=SkillsSection(
+            languages="Python, SQL, C++, JavaScript",
+            frameworks="FastAPI, React",
+            tools="Docker, Git",
+            cloud="AWS, GCP"
+        )
+    )
+    cleaned_ast, report = lint_and_autofix_resume(ast)
+    assert len(cleaned_ast.skills.categories) == 4
+    cat_names = [c.category_name for c in cleaned_ast.skills.categories]
+    assert "Languages" in cat_names
+    assert "Frameworks & Libraries" in cat_names
+    assert "Developer Tools" in cat_names
+    assert "Cloud & Infrastructure" in cat_names
+
+    # 2. Test when user adds a 5th category: all 5 are rendered without vanishing
+    from backend.schemas.resume import SkillCategory
+    cleaned_ast.skills.categories.append(SkillCategory(
+        category_name="Specialized Skills",
+        skills="PyTorch, Hugging Face"
+    ))
+    tex = renderer.render_tex(cleaned_ast)
+    assert r"\textbf{Languages}: Python, SQL, C++, JavaScript" in tex
+    assert r"\textbf{Frameworks \& Libraries}: FastAPI, React" in tex
+    assert r"\textbf{Developer Tools}: Docker, Git" in tex
+    assert r"\textbf{Cloud \& Infrastructure}: AWS, GCP" in tex
+    assert r"\textbf{Specialized Skills}: PyTorch, Hugging Face" in tex
+
+    # 3. Test compilation
+    tex_path, pdf_path, err = renderer.compile_pdf("test_skills_cat", cleaned_ast)
+    assert err is None
+    assert pdf_path is not None
+
 if __name__ == "__main__":
     test_latex_escaper()
     test_clean_url()
     test_deterministic_linter()
     test_deterministic_parser_stitching_and_certifications()
     test_project_heading_link()
+    test_skills_categories_preservation_and_rendering()
     print("All component tests passed successfully!")
 

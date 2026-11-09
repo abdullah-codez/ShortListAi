@@ -1,7 +1,7 @@
 import re
 import logging
 from typing import Tuple, List, Dict
-from backend.schemas.resume import ResumeAST
+from backend.schemas.resume import ResumeAST, SkillCategory
 from backend.schemas.job import LintReport
 
 logger = logging.getLogger(__name__)
@@ -110,6 +110,29 @@ def lint_and_autofix_resume(ast: ResumeAST) -> Tuple[ResumeAST, LintReport]:
                 report.skills_violations_removed.extend(removed)
                 report.auto_fixed_items.append(f"Removed non-technical / soft skills: {', '.join(removed)}")
                 deductions += len(removed) * 1.5
+
+    # Sanitize each category in categories if present
+    for cat in ast.skills.categories:
+        if cat.skills:
+            new_val, removed = sanitize_skills_str(cat.skills)
+            cat.skills = new_val
+            if removed:
+                report.skills_violations_removed.extend(removed)
+                report.auto_fixed_items.append(f"Removed non-technical / soft skills from {cat.category_name}: {', '.join(removed)}")
+                deductions += len(removed) * 1.5
+
+    # If categories is empty, populate from sanitized fields
+    if not ast.skills.categories and (ast.skills.languages or ast.skills.frameworks or ast.skills.tools or ast.skills.cloud):
+        cats = []
+        if ast.skills.languages:
+            cats.append(SkillCategory(category_name="Languages", skills=ast.skills.languages))
+        if ast.skills.frameworks:
+            cats.append(SkillCategory(category_name="Frameworks & Libraries", skills=ast.skills.frameworks))
+        if ast.skills.tools:
+            cats.append(SkillCategory(category_name="Developer Tools", skills=ast.skills.tools))
+        if ast.skills.cloud:
+            cats.append(SkillCategory(category_name="Cloud & Infrastructure", skills=ast.skills.cloud))
+        ast.skills.categories = cats
 
     # 4. Bullet Points Linting & Auto-Fixing
     all_bullets: List[str] = []

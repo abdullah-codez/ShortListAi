@@ -156,6 +156,18 @@ def _build_deterministic_ast_from_profile(
             else:
                 skills_sec.tools = adj.adjacent_skill
 
+    # Always initialize structured categories so editor and renderer remain in perfect sync
+    cats = []
+    if skills_sec.languages:
+        cats.append(SkillCategory(category_name="Languages", skills=skills_sec.languages))
+    if skills_sec.frameworks:
+        cats.append(SkillCategory(category_name="Frameworks & Libraries", skills=skills_sec.frameworks))
+    if skills_sec.tools:
+        cats.append(SkillCategory(category_name="Developer Tools", skills=skills_sec.tools))
+    if skills_sec.cloud:
+        cats.append(SkillCategory(category_name="Cloud & Infrastructure", skills=skills_sec.cloud))
+    skills_sec.categories = cats
+
     warnings = [adj.interview_warning for adj in strategy.adjacent_skills]
 
     return ResumeAST(
@@ -253,6 +265,19 @@ def run_agent4_resume_writer(
                 ast.leadership = profile.leadership
             if not ast.custom_sections and profile.custom_sections:
                 ast.custom_sections = profile.custom_sections
+
+            # Ensure categories is populated from skills fields if empty
+            if not ast.skills.categories:
+                cats = []
+                if ast.skills.languages:
+                    cats.append(SkillCategory(category_name="Languages", skills=ast.skills.languages))
+                if ast.skills.frameworks:
+                    cats.append(SkillCategory(category_name="Frameworks & Libraries", skills=ast.skills.frameworks))
+                if ast.skills.tools:
+                    cats.append(SkillCategory(category_name="Developer Tools", skills=ast.skills.tools))
+                if ast.skills.cloud:
+                    cats.append(SkillCategory(category_name="Cloud & Infrastructure", skills=ast.skills.cloud))
+                ast.skills.categories = cats
 
             logger.info("Agent 4 successfully generated valid, production-ready ResumeAST.")
             return ast

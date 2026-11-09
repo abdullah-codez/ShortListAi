@@ -358,58 +358,100 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
     onChange({ ...ast, projects: list });
   };
 
-  // Skills handlers
+  // Skills helpers & handlers
+  const getEffectiveCategories = (skills?: any): SkillCategory[] => {
+    if (!skills) return [];
+    if (skills.categories && skills.categories.length > 0) {
+      return skills.categories;
+    }
+    const synthesized: SkillCategory[] = [];
+    if (skills.languages && typeof skills.languages === 'string' && skills.languages.trim()) {
+      synthesized.push({ category_name: 'Languages', skills: skills.languages.trim() });
+    }
+    if (skills.frameworks && typeof skills.frameworks === 'string' && skills.frameworks.trim()) {
+      synthesized.push({ category_name: 'Frameworks & Libraries', skills: skills.frameworks.trim() });
+    }
+    if (skills.tools && typeof skills.tools === 'string' && skills.tools.trim()) {
+      synthesized.push({ category_name: 'Developer Tools', skills: skills.tools.trim() });
+    }
+    if (skills.cloud && typeof skills.cloud === 'string' && skills.cloud.trim()) {
+      synthesized.push({ category_name: 'Cloud & Infrastructure', skills: skills.cloud.trim() });
+    }
+    return synthesized;
+  };
+
+  const syncSkills = (cats: SkillCategory[], extraCoursework?: string | null) => {
+    let languages = '';
+    let frameworks = '';
+    let tools = '';
+    let cloud = '';
+
+    for (const cat of cats) {
+      const nameLower = cat.category_name.toLowerCase();
+      if (nameLower.includes('language') || nameLower.includes('programming')) {
+        languages = languages ? `${languages}, ${cat.skills}` : cat.skills;
+      } else if (nameLower.includes('framework') || nameLower.includes('librar')) {
+        frameworks = frameworks ? `${frameworks}, ${cat.skills}` : cat.skills;
+      } else if (nameLower.includes('cloud') || nameLower.includes('infra')) {
+        cloud = cloud ? `${cloud}, ${cat.skills}` : cat.skills;
+      } else if (nameLower.includes('tool') || nameLower.includes('developer')) {
+        tools = tools ? `${tools}, ${cat.skills}` : cat.skills;
+      }
+    }
+
+    return {
+      ...ast.skills,
+      categories: cats,
+      languages: languages || ast.skills?.languages || '',
+      frameworks: frameworks || ast.skills?.frameworks || '',
+      tools: tools || ast.skills?.tools || '',
+      cloud: cloud || ast.skills?.cloud || null,
+      coursework: extraCoursework !== undefined ? extraCoursework : (ast.skills?.coursework || null),
+    };
+  };
+
   const handleAddSkillCategory = () => {
+    const currentCats = getEffectiveCategories(ast.skills);
     const newCat: SkillCategory = {
       category_name: 'Specialized Skills',
-      skills: 'Python, SQL, C++, PyTorch',
+      skills: 'Python, Docker, SQL',
     };
-    const cats = ast.skills.categories ? [...ast.skills.categories, newCat] : [newCat];
+    const cats = [...currentCats, newCat];
     onChange({
       ...ast,
-      skills: {
-        ...ast.skills,
-        categories: cats,
-      },
+      skills: syncSkills(cats),
     });
   };
 
   const handleUpdateSkillCategory = (idx: number, field: keyof SkillCategory, val: string) => {
-    const cats = [...(ast.skills.categories || [])];
-    cats[idx] = { ...cats[idx], [field]: val };
+    const currentCats = [...getEffectiveCategories(ast.skills)];
+    if (!currentCats[idx]) return;
+    currentCats[idx] = { ...currentCats[idx], [field]: val };
     onChange({
       ...ast,
-      skills: {
-        ...ast.skills,
-        categories: cats,
-      },
+      skills: syncSkills(currentCats),
     });
   };
 
   const handleDeleteSkillCategory = (idx: number) => {
-    const cats = (ast.skills.categories || []).filter((_, i) => i !== idx);
+    const currentCats = getEffectiveCategories(ast.skills);
+    const cats = currentCats.filter((_, i) => i !== idx);
     onChange({
       ...ast,
-      skills: {
-        ...ast.skills,
-        categories: cats,
-      },
+      skills: syncSkills(cats),
     });
   };
 
   const handleMoveSkillCategory = (idx: number, dir: 'up' | 'down') => {
     const target = dir === 'up' ? idx - 1 : idx + 1;
-    const cats = [...(ast.skills.categories || [])];
+    const cats = [...getEffectiveCategories(ast.skills)];
     if (target < 0 || target >= cats.length) return;
     const temp = cats[idx];
     cats[idx] = cats[target];
     cats[target] = temp;
     onChange({
       ...ast,
-      skills: {
-        ...ast.skills,
-        categories: cats,
-      },
+      skills: syncSkills(cats),
     });
   };
 
@@ -1195,119 +1237,120 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                   )}
 
                   {/* === TECHNICAL SKILLS SECTION === */}
-                  {secKey === 'skills' && (
-                    <div className="space-y-4">
-                      {/* Skill Categories */}
-                      <div className="space-y-3">
-                        <label className="block text-[10px] font-black uppercase text-[#81b64c]">
-                          Categorized Skills
-                        </label>
+                  {secKey === 'skills' && (() => {
+                    const skillCategories = getEffectiveCategories(ast.skills);
+                    return (
+                      <div className="space-y-4">
+                        {/* Skill Categories */}
+                        <div className="space-y-3">
+                          <label className="block text-[10px] font-black uppercase text-[#81b64c]">
+                            Categorized Skills
+                          </label>
 
-                        {(ast.skills.categories || []).map((cat, catIdx) => (
-                          <div
-                            key={catIdx}
-                            className="bg-[#21201d] p-3 rounded-xl border border-[#383632] space-y-2"
+                          {skillCategories.map((cat, catIdx) => (
+                            <div
+                              key={catIdx}
+                              className="bg-[#21201d] p-3 rounded-xl border border-[#383632] space-y-2"
+                            >
+                              <div className="flex items-center justify-between border-b border-[#302e2b] pb-1.5">
+                                <span className="font-extrabold text-white text-xs">
+                                  Category #{catIdx + 1}
+                                </span>
+                                <div className="flex items-center space-x-1">
+                                  <button
+                                    type="button"
+                                    disabled={catIdx === 0}
+                                    onClick={() => handleMoveSkillCategory(catIdx, 'up')}
+                                    className="p-1 text-[#9e9c97] hover:text-white disabled:opacity-20"
+                                  >
+                                    <ArrowUp className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={catIdx === skillCategories.length - 1}
+                                    onClick={() => handleMoveSkillCategory(catIdx, 'down')}
+                                    className="p-1 text-[#9e9c97] hover:text-white disabled:opacity-20"
+                                  >
+                                    <ArrowDown className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteSkillCategory(catIdx)}
+                                    className="p-1 text-[#ca3431] hover:text-red-400"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div>
+                                  <label className="block text-[10px] font-black uppercase text-[#9e9c97] mb-1">
+                                    Category Label
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={cat.category_name}
+                                    onChange={(e) =>
+                                      handleUpdateSkillCategory(
+                                        catIdx,
+                                        'category_name',
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="e.g. Programming Languages"
+                                    className="input-box"
+                                  />
+                                </div>
+                                <div className="sm:col-span-2">
+                                  <label className="block text-[10px] font-black uppercase text-[#9e9c97] mb-1">
+                                    Skills List (comma-separated)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={cat.skills}
+                                    onChange={(e) =>
+                                      handleUpdateSkillCategory(catIdx, 'skills', e.target.value)
+                                    }
+                                    placeholder="Python, C++, SQL, PyTorch"
+                                    className="input-box"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+
+                          <button
+                            type="button"
+                            onClick={handleAddSkillCategory}
+                            className="btn-chess-dark px-3 py-1.5 text-[11px] font-extrabold uppercase space-x-1"
                           >
-                            <div className="flex items-center justify-between border-b border-[#302e2b] pb-1.5">
-                              <span className="font-extrabold text-white text-xs">
-                                Category #{catIdx + 1}
-                              </span>
-                              <div className="flex items-center space-x-1">
-                                <button
-                                  type="button"
-                                  disabled={catIdx === 0}
-                                  onClick={() => handleMoveSkillCategory(catIdx, 'up')}
-                                  className="p-1 text-[#9e9c97] hover:text-white disabled:opacity-20"
-                                >
-                                  <ArrowUp className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={
-                                    catIdx === (ast.skills.categories || []).length - 1
-                                  }
-                                  onClick={() => handleMoveSkillCategory(catIdx, 'down')}
-                                  className="p-1 text-[#9e9c97] hover:text-white disabled:opacity-20"
-                                >
-                                  <ArrowDown className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteSkillCategory(catIdx)}
-                                  className="p-1 text-[#ca3431] hover:text-red-400"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
-                              </div>
-                            </div>
+                            <Plus className="w-3 h-3 text-[#81b64c]" />
+                            <span>Add Skill Category</span>
+                          </button>
+                        </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                              <div>
-                                <label className="block text-[10px] font-black uppercase text-[#9e9c97] mb-1">
-                                  Category Label
-                                </label>
-                                <input
-                                  type="text"
-                                  value={cat.category_name}
-                                  onChange={(e) =>
-                                    handleUpdateSkillCategory(
-                                      catIdx,
-                                      'category_name',
-                                      e.target.value
-                                    )
-                                  }
-                                  placeholder="e.g. Programming Languages"
-                                  className="input-box"
-                                />
-                              </div>
-                              <div className="sm:col-span-2">
-                                <label className="block text-[10px] font-black uppercase text-[#9e9c97] mb-1">
-                                  Skills List (comma-separated)
-                                </label>
-                                <input
-                                  type="text"
-                                  value={cat.skills}
-                                  onChange={(e) =>
-                                    handleUpdateSkillCategory(catIdx, 'skills', e.target.value)
-                                  }
-                                  placeholder="Python, C++, SQL, PyTorch"
-                                  className="input-box"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-
-                        <button
-                          type="button"
-                          onClick={handleAddSkillCategory}
-                          className="btn-chess-dark px-3 py-1.5 text-[11px] font-extrabold uppercase space-x-1"
-                        >
-                          <Plus className="w-3 h-3 text-[#81b64c]" />
-                          <span>Add Skill Category</span>
-                        </button>
+                        {/* Coursework */}
+                        <div className="bg-[#21201d] p-3 rounded-xl border border-[#383632] space-y-1">
+                          <label className="block text-[10px] font-black uppercase text-[#9e9c97]">
+                            Relevant Coursework (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={ast.skills?.coursework || ''}
+                            onChange={(e) =>
+                              onChange({
+                                ...ast,
+                                skills: { ...ast.skills, coursework: e.target.value || null },
+                              })
+                            }
+                            placeholder="e.g. Data Structures, Machine Learning, Operating Systems"
+                            className="input-box"
+                          />
+                        </div>
                       </div>
-
-                      {/* Coursework */}
-                      <div className="bg-[#21201d] p-3 rounded-xl border border-[#383632] space-y-1">
-                        <label className="block text-[10px] font-black uppercase text-[#9e9c97]">
-                          Relevant Coursework (Optional)
-                        </label>
-                        <input
-                          type="text"
-                          value={ast.skills.coursework || ''}
-                          onChange={(e) =>
-                            onChange({
-                              ...ast,
-                              skills: { ...ast.skills, coursework: e.target.value || null },
-                            })
-                          }
-                          placeholder="e.g. Data Structures, Machine Learning, Operating Systems"
-                          className="input-box"
-                        />
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* === CERTIFICATIONS SECTION === */}
                   {secKey === 'certifications' && (
