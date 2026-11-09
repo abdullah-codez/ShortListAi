@@ -1,0 +1,266 @@
+%-------------------------
+% Master ATS-Compliant Resume in LaTeX
+% Architecture: Jake Gutierrez Single Column Template (MIT)
+% Compliant with: r/EngineeringResumes & ATS Standards
+% Generated deterministically via Jinja2 (Zero LLM-generated LaTeX)
+%------------------------
+
+\documentclass[letterpaper,10pt]{article}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\usepackage{newtxtext}
+% Ensure generated PDF is machine readable / ATS parsable (pdfTeX & XeTeX/Tectonic compatible)
+\ifdefined\pdfgentounicode
+  \input{glyphtounicode}
+  \pdfgentounicode=1
+\fi
+
+%----------PAGE SETUP----------
+\pagestyle{fancy}
+\fancyhf{} % clear all header and footer fields
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Margins: Professional compact ATS format (0.4in)
+\addtolength{\oddsidemargin}{-0.6in}
+\addtolength{\evensidemargin}{-0.6in}
+\addtolength{\textwidth}{1.2in}
+\addtolength{\topmargin}{-.7in}
+\addtolength{\textheight}{1.45in}
+
+\urlstyle{same}
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting: Bold, dark, uppercase with clean rule
+\titleformat{\section}{
+  \vspace{-5pt}\large\bfseries\raggedright
+}{}{0em}{}[\color{black}{\titlerule[0.6pt]} \vspace{-4pt}]
+
+% Custom commands
+\newcommand{\resumeItem}[1]{
+  \item\small{
+    {#1 \vspace{-2pt}}
+  }
+}
+
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{1.0\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{\small#3} & \textit{\small #4} \\
+    \end{tabular*}\vspace{-6pt}
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{1.0\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      #1 & #2 \\
+    \end{tabular*}\vspace{-6pt}
+}
+
+\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
+
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}[leftmargin=0.15in, itemsep=-0.5pt, topsep=0.5pt, parsep=0pt]}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-4pt}}
+
+%-------------------------------------------
+%%%%%%  RESUME STARTS HERE  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+
+%----------HEADING----------
+\begin{center}
+    \textbf{\Huge {{ contact.name }}} \\ \vspace{3pt}
+    \small 
+    {% if contact.location %}{{ contact.location }} $|$ {% endif %}
+    \href{mailto:{{ contact.email }}}{ {{ contact.email }} }
+    {% if contact.phone %} $|$ {{ contact.phone }}{% endif %}
+    {% if contact.github %} $|$ \href{https://{{ contact.github }}}{ {{ contact.github }} }{% endif %}
+    {% if contact.linkedin %} $|$ \href{https://{{ contact.linkedin }}}{ {{ contact.linkedin }} }{% endif %}
+    {% if contact.portfolio %} $|$ \href{https://{{ contact.portfolio }}}{ {{ contact.portfolio }} }{% endif %}
+    {% if contact.work_auth or contact.clearance %}
+    \\ \vspace{1pt} \textbf{
+      {% if contact.work_auth %}{{ contact.work_auth }}{% endif %}
+      {% if contact.work_auth and contact.clearance %} $|$ {% endif %}
+      {% if contact.clearance %}{{ contact.clearance }}{% endif %}
+    }
+    {% endif %}
+\end{center}
+
+{% if summary and "summary" not in section_order %}
+%-----------SUMMARY-----------
+\section{ {{- section_titles.get('summary', 'SUMMARY') -}} }
+  \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+      {{ summary }}
+    }}
+  \end{itemize}
+{% endif %}
+
+{##- Dynamic Section Ordering Loop -##}
+{% for section_name in section_order %}
+
+{% if section_name == "summary" and summary %}
+%-----------SUMMARY-----------
+\section{ {{- section_titles.get('summary', 'SUMMARY') -}} }
+  \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+      {{ summary }}
+    }}
+  \end{itemize}
+{% endif %}
+
+{% if section_name == "education" and education %}
+%-----------EDUCATION-----------
+\section{ {{- section_titles.get('education', 'EDUCATION') -}} }
+  \resumeSubHeadingListStart
+    {% for edu in education %}
+    \resumeSubheading
+      { {{ edu.institution }} }{ {% if edu.grad_date %}{{ edu.grad_date }}{% endif %} }
+      { {{ edu.degree }} }{ {% if edu.gpa %}CGPA: {{ edu.gpa }}{% elif edu.location %}{{ edu.location }}{% endif %} }
+      {% if edu.details %}
+      \resumeItemListStart
+        {% for det in edu.details %}
+        \resumeItem{ {{ det }} }
+        {% endfor %}
+      \resumeItemListEnd
+      {% endif %}
+    {% endfor %}
+  \resumeSubHeadingListEnd
+{% endif %}
+
+{% if section_name == "experience" and experience %}
+%-----------EXPERIENCE-----------
+\section{ {{- section_titles.get('experience', 'EXPERIENCE') -}} }
+  \resumeSubHeadingListStart
+    {% for job in experience %}
+    \resumeSubheading
+      { {{ job.company }} }{ {{ job.date_range }} }
+      { {{ job.title }} }{ {% if job.location %}{{ job.location }}{% endif %} }
+      \resumeItemListStart
+        {% for bullet in job.bullets %}
+        \resumeItem{ {{ bullet }} }
+        {% endfor %}
+      \resumeItemListEnd
+    {% endfor %}
+  \resumeSubHeadingListEnd
+{% endif %}
+
+{% if section_name == "projects" and projects %}
+%-----------PROJECTS-----------
+\section{ {{- section_titles.get('projects', 'PROJECTS') -}} }
+  \resumeSubHeadingListStart
+    {% for project in projects %}
+    \resumeProjectHeading
+      { {% if project.url and project.url.strip() %}\href{https://{{ project.url.strip() }}}{\textbf{ {{- project.name.strip() -}} }}{% else %}\textbf{ {{- project.name.strip() -}} }{% endif %} }{ \emph{\small {% if project.date_range %}{{- project.technologies.strip() -}} $|$ {{- project.date_range.strip() -}}{% else %}{{- project.technologies.strip() -}}{% endif %} } }
+      {% if project.bullets %}
+      \resumeItemListStart
+        {% for bullet in project.bullets %}
+        \resumeItem{ {{ bullet }} }
+        {% endfor %}
+      \resumeItemListEnd
+      {% endif %}
+    {% endfor %}
+  \resumeSubHeadingListEnd
+{% endif %}
+
+{% if section_name == "skills" and (skills.categories or skills.languages or skills.frameworks or skills.tools) %}
+%-----------SKILLS-----------
+\section{ {{- section_titles.get('skills', 'TECHNICAL SKILLS') -}} }
+\begin{itemize}[leftmargin=0.15in, label={\tiny$\bullet$}, itemsep=-2pt, topsep=-1pt, parsep=0pt, partopsep=0pt]
+   \small{
+     {% if skills.categories %}
+       {% for cat in skills.categories %}
+         \item \textbf{ {{- cat.category_name.strip() -}} }: {{ cat.skills.strip() }}
+       {% endfor %}
+     {% else %}
+       {% if skills.languages %}\item \textbf{Languages}: {{ skills.languages }}{% endif %}
+       {% if skills.frameworks %}\item \textbf{Frameworks \& Libraries}: {{ skills.frameworks }}{% endif %}
+       {% if skills.tools %}\item \textbf{Developer Tools}: {{ skills.tools }}{% endif %}
+       {% if skills.cloud %}\item \textbf{Cloud \& Infrastructure}: {{ skills.cloud }}{% endif %}
+     {% endif %}
+     {% if skills.coursework %}\item \textbf{Relevant Coursework}: {{ skills.coursework }}{% endif %}
+   }
+ \end{itemize}
+{% endif %}
+
+{% if section_name == "certifications" and certifications %}
+%-----------CERTIFICATIONS-----------
+\section{ {{- section_titles.get('certifications', 'CERTIFICATIONS') -}} }
+\begin{itemize}[leftmargin=0.15in, label={\tiny$\bullet$}, itemsep=-2pt, topsep=-1pt, parsep=0pt, partopsep=0pt]
+   \small{
+     {% for cert in certifications %}
+       \item \textbf{ {{- cert.name.strip() -}} }{% if cert.issuer %} $|$ \textit{ {{- cert.issuer.strip() -}} }{% endif %}{% if cert.date %} \hfill \small{ {{- cert.date.strip() -}} }{% endif %}
+     {% endfor %}
+   }
+ \end{itemize}
+{% endif %}
+
+{% if section_name == "publications" and publications %}
+%-----------PUBLICATIONS-----------
+\section{ {{- section_titles.get('publications', 'PUBLICATIONS') -}} }
+\begin{itemize}[leftmargin=0.15in, label={\tiny$\bullet$}, itemsep=-2pt, topsep=-1pt, parsep=0pt, partopsep=0pt]
+   \small{
+     {% for pub in publications %}
+       \item {{ pub }}
+     {% endfor %}
+   }
+ \end{itemize}
+{% endif %}
+
+{% if section_name == "awards" and awards %}
+%-----------AWARDS-----------
+\section{ {{- section_titles.get('awards', 'AWARDS \& ACHIEVEMENTS') -}} }
+\begin{itemize}[leftmargin=0.15in, label={\tiny$\bullet$}, itemsep=-2pt, topsep=-1pt, parsep=0pt, partopsep=0pt]
+   \small{
+     {% for aw in awards %}
+       \item {{ aw }}
+     {% endfor %}
+   }
+ \end{itemize}
+{% endif %}
+
+{% if section_name == "leadership" and leadership %}
+%-----------LEADERSHIP-----------
+\section{ {{- section_titles.get('leadership', 'LEADERSHIP \& VOLUNTEERING') -}} }
+\begin{itemize}[leftmargin=0.15in, label={\tiny$\bullet$}, itemsep=-2pt, topsep=-1pt, parsep=0pt, partopsep=0pt]
+   \small{
+     {% for lead in leadership %}
+       \item {{ lead }}
+     {% endfor %}
+   }
+ \end{itemize}
+{% endif %}
+
+{% if section_name in custom_sections and custom_sections[section_name] %}
+%-----------CUSTOM SECTION-----------
+\section{ {{- section_titles.get(section_name, section_name)|upper -}} }
+\begin{itemize}[leftmargin=0.15in, label={\tiny$\bullet$}, itemsep=-2pt, topsep=-1pt, parsep=0pt, partopsep=0pt]
+   \small{
+     {% for item in custom_sections[section_name] %}
+       \item {{ item }}
+     {% endfor %}
+   }
+ \end{itemize}
+{% endif %}
+
+{% endfor %}
+
+%-------------------------------------------
+\end{document}
+
