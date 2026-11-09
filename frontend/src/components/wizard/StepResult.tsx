@@ -214,17 +214,17 @@ export const StepResult: React.FC<StepResultProps> = ({ job, onNewResume }) => {
       {showWarnings &&
         ((job.interview_warnings && job.interview_warnings.length > 0) ||
           (job.metric_placeholders && job.metric_placeholders.length > 0)) && (
-          <div className="chess-panel p-4 md:p-5 border-2 border-[#383632] border-l-4 border-l-[#81b64c] space-y-3.5 shadow-[0_4px_0_#141311] relative">
+          <div className="chess-panel p-4 md:p-5 border-2 border-[#383632] border-l-4 border-l-[#ca3431] space-y-3.5 shadow-[0_4px_0_#141311] relative">
             {/* Header Row */}
             <div className="flex items-center justify-between gap-3 border-b border-[#383632] pb-3">
               <div className="flex items-center space-x-2.5">
-                <div className="w-7 h-7 rounded-lg bg-[#21201d] border border-[#81b64c]/40 text-[#81b64c] flex items-center justify-center flex-shrink-0 shadow-sm">
+                <div className="w-7 h-7 rounded-lg bg-[#241414] border border-[#ca3431]/40 text-[#fa412d] flex items-center justify-center flex-shrink-0 shadow-sm">
                   <Sparkles className="w-4 h-4 fill-current/20" />
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
-                    <span>Tailoring <span className="text-[#81b64c]">Insights</span> & Action Items</span>
-                    <span className="text-[10px] bg-[#1d2616] text-[#81b64c] border border-[#81b64c]/40 px-2 py-0.5 rounded font-black uppercase hidden sm:inline-block">
+                    <span>Tailoring <span className="text-[#fa412d]">Insights</span> & Action Items</span>
+                    <span className="text-[10px] bg-[#241414] text-[#fa412d] border border-[#ca3431]/40 px-2 py-0.5 rounded font-black uppercase hidden sm:inline-block">
                       Action Required
                     </span>
                   </h3>
@@ -244,7 +244,7 @@ export const StepResult: React.FC<StepResultProps> = ({ job, onNewResume }) => {
             {job.interview_warnings && job.interview_warnings.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center space-x-2 text-xs font-black text-white uppercase tracking-wide">
-                  <Target className="w-3.5 h-3.5 text-[#81b64c]" />
+                  <Target className="w-3.5 h-3.5 text-[#fa412d]" />
                   <span>Strategic Skill Alignment (Review for Interviews)</span>
                 </div>
                 <div className="space-y-1.5">
@@ -258,7 +258,7 @@ export const StepResult: React.FC<StepResultProps> = ({ job, onNewResume }) => {
                         key={i}
                         className="bg-[#21201d] border border-[#383632] rounded-lg p-3 text-xs flex items-start gap-3 shadow-[0_2px_0_#141311]"
                       >
-                        <span className="text-[10px] font-black uppercase bg-[#1d2616] text-[#81b64c] border border-[#81b64c]/40 px-2 py-0.5 rounded flex-shrink-0 mt-0.5">
+                        <span className="text-[10px] font-black uppercase bg-[#241414] text-[#fa412d] border border-[#ca3431]/40 px-2 py-0.5 rounded flex-shrink-0 mt-0.5">
                           Interview Prep
                         </span>
                         <p className="text-xs text-[#e5e3df] leading-relaxed font-medium">
@@ -275,11 +275,11 @@ export const StepResult: React.FC<StepResultProps> = ({ job, onNewResume }) => {
             {job.metric_placeholders && job.metric_placeholders.length > 0 && (
               <div className="bg-[#21201d] border border-[#383632] rounded-lg p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_2px_0_#141311]">
                 <div className="flex items-center gap-2.5">
-                  <span className="font-mono font-black text-[#81b64c] bg-[#161f12] border border-[#81b64c]/40 px-2 py-0.5 rounded text-xs shadow-inner flex-shrink-0">
+                  <span className="font-mono font-black text-[#fa412d] bg-[#241414] border border-[#ca3431]/40 px-2 py-0.5 rounded text-xs shadow-inner flex-shrink-0">
                     [X%]
                   </span>
                   <p className="text-xs text-[#e5e3df] font-medium leading-relaxed">
-                    Check bullets with <code className="text-[#81b64c] font-mono font-bold bg-[#1b1a17] px-1 py-0.5 rounded border border-[#383632]">[X%]</code> placeholders in the editor below to fill in your real impact metrics.
+                    Check bullets with <code className="text-[#fa412d] font-mono font-bold bg-[#1b1a17] px-1 py-0.5 rounded border border-[#383632]">[X%]</code> placeholders in the editor below to fill in your real impact metrics.
                   </p>
                 </div>
                 <span className="text-[10px] font-black uppercase tracking-wider text-[#9e9c97] bg-[#1b1a17] px-2.5 py-1 rounded border border-[#383632] self-start sm:self-auto flex-shrink-0">
