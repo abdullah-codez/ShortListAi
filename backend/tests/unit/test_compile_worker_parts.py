@@ -68,6 +68,7 @@ def test_adapter_output_passes_the_scan(variant: int) -> None:
         style["links"] = {"style": "colored"}
     if variant == 2:
         style["fonts"]["heading"] = {"family": "lato", "match": "chosen"}
+        style["heading"] = {**style["heading"], "case": "as_is"}  # Lato has no small caps
         style["fonts"]["name"] = {"family": "xcharter", "match": "chosen"}
     tex = JakesAdapter().render(jakes_sample.tree(), StyleSpec.model_validate(style)).tex
     assert scan(tex) == []
