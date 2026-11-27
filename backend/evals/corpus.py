@@ -27,6 +27,7 @@ from pydantic import (
 from shortlist.config import REPO_ROOT
 from shortlist.docmodel.models import ContentTree
 from shortlist.docmodel.text import tree_text
+from shortlist.replica.pdfread import UnreadablePdf, read_pdf
 from shortlist.rules.canon import mentions
 
 DEFAULT_CORPUS = REPO_ROOT / "corpus"
@@ -280,10 +281,28 @@ def load_manifest(path: Path, *, require_private: bool = False) -> ReplicaManife
     return manifest
 
 
-def _absent_check(case: TailoringCase, root: Path, where: str) -> list[str]:
-    """No absent term may appear in the case's own resume (fails closed where it can't check)."""
+def _absent_check(
+    case: TailoringCase, root: Path, where: str, pdf: Path | None = None
+) -> list[str]:
+    """No absent term may appear in the case's own resume. A manifest-id resume is read from its
+    PDF with the PageModel (D-46, M1-T6); a consented file that isn't on this machine is checked
+    where it is (`--require-private` makes the manifest insist on it)."""
     if case.resume_is_manifest_id:
-        return [f"{where}: absent-term check for manifest-id resumes needs text extraction (M1-T6)"]
+        if pdf is None:
+            return [f"{where}: resume {case.resume!r} is not a replica manifest id"]
+        if not pdf.is_file():
+            if pdf.relative_to(root.parent).parts[0] == "private":
+                return []
+            return [f"{where}: file not found: {pdf.relative_to(root.parent).as_posix()}"]
+        try:
+            text = read_pdf(pdf.read_bytes()).text
+        except (OSError, UnreadablePdf) as exc:
+            return [f"{where}: cannot read the resume PDF ({type(exc).__name__})"]
+        return [
+            f"{where}: absent term {term!r} appears in the resume"
+            for term in case.absent
+            if mentions(text, term)
+        ]
     try:
         raw = (root / case.resume).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
@@ -310,8 +329,8 @@ def load_cases(tailoring: Path) -> list[TailoringCase]:
             [f"tailoring: expected corpus/tailoring with a cases/ folder, got {tailoring}"]
         )
     manifest_path = tailoring.parent / "replica" / "manifest.yaml"
-    manifest_ids = (
-        {i.id for i in load_manifest(manifest_path).items} if manifest_path.is_file() else set()
+    manifest = (
+        {i.id: i for i in load_manifest(manifest_path).items} if manifest_path.is_file() else {}
     )
     problems: list[str] = []
     cases: list[TailoringCase] = []
@@ -333,14 +352,16 @@ def load_cases(tailoring: Path) -> list[TailoringCase]:
         if case.id != path.stem:
             problems.append(f"{where}: id {case.id!r} must match the file name")
         if case.resume_is_manifest_id:
-            if case.resume not in manifest_ids:
+            if case.resume not in manifest:
                 problems.append(f"{where}: resume {case.resume!r} is not a replica manifest id")
         elif not (tailoring / case.resume).is_file():
             problems.append(f"{where}: file not found: {case.resume}")
         if not (tailoring / case.jd).is_file():
             problems.append(f"{where}: file not found: {case.jd}")
         if case.resume_is_manifest_id or (tailoring / case.resume).is_file():
-            problems += _absent_check(case, tailoring, where)
+            item = manifest.get(case.resume)
+            pdf = tailoring.parent / item.path if item else None
+            problems += _absent_check(case, tailoring, where, pdf)
         cases.append(case)
     ids = [c.id for c in cases]
     problems += [

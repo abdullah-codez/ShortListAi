@@ -95,10 +95,5 @@ def test_table_values_are_real_section_types_and_keys_are_normalised() -> None:
     assert all(normalize_heading(k) == k for k in HEADING_SYNONYMS)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="text alone can't tell these from kerning splits; M1-T6 uses the PageModel x-gap",
-)
-@pytest.mark.parametrize("text", ["T cells", "Model T engine", "P values", "Y axis", "V neck"])
-def test_f10_known_limit_of_the_text_only_rule(text: str) -> None:
-    assert fix_broken_ligatures(text) == text
+# The text-only rule's known limit ("T cells", "P values", ...) is resolved by the PageModel's
+# x-gap: tests/unit/test_pagemodel.py::test_real_words_after_a_capital_keep_their_space (D-57).

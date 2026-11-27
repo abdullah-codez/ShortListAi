@@ -288,8 +288,8 @@ def test_resume_forms_are_validated_or_fail_closed(tmp_path: Path) -> None:
     (cases / "c9-sample.yaml").write_text(
         yaml.safe_dump(_case(resume="synth-jakes-0-0000")), encoding="utf-8"
     )
-    with pytest.raises(CorpusError, match=re.escape("needs text extraction (M1-T6)")):
-        load_cases(root / "tailoring")
+    with pytest.raises(CorpusError, match=re.escape("cannot read the resume PDF")):
+        load_cases(root / "tailoring")  # the fixture's placeholder isn't a real PDF
     (cases / "c9-sample.yaml").write_text(
         yaml.safe_dump(_case(resume="synth-unknown")), encoding="utf-8"
     )
@@ -346,3 +346,22 @@ def test_tree_json_resumes_get_the_absent_check(tmp_path: Path) -> None:
     )
     with pytest.raises(CorpusError, match="absent term 'Kubernetes' appears in the resume"):
         load_cases(root / "tailoring")  # hidden text counts: it's still in the user's resume
+
+
+def _pdf_with(text: str) -> bytes:
+    from tests.minipdf import MiniPage, build
+
+    return build([MiniPage().text(72, 100, [line]) for line in [text]])
+
+
+def test_manifest_id_resumes_are_read_through_the_page_model(tmp_path: Path) -> None:
+    """D-46: the absent-term check reads a manifest-id resume's PDF (M1-T6)."""
+    root = _corpus(tmp_path, items=[SYNTH_ITEM])
+    pdf = root / SYNTH_ITEM["path"]
+    case = root / "tailoring" / "cases" / "c9-sample.yaml"
+    case.write_text(yaml.safe_dump(_case(resume="synth-jakes-0-0000")), encoding="utf-8")
+    pdf.write_bytes(_pdf_with("Deployed services on Kubernetes"))
+    with pytest.raises(CorpusError, match="absent term 'Kubernetes' appears in the resume"):
+        load_cases(root / "tailoring")
+    pdf.write_bytes(_pdf_with("Built REST APIs in Python"))
+    assert [c.id for c in load_cases(root / "tailoring")] == ["c9-sample"]

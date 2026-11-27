@@ -35,7 +35,7 @@ Built with `pdfplumber`. Page images come from `pypdfium2`. PyMuPDF is not allow
 | --- | --- |
 | `pages[].size` | mediabox, in pt |
 | `pages[].chars[]` | text, fontname (subset prefix `ABCDEF+` stripped), size, x0/x1/top/bottom, non_stroking_color |
-| `pages[].lines[]` | chars grouped by baseline (tolerance 0.5 × median size), then split into **spans** by font, size and colour |
+| `pages[].lines[]` | chars grouped by baseline (tolerance 0.5 × median size), then split into **spans** by font, size and colour, and at gaps wider than 1.5 em (left/right columns, right-aligned dates; D-57) |
 | `pages[].graphics[]` | pdfplumber `lines` and `rects` (section rules, underlines) |
 | `pages[].links[]` | URI link annotations with their rects |
 | `pages[].images[]` | image bboxes |
@@ -43,7 +43,7 @@ Built with `pdfplumber`. Page images come from `pypdfium2`. PyMuPDF is not allow
 
 Bold and italic are inferred from the font name (`Bold`, `Semibold`, `BX`, `Italic`, `Oblique`, `TI`), using a lookup table in `replica/fonts.py`.
 
-The kerning/ligature repair is ported from v1 with the F10 fix: only capitals commonly split by kerning (F, L, P, T, V, W, Y), followed by a lowercase continuation that isn't a stop-word. Text alone can't separate a split from real text ("T cells", "Model T engine", "P values"), so in `PageModel` (M1-T6) the join also requires the x-gap between the two glyphs to be below a named fraction of the font's space width.
+The kerning/ligature repair is ported from v1 with the F10 fix: only capitals commonly split by kerning (F, L, P, T, V, W, Y), followed by a lowercase continuation that isn't a stop-word. Text alone can't separate a split from real text ("T cells", "Model T engine", "P values"), so in `PageModel` (M1-T6) the join also requires the x-gap between the two glyphs to be below a named fraction of the font's space width (`KERNING_GAP_FRACTION` = 0.7 of the font's measured space, D-57).
 
 ## 2. Tiering
 
