@@ -18,12 +18,27 @@ import itertools
 import re
 import unicodedata
 from collections.abc import Mapping
-from typing import Any, Literal
+from typing import Any
 
 import pdfplumber
-from pydantic import BaseModel, ConfigDict
 
-from shortlist.docmodel.kinds import SectionType
+from shortlist.docmodel.headings import (
+    HEADING_SYNONYMS,
+    normalize_heading,
+    section_type_for_heading,
+)
+from shortlist.docmodel.pagemodel import (
+    WORD_GAP_EM,
+    Char,
+    Graphic,
+    ImageBox,
+    Line,
+    Link,
+    Page,
+    PageModel,
+    PdfMeta,
+    Span,
+)
 from shortlist.replica.fonts import base_name, is_bold, is_italic
 
 # Short standalone words that legitimately follow a single capital letter
@@ -50,134 +65,8 @@ def fix_broken_ligatures(text: str) -> str:
     return _KERNING_SPLIT.sub(join, text)
 
 
-_SYNONYMS: Mapping[SectionType, tuple[str, ...]] = {
-    "summary": (
-        "summary", "executive summary", "professional summary", "objective", "about me",
-        "profile", "personal profile",
-    ),
-    "skills": (
-        "skills", "technical skills", "technical strengths", "skills & abilities",
-        "technical competencies", "core competencies", "technologies", "skills & development",
-        "technical expertise", "technical proficiencies", "tools & technologies",
-        "languages & technologies",
-    ),
-    "experience": (
-        "experience", "experiences", "work experience", "work experiences", "employment history",
-        "work history", "professional experience", "professional experiences",
-        "volunteering experience", "volunteer experience", "relevant experience",
-        "career history", "professional background", "research experience", "internships",
-        "internship experience", "industry experience",
-    ),
-    "projects": (
-        "projects", "personal projects", "technical projects", "key projects",
-        "academic projects", "selected projects",
-    ),
-    "education": (
-        "education", "academic background", "education & training", "academic qualifications",
-        "qualifications", "educational background",
-    ),
-    "certifications": (
-        "certifications", "licenses & certifications", "certificates", "accreditations",
-        "courses & certifications",
-    ),
-    "publications": (
-        "publications", "selected publications", "papers", "research papers",
-        "conference proceedings", "journal publications", "patents", "patents & publications",
-    ),
-    "awards": (
-        "awards", "honors", "honors & awards", "awards & achievements", "selected achievements",
-        "achievements", "accolades", "scholarships", "awards & honors",
-    ),
-    "leadership": (
-        "leadership", "volunteering", "volunteer work", "volunteer",
-        "leadership & volunteering", "volunteering & leadership", "extracurricular",
-        "extracurricular activities", "leadership & interpersonal skills",
-        "community involvement", "activities",
-    ),
-    "custom": (
-        # v1's custom-section headings (F8).
-        "interests", "hobbies", "hobbies & interests", "interests & hobbies",
-        "languages spoken", "spoken languages", "additional information", "references",
-        "research", "research interests", "talks", "speaking", "presentations", "conferences",
-        "memberships", "professional memberships", "affiliations", "professional affiliations",
-        "open source", "open source contributions", "teaching", "teaching experience",
-        "military service", "training", "workshops",
-        # Coursework has no section type of its own (D-40).
-        "relevant coursework", "coursework", "relevant courses", "courses",
-        "academic coursework",
-    ),
-}  # fmt: skip
-
-_DASHES = chr(0x2014) + chr(0x2013)  # em dash, en dash
-# bullet, triangle bullet, black/white squares and circles, right-pointing pointers
-_BULLETS = "".join(chr(c) for c in (0x2022, 0x2023, 0x25AA, 0x25A0, 0x25A1, 0x25CF, 0x25CB,
-                                    0x25BA, 0x25B8, 0x27A4, 0x2219, 0x00B7))  # fmt: skip
-_TRAILING_DECORATION = re.compile(rf"[\s_{_DASHES}\-=~*#:]+$")
-_LEADING_DECORATION = re.compile(rf"^[\s{_BULLETS}{_DASHES}\-*>]+")
-_LEADING_NUMBERING = re.compile(r"^(?:#+\s*|\d+[.)]\s*|[ivxlc]+[.)]\s+|[IVXLC]+[.)]\s+)")
-_CONTINUED = re.compile(r"\s*\((?:cont(?:inued|'d|\.)?|contd\.?)\)\s*$", re.I)
-_SPACES = re.compile(r"\s+")
-_WORD_BREAK = re.compile(r"\s{2,}")
-
-
-def _unspace_letters(text: str) -> str:
-    """ "E X P E R I E N C E" -> "EXPERIENCE"; words separated by wider gaps stay apart."""
-    groups = _WORD_BREAK.split(text.strip())
-    if all(len(tok) == 1 for g in groups for tok in g.split()) and len(text.split()) > 2:
-        return " ".join("".join(g.split()) for g in groups)
-    return text
-
-
-def normalize_heading(text: str) -> str:
-    """Lowercase a heading and strip decoration, numbering (including roman numerals), leading
-    bullets or dashes, "(cont.)", letter-spacing and `&`/`and` differences."""
-    cleaned = _unspace_letters(text)
-    cleaned = _CONTINUED.sub("", cleaned)
-    cleaned = _TRAILING_DECORATION.sub("", cleaned.strip())
-    cleaned = _LEADING_DECORATION.sub("", cleaned)
-    cleaned = _LEADING_NUMBERING.sub("", cleaned).strip().lower()
-    cleaned = cleaned.replace("&", " and ")
-    return _SPACES.sub(" ", cleaned).strip()
-
-
-def _build_table() -> dict[str, SectionType]:
-    table: dict[str, SectionType] = {}
-    for section_type, headings in _SYNONYMS.items():
-        for heading in headings:
-            key = normalize_heading(heading)
-            if key in table:
-                raise ValueError(f"heading {heading!r} listed under two section types")
-            table[key] = section_type
-    return table
-
-
-HEADING_SYNONYMS: Mapping[str, SectionType] = _build_table()
-# The same keys without spaces, for letter-spaced headings with no wider gap between words
-# ("W O R K E X P E R I E N C E").
-_COMPACT_SYNONYMS: Mapping[str, SectionType] = {
-    k.replace(" ", ""): v for k, v in HEADING_SYNONYMS.items()
-}
-
-
-def section_type_for_heading(text: str) -> SectionType | None:
-    """The section type a heading names, or None when the table doesn't know it.
-
-    None doesn't mean "not a heading": layout features decide that (REPLICA_ENGINE.md §3), and
-    an unknown heading becomes a `custom` section with its text kept as written.
-    """
-    key = normalize_heading(text)
-    if key in HEADING_SYNONYMS:
-        return HEADING_SYNONYMS[key]
-    if " " not in key or all(len(t) == 1 for t in key.split()):
-        return _COMPACT_SYNONYMS.get(key.replace(" ", ""))
-    return None
-
-
 # --------------------------------------------------------------------------- PageModel (M1-T6)
 
-# A word space is inferred where the gap between two glyphs exceeds this share of the font size.
-# Measured on Tectonic output: gaps inside words are at most 0.08 em, word spaces at least 0.33 em.
-WORD_GAP_EM = 0.12
 # A space whose gap is below this share of the font's own space width is a kerning split, not a
 # word break ("T ools"), when the text rule agrees (F10, REPLICA_ENGINE.md §1). A real space
 # ("T cells") is a full space wide.
@@ -200,125 +89,6 @@ SCRIPT_SIZE = 0.8
 SCRIPT_TOLERANCE = 0.9
 SCRIPT_MAX_GLYPHS = 4  # "st", "TM", "2": longer small runs are lines of their own
 LINK_SCHEMES = ("http://", "https://", "mailto:", "tel:")
-
-
-class Char(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    text: str
-    font: str  # subset prefix stripped
-    size: float
-    x0: float
-    x1: float
-    top: float
-    bottom: float
-    baseline: float  # from the top of the page
-    color: tuple[float, ...] | None
-
-
-class Span(BaseModel):
-    """A run of one font, size and colour on one line."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    text: str
-    font: str
-    size: float
-    bold: bool
-    italic: bool
-    color: tuple[float, ...] | None
-    x0: float
-    x1: float
-    top: float
-    bottom: float
-
-
-class Line(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    spans: list[Span]
-    baseline: float
-    x0: float
-    x1: float
-    top: float
-    bottom: float
-
-    @property
-    def text(self) -> str:
-        """The spans' text, with a space only where there is a visible gap between spans (a bold
-        label and the colon after it touch)."""
-        out = self.spans[0].text if self.spans else ""
-        for a, b in itertools.pairwise(self.spans):
-            out += (" " if b.x0 - a.x1 > WORD_GAP_EM * b.size else "") + b.text
-        return out
-
-
-class Graphic(BaseModel):
-    """A drawn line or rectangle: section rules, underlines, boxes."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    kind: Literal["line", "rect"]
-    x0: float
-    x1: float
-    top: float
-    bottom: float
-    weight: float  # stroke width for a line, the shorter side for a rect
-
-
-class Link(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    uri: str
-    x0: float
-    x1: float
-    top: float
-    bottom: float
-
-
-class ImageBox(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    x0: float
-    x1: float
-    top: float
-    bottom: float
-
-
-class Page(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    number: int  # 0-based
-    width: float
-    height: float
-    chars: list[Char]
-    lines: list[Line]
-    graphics: list[Graphic]
-    links: list[Link]
-    images: list[ImageBox]
-    rotated_glyphs: int = 0  # glyphs not set horizontally (left out of `lines`)
-    unreadable_glyphs: int = 0  # glyphs with no text mapping, `(cid:N)`
-
-
-class PdfMeta(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    producer: str | None
-    creator: str | None
-    pages: int
-
-
-class PageModel(BaseModel):
-    """What the replica engine knows about an uploaded PDF (REPLICA_ENGINE.md §1)."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    pages: list[Page]
-    meta: PdfMeta
-
-    @property
-    def text(self) -> str:
-        return "\n".join(line.text for page in self.pages for line in page.lines)
 
 
 class UnreadablePdf(ValueError):
@@ -675,3 +445,11 @@ def _page(number: int, page: Any) -> Page:
                          bottom=float(i["bottom"])) for i in page.images],
         rotated_glyphs=len(readable) - len(upright), unreadable_glyphs=unreadable,
     )  # fmt: skip
+
+
+__all__ = [
+    "HEADING_SYNONYMS", "WORD_GAP_EM", "Char", "Graphic", "ImageBox", "Line", "Link", "Page",
+    "PageModel", "PdfMeta", "RejectedPdf", "Span", "UnreadablePdf", "clean_glyph_text",
+    "fix_broken_ligatures", "normalize_heading", "read_pdf", "repair_cp1252",
+    "section_type_for_heading",
+]  # fmt: skip
