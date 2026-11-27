@@ -6,3 +6,6 @@
 *.ttf binary
 *.otf binary
 *.gz binary
+
+# Licence texts are kept verbatim, trailing whitespace included.
+backend/fonts/**/LICENSE.txt -whitespace

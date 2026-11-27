@@ -128,7 +128,7 @@ Rules are evaluated in order. Thresholds live in `replica/tiering.py` and are ca
 | Lato, Source Sans 3, Roboto, Open Sans, EB Garamond, Fira Sans | same | exact |
 | anything else | closest bundled font of the same class (serif, sans or mono) | closest, which **is flagged to the user** |
 
-Every font file's licence is checked before commit (OFL or Apache only). The final list is decision O-06.
+Every font file's licence is checked before commit: OFL or Apache, plus the GUST and Bitstream Charter free licences for Latin Modern and XCharter (D-51). `fonts.yaml` also records each file's sha256, and a test verifies both. The final list is decision O-06.
 
 ## 6. Scoring
 
