@@ -144,3 +144,16 @@ def test_fine_print_keeps_doubled_letters_on_a_normal_page() -> None:
 @pytest.mark.parametrize("name", ["Roboto-Medium", "Poppins-Medium", "Montserrat-MediumItalic"])
 def test_medium_weight_is_not_bold(name: str) -> None:
     assert not is_bold(name)
+
+
+def test_dedupe_is_linear_in_the_number_of_glyphs() -> None:
+    """Fourth re-review P1: an upload of one repeated glyph mustn't stall the reader."""
+    import time
+
+    from shortlist.replica.pdfread import _dedupe
+
+    chars = [{"text": "e", "fontname": "F", "size": 10.0, "x0": float(i % 500) * 6,
+              "top": float(i // 500) * 12} for i in range(50_000)]  # fmt: skip
+    started = time.perf_counter()
+    assert len(_dedupe(chars + chars)) == 50_000  # every glyph drawn twice is kept once
+    assert time.perf_counter() - started < 2.0

@@ -632,18 +632,26 @@ def read_pdf(data: bytes) -> PageModel:
 def _dedupe(chars: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Glyphs drawn twice (fake bold): the same text, font and size within DEDUPE_EM of the
     glyph's own size (at most 1 pt) in x and y. Each glyph's own size sets the tolerance, so
-    real doubled letters in fine print ("ll" at 4 pt on a 10 pt page) are kept."""
+    real doubled letters in fine print ("ll" at 4 pt on a 10 pt page) are kept.
+
+    Glyphs are bucketed in a grid of tolerance-sized cells, so each one is compared only with
+    its neighbours: linear in the number of glyphs, whatever an upload repeats."""
     kept: list[dict[str, Any]] = []
-    seen: dict[tuple[str, str, float], list[dict[str, Any]]] = {}
+    grid: dict[tuple[str, str, float, int, int], list[tuple[float, float]]] = {}
     for c in chars:
         size = float(c["size"])
-        key = (str(c.get("text", "")), str(c.get("fontname", "")), round(size, 2))
-        tol = min(1.0, DEDUPE_EM * size)
-        twins = seen.setdefault(key, [])
-        if any(abs(float(o["x0"]) - float(c["x0"])) < tol
-               and abs(float(o["top"]) - float(c["top"])) < tol for o in twins):  # fmt: skip
+        text, font = str(c.get("text", "")), str(c.get("fontname", ""))
+        tol = max(1e-3, min(1.0, DEDUPE_EM * size))
+        x, top = float(c["x0"]), float(c["top"])
+        cx, cy = int(x // tol), int(top // tol)
+        twin = any(
+            abs(ox - x) < tol and abs(otop - top) < tol
+            for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+            for ox, otop in grid.get((text, font, round(size, 2), cx + dx, cy + dy), ())
+        )  # fmt: skip
+        if twin:
             continue
-        twins.append(c)
+        grid.setdefault((text, font, round(size, 2), cx, cy), []).append((x, top))
         kept.append(c)
     return kept
 
