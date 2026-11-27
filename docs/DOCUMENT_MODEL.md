@@ -148,7 +148,7 @@ class RenderedTex(BaseModel):
 2. **Escaping.** All text goes through `escape_latex()`. URLs go through `href_target()` and `href_display()`, and email addresses through `mailto_target()` (`adapters/escape.py`, ported from v1 with the R1 and R2 fixes; see `MIGRATION_FROM_V1.md`). `href_target()` returns no target for schemes other than http, https, mailto and tel, and the adapter then renders the text unlinked (D-39, D-45). `escape_latex()` turns line breaks into spaces and refuses other control characters (`UnrenderableText`), so ingest must normalise them (D-45). Templates never call `|safe` on user text.
 3. **Hidden nodes** are not rendered at all, not even commented out.
 4. **Determinism.** The same input produces byte-identical output: no timestamps, no unordered iteration.
-5. **Fonts** load through `fontspec` with explicit paths from `fonts.yaml`, never by system font lookup.
+5. **Fonts** load through `fontspec` with explicit paths from `fonts.yaml`, never by system font lookup. The family's files are copied into the compile job as `fonts/<family id>/…` and declared with `adapters/fontspec.py` (`Path=./fonts/<id>/`, optical sizes and small caps included, D-52).
 6. **No shell escape, no `\input` of user paths, no `\write18`.** Templates are reviewed against `SECURITY.md`.
 
 ### Parsing contract (code-pane round-trip)

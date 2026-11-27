@@ -73,9 +73,14 @@ def parse_failure(stderr: str) -> tuple[str, int | None]:
     return (tail[-1] if tail else "Tectonic produced no PDF"), None
 
 
+# Job-relative asset names: plain segments, no leading dots, no drive letters or backslashes.
+_ASSET_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._\-]*(/[A-Za-z0-9_][A-Za-z0-9._\-]*)*$")
+
+
 def _safe_relative(name: str) -> PurePosixPath:
+    """Validate an asset name. Anything named `main.*` is reserved for the compile itself."""
     rel = PurePosixPath(name)
-    if rel.is_absolute() or ".." in rel.parts or not rel.parts or "\\" in name or name == TEX_NAME:
+    if not _ASSET_NAME.match(name) or rel.parts[0].casefold().startswith("main."):
         raise ValueError(f"asset name must be a relative path inside the job: {name!r}")
     return rel
 
@@ -97,6 +102,8 @@ def compile_tex(
         workdir = Path(tmp)
         for name, source in (assets or {}).items():
             target = workdir.joinpath(*_safe_relative(name).parts)
+            if not target.resolve().is_relative_to(workdir.resolve()):
+                raise ValueError(f"asset name must be a relative path inside the job: {name!r}")
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
         tex_path = workdir / TEX_NAME

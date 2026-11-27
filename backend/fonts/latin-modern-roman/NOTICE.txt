@@ -1,0 +1,15 @@
+Latin Modern Roman: partial, unmodified distribution
+
+The OpenType files in this folder are an unmodified subset of the Latin Modern fonts, version
+2.004 (CTAN package lm 2.005), by B. Jackowski and J. M. Nowacki (GUST e-foundry).
+
+Changes: none to any file. Only these files are included (lmroman10/12/17 and lmromancaps10
+regular, bold, italic and oblique faces, as listed in ../fonts.yaml); the rest of the package
+is omitted.
+
+Licence: the GUST Font License (LICENSE.txt in this folder), which is the LaTeX Project Public
+License version 1.3c or later with an additional request. LPPL text:
+https://www.latex-project.org/lppl/lppl-1-3c/
+
+The complete Work is available from CTAN: https://ctan.org/pkg/lm
+and from the GUST e-foundry: https://www.gust.org.pl/projects/e-foundry/latin-modern
