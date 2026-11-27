@@ -284,15 +284,15 @@ def load_manifest(path: Path, *, require_private: bool = False) -> ReplicaManife
 def _absent_check(
     case: TailoringCase, root: Path, where: str, pdf: Path | None = None
 ) -> list[str]:
-    """No absent term may appear in the case's own resume. A manifest-id resume is read from its
-    PDF with the PageModel (D-46, M1-T6); a consented file that isn't on this machine is checked
-    where it is (`--require-private` makes the manifest insist on it)."""
+    """No absent term may appear in the case's own resume. A synthetic manifest-id resume is read
+    from its PDF with the PageModel (D-46, M1-T6). Consented (private) files are never read here:
+    `make test` runs this validator, and tests never read `corpus/private/`."""
     if case.resume_is_manifest_id:
         if pdf is None:
             return [f"{where}: resume {case.resume!r} is not a replica manifest id"]
+        if pdf.relative_to(root.parent).parts[0] == "private":
+            return []
         if not pdf.is_file():
-            if pdf.relative_to(root.parent).parts[0] == "private":
-                return []
             return [f"{where}: file not found: {pdf.relative_to(root.parent).as_posix()}"]
         try:
             text = read_pdf(pdf.read_bytes()).text

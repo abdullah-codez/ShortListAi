@@ -78,3 +78,14 @@ def test_f9_one_word_lines_survive(tectonic_bin: str) -> None:
     })  # fmt: skip
     texts = [line.text for line in _read(data, tectonic_bin).pages[0].lines]
     assert texts[-3:] == ["Interests", "Chess", "Go"]
+
+
+def test_ligatures_read_back_as_letters(tectonic_bin: str) -> None:
+    """Review B2: "office" must not come back as o + U+FB03 + ce (the absent-term check and the
+    text round trip compare letters)."""
+    data = jakes_sample.tree_data()
+    words = "Ran office fluffy flight Airflow workflows efficiently"
+    data["root"]["children"][2]["children"][0]["children"][0]["runs"] = [{"text": words}]
+    text = _read(data, tectonic_bin).text
+    assert words in text
+    assert not any(0xFB00 <= ord(ch) <= 0xFB06 for ch in text)

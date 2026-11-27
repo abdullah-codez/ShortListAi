@@ -16,6 +16,7 @@ The F9 test (short list items such as "Chess" survive) lands with line extractio
 import io
 import itertools
 import re
+import unicodedata
 from collections.abc import Mapping
 from typing import Any, Literal
 
@@ -183,12 +184,20 @@ WORD_GAP_EM = 0.12
 KERNING_GAP_FRACTION = 0.7
 # Gaps at least this wide (em) count when measuring a font's space: word spaces are 0.25-0.35 em
 # in common fonts, and a kerning split mustn't shrink the measurement.
-SPACE_MIN_EM = 0.25
-FALLBACK_SPACE_EM = 0.33  # a font's space width when the page has no spaces to measure it by
+SPACE_MIN_EM = 0.18
+FALLBACK_SPACE_EM = 0.25  # a font's space width when the page has none to measure (narrow fonts)
 LINE_TOLERANCE = (
     0.5  # chars on baselines closer than this times the page's median size share a line
 )
 SPAN_GAP_EM = 1.5  # a gap this wide (in em) ends a span: columns, right-aligned dates
+# Tracked (letter-spaced) text widens every gap; a run's tracking is this low quantile of its gaps.
+TRACKING_QUANTILE = 0.25
+MAX_PAGES = 10  # SECURITY.md: longer uploads are refused
+# A superscript or subscript smaller than this share of the median size may sit further from the
+# baseline (up to SCRIPT_TOLERANCE x the median size) and still belong to the line.
+SCRIPT_SIZE = 0.8
+SCRIPT_TOLERANCE = 0.9
+LINK_SCHEMES = ("http://", "https://", "mailto:", "tel:")
 
 
 class Char(BaseModel):
@@ -285,6 +294,8 @@ class Page(BaseModel):
     graphics: list[Graphic]
     links: list[Link]
     images: list[ImageBox]
+    rotated_glyphs: int = 0  # glyphs not set horizontally (left out of `lines`)
+    unreadable_glyphs: int = 0  # glyphs with no text mapping, `(cid:N)`
 
 
 class PdfMeta(BaseModel):
@@ -309,7 +320,11 @@ class PageModel(BaseModel):
 
 
 class UnreadablePdf(ValueError):
-    """The upload isn't a PDF pdfplumber can open."""
+    """The upload isn't a PDF that can be read."""
+
+
+class RejectedPdf(UnreadablePdf):
+    """A readable PDF the replica engine refuses: encrypted, or longer than MAX_PAGES."""
 
 
 # cp1252 bytes 0x80-0x9F, mis-decoded as C1 controls by some producers. Positions cp1252 leaves
@@ -319,6 +334,25 @@ _CP1252_C1 = {
     for code in range(0x80, 0xA0)
 }
 _C1 = re.compile("[" + chr(0x80) + "-" + chr(0x9F) + "]")
+
+
+# Glyphs whose text isn't what a reader sees: ligatures (U+FB00-FB06) become their letters, the
+# Unicode hyphens fonts map their hyphen glyph to become "-", private-use bullets (Symbol,
+# Wingdings) become a bullet, and zero-width and bidi controls are dropped.
+_LIGATURES = {chr(c): unicodedata.normalize("NFKC", chr(c)) for c in range(0xFB00, 0xFB07)}
+_SUBSTITUTES = {
+    **_LIGATURES, chr(0x2010): "-", chr(0x2011): "-",
+    chr(0xF0B7): chr(0x2022), chr(0xF0A7): chr(0x25AA), chr(0xF076): chr(0x2756),
+    chr(0xF0D8): chr(0x27A2), chr(0xF0FC): chr(0x2713),
+}  # fmt: skip
+_INVISIBLE = {chr(c) for c in (0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD,
+                               *range(0x202A, 0x202F), *range(0x2066, 0x206A))}  # fmt: skip
+
+
+def clean_glyph_text(text: str) -> str:
+    """What a reader sees for one glyph's text (see `_SUBSTITUTES`)."""
+    text = repair_cp1252(text)
+    return "".join(_SUBSTITUTES.get(ch, ch) for ch in text if ch not in _INVISIBLE)
 
 
 def repair_cp1252(text: str) -> str:
@@ -335,33 +369,72 @@ def _color(value: object) -> tuple[float, ...] | None:
     return None
 
 
-def _char(raw: Mapping[str, Any], height: float) -> Char:
-    matrix = raw.get("matrix") or (0, 0, 0, 0, 0, height - float(raw["bottom"]))
+def _char(raw: Mapping[str, Any]) -> Char:
+    """One glyph. The baseline is measured from the glyph's own box, so it is right whatever the
+    MediaBox origin: the text matrix's y is in PDF space, like the box's `y0`."""
+    bottom = float(raw["bottom"])
+    matrix = raw.get("matrix")
+    descent = float(matrix[5]) - float(raw["y0"]) if matrix else 0.0
     return Char(
-        text=repair_cp1252(str(raw["text"])),
+        text=clean_glyph_text(str(raw["text"])),
         font=base_name(str(raw.get("fontname", ""))),
         size=round(float(raw["size"]), 3),
         x0=float(raw["x0"]), x1=float(raw["x1"]),
         top=float(raw["top"]), bottom=float(raw["bottom"]),
-        baseline=round(height - float(matrix[5]), 3),
+        baseline=round(bottom - descent, 3),
         color=_color(raw.get("non_stroking_color")),
     )  # fmt: skip
 
 
 def _group_lines(chars: list[Char]) -> list[list[Char]]:
-    """Chars grouped by baseline, top to bottom, each line left to right."""
+    """Chars grouped by baseline, top to bottom, each line left to right. Space glyphs join the
+    line they sit on (they mark word breaks) but never make a line of their own; a small raised
+    or lowered glyph (a superscript) joins the nearest line."""
     visible = [c for c in chars if c.text.strip()]
     if not visible:
         return []
     sizes = sorted(c.size for c in visible)
-    tolerance = LINE_TOLERANCE * sizes[len(sizes) // 2]
+    median = sizes[len(sizes) // 2]
+    tolerance = LINE_TOLERANCE * median
     groups: list[list[Char]] = []
     for c in sorted(visible, key=lambda c: (c.baseline, c.x0)):
         if groups and c.baseline - groups[-1][0].baseline <= tolerance:
             groups[-1].append(c)
         else:
             groups.append([c])
-    return [sorted(g, key=lambda c: c.x0) for g in groups]
+    # superscripts and subscripts that landed on a line of their own rejoin their neighbour
+    merged: list[list[Char]] = []
+    for g in groups:
+        small = all(c.size < SCRIPT_SIZE * median for c in g)
+        near = merged and abs(g[0].baseline - merged[-1][0].baseline) <= SCRIPT_TOLERANCE * median
+        if small and near and _overlaps_x(g, merged[-1]):
+            merged[-1].extend(g)
+        else:
+            merged.append(g)
+    for k, g in enumerate(merged[:-1]):  # a superscript above the line it belongs to
+        nxt = merged[k + 1]
+        small = all(c.size < SCRIPT_SIZE * median for c in g)
+        close = nxt[0].baseline - g[0].baseline <= SCRIPT_TOLERANCE * median
+        if small and close and _overlaps_x(g, nxt):
+            nxt.extend(g)
+            g.clear()
+    lines = [sorted(g, key=lambda c: c.x0) for g in merged if g]
+    for c in chars:  # space glyphs mark word breaks on the line they sit on
+        if c.text and not c.text.strip():
+            for line in lines:
+                if (
+                    abs(c.baseline - line[0].baseline) <= tolerance
+                    and line[0].x0 <= c.x0 <= line[-1].x1
+                ):
+                    line.append(c)
+                    break
+    return [sorted(line, key=lambda c: (c.x0, not c.text.strip())) for line in lines]
+
+
+def _overlaps_x(a: list[Char], b: list[Char]) -> bool:
+    return min(c.x0 for c in a) <= max(c.x1 for c in b) and min(c.x0 for c in b) <= max(
+        c.x1 for c in a
+    )
 
 
 def _space_widths(lines: list[list[Char]]) -> dict[str, float]:
@@ -388,10 +461,16 @@ def _is_kerning_split(left: str, right: str, gap_em: float, space_em: float) -> 
 
 
 def _spans(line: list[Char], spaces: dict[str, float]) -> list[Span]:
-    """A line's spans: split by font, size and colour, and at gaps wider than SPAN_GAP_EM."""
+    """A line's spans: split by font, size and colour, and at gaps wider than SPAN_GAP_EM. Space
+    glyphs stay in the run they fall in."""
     runs: list[list[Char]] = []
     for c in line:
-        prev = runs[-1][-1] if runs else None
+        if not c.text.strip():
+            if runs:
+                runs[-1].append(c)
+            continue
+        visible = [x for x in runs[-1] if x.text.strip()] if runs else []
+        prev = visible[-1] if visible else None
         if (
             prev is None
             or (c.font, c.size, c.color) != (prev.font, prev.size, prev.color)
@@ -404,32 +483,56 @@ def _spans(line: list[Char], spaces: dict[str, float]) -> list[Span]:
 
 
 def _word_at(run: list[Char], i: int) -> str:
-    """The word starting at `run[i]`: chars up to the next gap wider than a word space."""
+    """The word starting at `run[i]`: chars up to the next space glyph or wide gap."""
     word = run[i].text
     for j in range(i + 1, len(run)):
-        if (run[j].x0 - run[j - 1].x1) / max(run[j].size, 0.1) > WORD_GAP_EM:
+        if (
+            not run[j].text.strip()
+            or (run[j].x0 - run[j - 1].x1) / max(run[j].size, 0.1) > WORD_GAP_EM
+        ):
             break
         word += run[j].text
     return word
 
 
+def _tracking(run: list[Char]) -> float:
+    """The run's letter-spacing in em: a low quantile of its glyph gaps (0 for untracked text)."""
+    gaps = sorted((b.x0 - a.x1) / max(b.size, 0.1) for a, b in itertools.pairwise(run))
+    if len(gaps) < 4:
+        return 0.0
+    return max(0.0, gaps[int(TRACKING_QUANTILE * len(gaps))])
+
+
 def _span(run: list[Char], spaces: dict[str, float]) -> Span:
-    words: list[str] = [run[0].text]
-    for i in range(1, len(run)):
-        a, b = run[i - 1], run[i]
-        gap_em = (b.x0 - a.x1) / max(b.size, 0.1)
-        if gap_em <= WORD_GAP_EM:
-            words[-1] += b.text
+    """A run's text. A space glyph is always a word break; a gap is one when it is wider than the
+    run's tracking plus WORD_GAP_EM, unless the F10 kerning rule says it splits one word."""
+    visible = [c for c in run if c.text.strip()]
+    threshold = _tracking(visible) + WORD_GAP_EM
+    words: list[str] = []
+    glyph_break = True
+    prev: Char | None = None
+    for i, c in enumerate(run):
+        if not c.text.strip():
+            glyph_break = True
             continue
-        space = spaces.get(b.font, FALLBACK_SPACE_EM)
-        rest = _word_at(run, i)
-        if _is_kerning_split(words[-1], rest, gap_em, space):
-            words[-1] += b.text
+        if prev is None or glyph_break:
+            words.append(c.text)
         else:
-            words.append(b.text)
+            gap_em = (c.x0 - prev.x1) / max(c.size, 0.1)
+            space = spaces.get(c.font, FALLBACK_SPACE_EM)
+            if gap_em <= threshold or _is_kerning_split(words[-1], _word_at(run, i), gap_em, space):
+                words[-1] += c.text
+            else:
+                words.append(c.text)
+        glyph_break = False
+        prev = c
+    return _make_span(" ".join(words), visible)
+
+
+def _make_span(text: str, run: list[Char]) -> Span:
     first = run[0]
     return Span(
-        text=" ".join(words), font=first.font, size=first.size,
+        text=text, font=first.font, size=first.size,
         bold=is_bold(first.font), italic=is_italic(first.font), color=first.color,
         x0=min(c.x0 for c in run), x1=max(c.x1 for c in run),
         top=min(c.top for c in run), bottom=max(c.bottom for c in run),
@@ -437,11 +540,20 @@ def _span(run: list[Char], spaces: dict[str, float]) -> Span:
 
 
 def _line(chars: list[Char], spaces: dict[str, float]) -> Line:
+    visible = [c for c in chars if c.text.strip()]
+    baseline = median_baseline(visible)
     return Line(
-        spans=_spans(chars, spaces), baseline=chars[0].baseline,
-        x0=min(c.x0 for c in chars), x1=max(c.x1 for c in chars),
-        top=min(c.top for c in chars), bottom=max(c.bottom for c in chars),
+        spans=_spans(chars, spaces), baseline=baseline,
+        x0=min(c.x0 for c in visible), x1=max(c.x1 for c in visible),
+        top=min(c.top for c in visible), bottom=max(c.bottom for c in visible),
     )  # fmt: skip
+
+
+def median_baseline(chars: list[Char]) -> float:
+    """The baseline most of the line's glyphs sit on (a superscript doesn't move it)."""
+    big = max(c.size for c in chars)
+    main = sorted(c.baseline for c in chars if c.size >= SCRIPT_SIZE * big)
+    return main[len(main) // 2]
 
 
 def _graphics(page: Any) -> list[Graphic]:
@@ -464,7 +576,7 @@ def _links(page: Any) -> list[Link]:
         uri = h.get("uri")
         if isinstance(uri, bytes):
             uri = uri.decode("utf-8", "replace")
-        if isinstance(uri, str) and uri:
+        if isinstance(uri, str) and uri.lower().startswith(LINK_SCHEMES):  # no javascript:/file:
             out.append(Link(uri=uri, x0=float(h["x0"]), x1=float(h["x1"]),
                             top=float(h["top"]), bottom=float(h["bottom"])))  # fmt: skip
     return out
@@ -477,28 +589,50 @@ def _meta_text(value: object) -> str | None:
 
 
 def read_pdf(data: bytes) -> PageModel:
-    """Read an uploaded PDF into a `PageModel`. Raises `UnreadablePdf`."""
+    """Read an uploaded PDF into a `PageModel`. Raises `UnreadablePdf` (or `RejectedPdf`).
+
+    pdfplumber parses lazily, so every pdfminer error, wherever it surfaces, is turned into
+    `UnreadablePdf`. Rotated glyphs (vertical sidebars, a /Rotate page) and glyphs with no text
+    mapping (`(cid:N)`) are counted on the page, not mixed into its lines, so tiering can refuse
+    the page instead of the text coming out garbled.
+    """
     try:
         pdf = pdfplumber.open(io.BytesIO(data))
     except Exception as exc:  # pdfminer raises many unrelated types for a broken file
         raise UnreadablePdf(f"not a readable PDF ({type(exc).__name__})") from exc
-    with pdf:
-        pages = []
-        for number, page in enumerate(pdf.pages):
-            height = float(page.height)
-            chars = [_char(c, height) for c in page.chars]
-            grouped = _group_lines(chars)
-            spaces = _space_widths(grouped)
-            pages.append(Page(
-                number=number, width=float(page.width), height=height, chars=chars,
-                lines=[_line(g, spaces) for g in grouped], graphics=_graphics(page),
-                links=_links(page),
-                images=[ImageBox(x0=float(i["x0"]), x1=float(i["x1"]), top=float(i["top"]),
-                                 bottom=float(i["bottom"])) for i in page.images],
-            ))  # fmt: skip
-        meta = PdfMeta(
-            producer=_meta_text(pdf.metadata.get("Producer")),
-            creator=_meta_text(pdf.metadata.get("Creator")),
-            pages=len(pages),
-        )
+    try:
+        with pdf:
+            if getattr(pdf.doc, "encryption", None):
+                raise RejectedPdf("the PDF is encrypted")
+            if len(pdf.pages) > MAX_PAGES:
+                raise RejectedPdf(f"the PDF has {len(pdf.pages)} pages (max {MAX_PAGES})")
+            pages = [_page(number, page) for number, page in enumerate(pdf.pages)]
+            meta = PdfMeta(
+                producer=_meta_text(pdf.metadata.get("Producer")),
+                creator=_meta_text(pdf.metadata.get("Creator")),
+                pages=len(pages),
+            )
+    except UnreadablePdf:
+        raise
+    except Exception as exc:  # any parse failure is the upload's; typed for callers
+        raise UnreadablePdf(f"not a readable PDF ({type(exc).__name__})") from exc
     return PageModel(pages=pages, meta=meta)
+
+
+def _page(number: int, page: Any) -> Page:
+    rotation = int(getattr(page, "rotation", 0) or 0) % 360
+    raw = page.dedupe_chars(tolerance=1).chars  # fake bold draws each glyph twice
+    unreadable = sum(1 for c in raw if str(c.get("text", "")).startswith("(cid:"))
+    readable = [c for c in raw if not str(c.get("text", "")).startswith("(cid:")]
+    upright = [c for c in readable if c.get("upright", True) and rotation == 0]
+    chars = [_char(c) for c in upright]
+    grouped = _group_lines(chars)
+    spaces = _space_widths([[c for c in g if c.text.strip()] for g in grouped])
+    return Page(
+        number=number, width=float(page.width), height=float(page.height), chars=chars,
+        lines=[_line(g, spaces) for g in grouped], graphics=_graphics(page),
+        links=_links(page),
+        images=[ImageBox(x0=float(i["x0"]), x1=float(i["x1"]), top=float(i["top"]),
+                         bottom=float(i["bottom"])) for i in page.images],
+        rotated_glyphs=len(readable) - len(upright), unreadable_glyphs=unreadable,
+    )  # fmt: skip

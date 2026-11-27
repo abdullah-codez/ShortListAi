@@ -16,24 +16,34 @@ class MiniPage:
     links: list[tuple[str, tuple[float, float, float, float]]] = field(default_factory=list)
     image: tuple[float, float, float, float] | None = None
     height: float = 792
+    origin_y: float = 0  # the MediaBox's lower-left y (most PDFs use 0)
+    rotate: int = 0  # the page's /Rotate
 
-    def text(self, x: float, y_top: float, parts: list[str | float], *, font: str = "F1",
-             size: float = 10) -> "MiniPage":  # fmt: skip
+    def _y(self, y_top: float) -> float:
+        return self.origin_y + self.height - y_top
+
+    def text(
+        self, x: float, y_top: float, parts: list[str | float], *, font: str = "F1",
+        size: float = 10, tracking: float = 0, vertical: bool = False,
+    ) -> "MiniPage":  # fmt: skip
         """Text at (x, baseline y from the top). Numbers are TJ adjustments in 1/1000 em:
-        negative widens the gap (-150 adds 0.15 em)."""
+        negative widens the gap (-150 adds 0.15 em). `tracking` is letter-spacing in points
+        (Tc); `vertical` sets the text rotated 90 degrees."""
         items = " ".join(f"({_esc(p)})" if isinstance(p, str) else f"{p:g}" for p in parts)
+        m = "0 1 -1 0" if vertical else "1 0 0 1"
         self.ops.append(
-            f"BT /{font} {size:g} Tf 1 0 0 1 {x:g} {self.height - y_top:g} Tm [{items}] TJ ET"
+            f"BT /{font} {size:g} Tf {tracking:g} Tc {m} {x:g} {self._y(y_top):g} Tm"
+            f" [{items}] TJ ET"
         )
         return self
 
     def rule(self, x0: float, x1: float, y_top: float, weight: float = 0.4) -> "MiniPage":
-        y = self.height - y_top
+        y = self._y(y_top)
         self.ops.append(f"{weight:g} w {x0:g} {y:g} m {x1:g} {y:g} l S")
         return self
 
     def link(self, uri: str, x0: float, top: float, x1: float, bottom: float) -> "MiniPage":
-        self.links.append((uri, (x0, self.height - bottom, x1, self.height - top)))
+        self.links.append((uri, (x0, self._y(bottom), x1, self._y(top))))
         return self
 
 
@@ -56,7 +66,7 @@ def build(pages: list[MiniPage], *, producer: str = "minipdf") -> bytes:
         if page.image:
             x0, top, x1, bottom = page.image
             ops.append(
-                f"q {x1 - x0:g} 0 0 {bottom - top:g} {x0:g} {page.height - bottom:g} cm /Im1 Do Q"
+                f"q {x1 - x0:g} 0 0 {bottom - top:g} {x0:g} {page._y(bottom):g} cm /Im1 Do Q"
             )
         stream = "\n".join(ops).encode("latin-1")
         content = add(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
@@ -67,7 +77,8 @@ def build(pages: list[MiniPage], *, producer: str = "minipdf") -> bytes:
         ]  # fmt: skip
         annot_list = " ".join(f"{a} 0 R" for a in annots)
         page_ids.append(add(
-            f"<< /Type /Page /Parent PARENT /MediaBox [0 0 612 {page.height:g}]"
+            f"<< /Type /Page /Parent PARENT /Rotate {page.rotate}"
+            f" /MediaBox [0 {page.origin_y:g} 612 {page.origin_y + page.height:g}]"
             f" /Resources << /Font << {fonts} >> /XObject << /Im1 {image_id} 0 R >> >>"
             f" /Contents {content} 0 R /Annots [{annot_list}] >>"
         ))  # fmt: skip
