@@ -7,6 +7,7 @@ Fields are added here as the tasks that use them land; unknown variables are ign
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -28,7 +29,10 @@ class Settings(BaseSettings):
     database_url: str | None = None
     tectonic_bin: str = "tectonic"
     compile_timeout_s: float = 20  # SECURITY.md
-    compile_max_concurrency: int = 2  # SECURITY.md
+    # SECURITY.md. Each worker process runs one compile at a time; the deployment (M5-T3) runs
+    # at most this many worker processes per container.
+    compile_max_concurrency: int = 2
+    storage_backend: Literal["local", "supabase"] = "local"  # supabase lands in M1-T10
     storage_local_dir: Path = REPO_ROOT / ".data" / "storage"  # LocalStorage root (dev/tests)
 
     def require_database_url(self) -> str:
@@ -43,6 +47,9 @@ class Settings(BaseSettings):
 COMPILE_ENV_PASSTHROUGH = (
     "PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE",
     "LOCALAPPDATA", "APPDATA", "XDG_CACHE_HOME", "LANG", "TECTONIC_CACHE_DIR",
+    # reaching the bundle host through the egress proxy (SECURITY.md)
+    "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy",
+    "SSL_CERT_FILE", "SSL_CERT_DIR",
 )  # fmt: skip
 
 

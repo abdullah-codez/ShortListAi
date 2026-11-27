@@ -40,6 +40,15 @@ def render_pages(
         doc.close()
 
 
+def page_count(pdf: bytes) -> int:
+    """The number of pages, without rendering any (checked before rendering, D-54)."""
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        return len(doc)
+    finally:
+        doc.close()
+
+
 def page_text(pdf: bytes) -> list[str]:
     """Every page's extracted text (for identity checks)."""
     doc = pdfium.PdfDocument(pdf)

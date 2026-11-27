@@ -136,7 +136,7 @@ def test_more_than_four_pages_fails(db: str, tectonic_bin: str, tmp_path: Path) 
     assert body["error"]["detail"]["kind"] == "too_many_pages"
 
 
-def test_an_invalid_payload_fails_without_an_event(
+def test_an_invalid_payload_fails_and_tells_the_owner_if_known(
     db: str, tectonic_bin: str, tmp_path: Path
 ) -> None:
     run(lambda: _enqueue(db, {"user_id": "not-a-uuid"}, {**payload("x"), "fonts": ["comic-sans"]}))
@@ -144,7 +144,9 @@ def test_an_invalid_payload_fails_without_an_event(
     assert _rows(db, "select status, last_error from jobs order by id") == [
         ("failed", "invalid_payload"), ("failed", "invalid_payload")
     ]  # fmt: skip
-    assert _rows(db, "select count(*) from run_events") == [(0,)]
+    # the first has no usable owner; the second does, so its user hears about it
+    ((kind, body),) = _rows(db, "select type, payload from run_events")
+    assert (kind, body["error"]["detail"]["kind"]) == ("failed", "invalid_payload")
 
 
 class BrokenStorage:

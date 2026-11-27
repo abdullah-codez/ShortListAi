@@ -8,7 +8,7 @@ Paths are always built by the server from ids, never accepted from a client
 import re
 from pathlib import Path
 from typing import Literal, Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 Bucket = Literal["uploads", "outputs"]
 _SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]*$")
@@ -52,7 +52,7 @@ class LocalStorage:
     def put(self, bucket: Bucket, path: str, data: bytes, content_type: str) -> None:
         target = self._target(bucket, path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_name(target.name + ".part")
+        tmp = target.with_name(f"{target.name}.{uuid4().hex}.part")  # one per writer
         tmp.write_bytes(data)
         tmp.replace(target)  # readers never see a half-written file
 

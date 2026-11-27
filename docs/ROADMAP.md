@@ -103,7 +103,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 ## M5: Beta
 
-- [ ] **M5-T1 Hardening:** rate limits, sandbox review, the delete-everything test, log redaction.
+- [ ] **M5-T1 Hardening:** rate limits, sandbox review (OS confinement of Tectonic per `SECURITY.md`: its own uid, read-only root, only the job dir, bundle cache and fonts readable, no view of the worker's `/proc` or `.env`; an integration test that a canary file outside the job can't be read, D-55), the delete-everything test, log redaction.
 - [ ] **M5-T2 More Tier A adapters,** chosen by corpus frequency (use `/new-adapter`).
 - [ ] **M5-T3 Deploy** per O-02; health checks; error alerts. Replace the `__file__`-derived repo paths (`config.REPO_ROOT`, the migrator's default directory) with configured paths that work in the per-process images.
 - [ ] **M5-T4 Beta with 20 users:** collect replica acceptance and change-acceptance metrics.

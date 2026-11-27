@@ -185,4 +185,4 @@ Both buckets are private. Access is through signed URLs only (10 min).
 
 - `DELETE /resumes/{id}` removes the storage objects, then the row. The cascade removes documents, versions, facts and runs.
 - Deleting an account removes everything, including saved answers.
-- `jobs` and `run_events` older than 30 days are purged daily. `llm_calls` is kept for 90 days and holds no content.
+- A finished `compile` job drops `payload.tex` (D-54). `jobs` and `run_events` older than 30 days are purged daily. `llm_calls` is kept for 90 days and holds no content.

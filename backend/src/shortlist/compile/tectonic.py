@@ -8,12 +8,15 @@ Ported from v1 `renderer/latex_renderer.py` with its fixes (docs/MIGRATION_FROM_
 - R8: a failure reports Tectonic's own error (kind, message, `.tex` line), never a guess.
 - Always `--untrusted` (not in v1) and `--synctex`. Never `-Z shell-escape`.
 
-The job loop, output limits and page images come in M1-T4.
+On Linux the process also gets CPU, memory and file-size limits (`ProcessLimits`, D-54); the
+container sandbox adds the rest (SECURITY.md, ROADMAP M5-T1). Messages never carry the
+job's temp path.
 """
 
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -51,6 +54,37 @@ class CompileFailed(Exception):
         self.message = message
         self.line = line
         self.log_tail = log_tail
+
+
+@dataclass(frozen=True)
+class ProcessLimits:
+    """Per-compile limits for the Tectonic process (POSIX rlimits, applied on Linux only)."""
+
+    memory_mb: int = 1024  # address space; Tectonic needs ~300 MB for a resume
+    file_mb: int = 64  # the largest file it may write
+    cpu_s: int = 30  # CPU seconds, a backstop behind the wall-clock timeout
+
+
+def _apply_limits(pid: int, limits: ProcessLimits) -> None:
+    if sys.platform == "linux":
+        import resource
+
+        mb = 1024 * 1024
+        resource.prlimit(pid, resource.RLIMIT_AS, (limits.memory_mb * mb,) * 2)
+        resource.prlimit(pid, resource.RLIMIT_FSIZE, (limits.file_mb * mb,) * 2)
+        resource.prlimit(pid, resource.RLIMIT_CPU, (limits.cpu_s,) * 2)
+
+
+def _without_paths(text: str, workdir: Path) -> str:
+    """`text` with the job directory removed (users must not see server paths)."""
+    for form in {
+        str(workdir),
+        str(workdir.resolve()),
+        workdir.as_posix(),
+        workdir.resolve().as_posix(),
+    }:
+        text = text.replace(form + "\\", "").replace(form + "/", "").replace(form, ".")
+    return text
 
 
 @dataclass(frozen=True)
@@ -95,6 +129,7 @@ def compile_tex(
     timeout_s: float,
     assets: Mapping[str, Path] | None = None,
     env: Mapping[str, str] | None = None,
+    limits: ProcessLimits | None = None,
 ) -> CompileOutput:
     """Compile `tex` and return the PDF and SyncTeX data, or raise `CompileFailed`.
 
@@ -113,32 +148,38 @@ def compile_tex(
         tex_path = workdir / TEX_NAME
         tex_path.write_text(tex, encoding="utf-8", newline="\n")
         try:
-            result = subprocess.run(  # noqa: S603 - fixed argv; the document is a file, not argv
+            proc = subprocess.Popen(  # noqa: S603 - fixed argv; the document is a file, not argv
                 tectonic_command(tectonic, tex_path, workdir),
-                capture_output=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=timeout_s,
-                check=False,
                 cwd=workdir,
                 env=dict(env) if env is not None else None,
             )
-        except FileNotFoundError as exc:
-            raise CompileFailed(
-                FailureKind.TECTONIC_MISSING, f"Tectonic not found: {tectonic}"
-            ) from exc
-        except subprocess.TimeoutExpired as exc:
-            raise CompileFailed(FailureKind.TIMEOUT, f"compile exceeded {timeout_s:g} s") from exc
+        except FileNotFoundError as exc:  # an operational problem, not the document's
+            raise CompileFailed(FailureKind.TECTONIC_MISSING, "Tectonic not found") from exc
+        with proc:
+            try:
+                _apply_limits(proc.pid, limits or ProcessLimits())
+                _, stderr = proc.communicate(timeout=timeout_s)
+            except subprocess.TimeoutExpired as exc:
+                proc.kill()
+                proc.communicate()
+                raise CompileFailed(
+                    FailureKind.TIMEOUT, f"compile exceeded {timeout_s:g} s"
+                ) from exc
+            except BaseException:
+                proc.kill()
+                raise
+        stderr = _without_paths(stderr, workdir)
 
         pdf_path = workdir / "main.pdf"
-        if result.returncode != 0 or not pdf_path.is_file():
-            message, line = parse_failure(result.stderr)
+        if proc.returncode != 0 or not pdf_path.is_file():
+            message, line = parse_failure(stderr)
             raise CompileFailed(
-                FailureKind.LATEX_ERROR,
-                message,
-                line=line,
-                log_tail=result.stderr[-LOG_TAIL_CHARS:],
+                FailureKind.LATEX_ERROR, message, line=line, log_tail=stderr[-LOG_TAIL_CHARS:]
             )
         synctex = workdir / "main.synctex.gz"
         if not synctex.is_file():  # the layout map needs it; never hand back a PDF without it

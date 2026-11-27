@@ -1,0 +1,149 @@
+"""Hand-written LaTeX (`raw` nodes and `raw_preamble`): an allow-list (D-55, docs/SECURITY.md).
+
+`--untrusted` stops shell escape but not file access, and a deny-list of primitives can be dodged
+(`\\begin{input}`, expl3 names, `\\@@input`, packages that read files). So user-written LaTeX may
+use only the formatting commands, environments and packages listed here, plus commands it defines
+itself with `\\newcommand`. Anything else makes the tree or style invalid, so it can't be stored,
+rendered or compiled. Generated text never reaches this check: adapters escape it.
+
+The tokenizer is shared with the compile worker's whole-document scan (`compile/scan.py`).
+"""
+
+import re
+from bisect import bisect_left
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+# \word (TeX letters: XeTeX treats Unicode letters as letters), \<one character>, a comment, or ^^.
+_TOKEN = re.compile(r"\\([^\W\d_]+|.|\n|\Z)|%[^\n]*|\^\^", re.DOTALL)
+_ENV_ARG = re.compile(r"[ \t]*(?:\n[ \t]*)?\{([A-Za-z]+\*?)\}")
+_PACKAGE_ARG = re.compile(r"[ \t]*(?:\[[^\]\\{}%]*\])?[ \t]*\{([A-Za-z0-9\-, ]+)\}")
+_DEFINED_NAME = re.compile(r"[ \t]*\*?[ \t]*(?:\{\\([A-Za-z]+)\}|\\([A-Za-z]+))")
+_FONTAWESOME = re.compile(r"fa[A-Z][A-Za-z]*")
+
+
+@dataclass(frozen=True)
+class ControlSequence:
+    name: str  # without the backslash; one character for a control symbol
+    line: int  # 1-based
+    end: int  # offset just after the control sequence in the source
+
+
+def control_sequences(src: str) -> Iterator[ControlSequence | int]:
+    """Control sequences in `src`, in order, skipping comments. A bare `int` is the line of a `^^`
+    (a character code such as `^^5c` can spell a backslash, so callers refuse it)."""
+    newlines = [i for i, ch in enumerate(src) if ch == "\n"]
+    for m in _TOKEN.finditer(src):
+        lexeme = m.group(0)
+        if lexeme.startswith("%"):
+            continue
+        line = bisect_left(newlines, m.start()) + 1
+        if lexeme == "^^":
+            yield line
+        else:
+            yield ControlSequence(m.group(1), line, m.end())
+
+
+def environment_name(src: str, cs: ControlSequence) -> str | None:
+    """The literal `{name}` after `\\begin`/`\\end`, or None if the argument isn't literal."""
+    m = _ENV_ARG.match(src, cs.end)
+    return m.group(1) if m else None
+
+
+def package_names(src: str, cs: ControlSequence) -> list[str] | None:
+    """The literal package list after `\\usepackage[...]`, or None if it isn't literal."""
+    m = _PACKAGE_ARG.match(src, cs.end)
+    return [p.strip() for p in m.group(1).split(",") if p.strip()] if m else None
+
+
+WORDS = frozenset({
+    # type style and size
+    "textbf", "textit", "textsl", "textsc", "textup", "textmd", "textnormal", "textrm", "textsf",
+    "texttt", "emph", "underline", "bfseries", "mdseries", "itshape", "slshape", "scshape",
+    "upshape", "normalfont", "rmfamily", "sffamily", "ttfamily", "em", "tiny", "scriptsize",
+    "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge", "fontsize",
+    "selectfont",
+    # spacing and layout
+    "hspace", "vspace", "hfill", "vfill", "hfil", "vfil", "quad", "qquad", "enspace",
+    "thinspace", "negthinspace", "smallskip", "medskip", "bigskip", "newline", "linebreak",
+    "nolinebreak", "pagebreak", "nopagebreak", "newpage", "clearpage", "noindent", "indent", "par",
+    "centering", "raggedright", "raggedleft", "nobreak", "mbox", "makebox", "fbox", "framebox",
+    "raisebox", "parbox", "rule", "strut", "phantom", "hphantom", "vphantom", "leavevmode",
+    "item", "titlerule", "section", "subsection", "subsubsection",
+    # lengths (as arguments of \setlength and in dimensions)
+    "setlength", "addtolength", "parindent", "parskip", "itemsep", "topsep", "parsep",
+    "partopsep", "tabcolsep", "baselineskip", "leftmargin", "rightmargin", "labelsep",
+    "labelwidth", "columnsep", "textwidth", "linewidth", "columnwidth", "fill", "stretch",
+    "extracolsep", "fboxsep", "fboxrule", "arraystretch",
+    # tables
+    "hline", "cline", "multicolumn", "tabularnewline", "toprule", "midrule", "bottomrule",
+    # links and colour
+    "href", "url", "textcolor", "color", "colorbox",
+    # symbols and logos
+    "LaTeX", "TeX", "ldots", "dots", "cdots", "textbullet", "textbar", "textendash",
+    "textemdash", "textasciitilde", "textasciicircum", "textbackslash", "textless",
+    "textgreater", "textregistered", "texttrademark", "textcopyright", "copyright",
+    "textperiodcentered", "textdegree", "S", "P", "dag", "ddag", "cdot", "bullet", "times",
+    "div", "pm", "leq", "geq", "neq", "le", "ge", "approx", "sim", "infty", "to", "rightarrow",
+    "leftarrow", "Rightarrow", "ast", "star", "circ", "diamond", "alpha", "beta", "gamma",
+    "delta", "mu", "pi", "sigma", "lambda", "mathbf", "mathrm", "mathit", "text", "frac",
+    "sqrt", "Mundus", "Letter", "Mobilefone", "Telefon", "Email",
+    # Jake's template macros
+    "resumeItem", "resumeSubheading", "resumeSubSubheading", "resumeProjectHeading",
+    "resumeSubItem", "resumeSubHeadingListStart", "resumeSubHeadingListEnd",
+    "resumeItemListStart", "resumeItemListEnd",
+    # defining commands (the defined name becomes allowed)
+    "newcommand", "renewcommand", "providecommand",
+    "begin", "end",
+})  # fmt: skip
+PREAMBLE_WORDS = frozenset({
+    "usepackage", "definecolor", "titleformat", "titlespacing", "urlstyle", "hypersetup",
+    "setlist", "pagestyle", "thispagestyle", "fancyhf", "fancyhead", "fancyfoot",
+    "headrulewidth", "footrulewidth", "raggedbottom", "geometry",
+})  # fmt: skip
+SYMBOLS = frozenset("\\,;:! %&$#_{}-/'`\"^~=.|()[]\n")
+ENVIRONMENTS = frozenset({
+    "itemize", "enumerate", "description", "center", "flushleft", "flushright", "tabular",
+    "tabular*", "tabularx", "minipage", "multicols", "quote", "quotation",
+})  # fmt: skip
+PACKAGES = frozenset({
+    "xcolor", "color", "hyperref", "url", "titlesec", "enumitem", "geometry", "fullpage",
+    "tabularx", "array", "booktabs", "multicol", "fancyhdr", "marvosym", "latexsym", "amsmath",
+    "amssymb", "fontawesome5", "babel", "ulem", "calc", "ragged2e", "setspace", "parskip",
+    "textcomp", "microtype",
+})  # fmt: skip
+DEFINERS = frozenset({"newcommand", "renewcommand", "providecommand"})
+
+
+def raw_latex_problem(src: str, *, preamble: bool = False) -> str | None:
+    """Why `src` can't be used as hand-written LaTeX, or None if it is allowed."""
+    words = WORDS | PREAMBLE_WORDS if preamble else WORDS
+    defined: set[str] = set()
+    skip_to = -1
+    for cs in control_sequences(src):
+        if isinstance(cs, int):
+            return f"line {cs}: ^^ character codes aren't allowed"
+        name = cs.name
+        if cs.end <= skip_to:  # the name being defined by \newcommand
+            continue
+        if len(name) == 1 or name == "\n" or name == "":
+            if name not in SYMBOLS or name == "":
+                return f"line {cs.line}: \\{name} isn't allowed in hand-written LaTeX"
+            continue
+        if name not in words and name not in defined and not _FONTAWESOME.fullmatch(name):
+            return f"line {cs.line}: \\{name} isn't allowed in hand-written LaTeX"
+        if name in ("begin", "end"):
+            env = environment_name(src, cs)
+            if env not in ENVIRONMENTS:
+                return f"line {cs.line}: \\{name} needs an allowed environment name"
+        elif name == "usepackage":
+            packages = package_names(src, cs)
+            if packages is None or not set(packages) <= PACKAGES:
+                return f"line {cs.line}: that package isn't allowed"
+        elif name in DEFINERS:
+            m = _DEFINED_NAME.match(src, cs.end)
+            if not m:
+                return f"line {cs.line}: \\{name} needs a plain command name"
+            defined.add(m.group(1) or m.group(2))
+            skip_to = m.end()
+    return None
