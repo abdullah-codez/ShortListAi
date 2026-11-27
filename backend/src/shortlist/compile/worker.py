@@ -124,7 +124,7 @@ async def compile_payload(
             FailureKind.FORBIDDEN_PRIMITIVE, f"{first.what} isn't allowed", line=first.line
         )
     marked = instrument(payload.tex, payload.spans)
-    if scan(marked):  # the marks are ours; a span that cut a command would show up here
+    if await asyncio.to_thread(scan, marked):  # ours; a span that cut a command shows here
         raise LayoutError("the marked document doesn't pass the scan")
     assets = {**await asyncio.to_thread(_assets, payload.fonts), MARKS_ASSET: MARKS_STY}
     out = await asyncio.to_thread(

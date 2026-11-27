@@ -234,3 +234,31 @@ def test_children_sit_inside_their_parents(compiled: dict[str, Any]) -> None:
             for child in entry.get("children", []):
                 for box in nodes.get(child["id"], []):
                     assert _within(box, nodes[entry["id"]]), (compiled["n"], child["id"], box)
+
+
+def _text_in(pdf: bytes, b: Box) -> str:
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        page = doc[b.p]
+        h = page.get_height()
+        text = page.get_textpage()
+        out = text.get_text_bounded(left=b.x0, bottom=h - b.y1, right=b.x1, top=h - b.y0)
+        text.close()
+        page.close()
+        hyphens = {0x2010: "-", 0x2011: "-"}  # fonts map their hyphen glyph to these
+        return " ".join(out.translate(hyphens).split())
+    finally:
+        doc.close()
+
+
+def test_bullet_boxes_hold_their_own_text(compiled: dict[str, Any]) -> None:
+    """Not circular with the 2 pt check: a box on the wrong line would hold the wrong words."""
+    layout: LayoutMap = compiled["layout"]
+    for section in compiled["data"]["root"]["children"][1:]:
+        for entry in section.get("children", []):
+            for bullet in entry.get("children", []):
+                if bullet.get("kind") != "bullet" or bullet["id"] not in layout.nodes:
+                    continue
+                words = "".join(r["text"] for r in bullet["runs"]).split()
+                text = " ".join(_text_in(compiled["pdf"], b) for b in layout.nodes[bullet["id"]])
+                assert " ".join(words[:3]) in text, (compiled["n"], bullet["id"], text)
