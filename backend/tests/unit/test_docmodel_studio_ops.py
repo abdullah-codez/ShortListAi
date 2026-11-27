@@ -223,8 +223,8 @@ def test_rule_allows_and_rejects(
 
 
 def test_replace_tex_needs_the_adapter_parser() -> None:
-    op = s(op="replace_tex", tex="% preamble")
-    assert studio(op, parser=True).style.raw_preamble == "% preamble"
+    op = s(op="replace_tex", tex=r"\raggedbottom")
+    assert studio(op, parser=True).style.raw_preamble == r"\raggedbottom"
     with pytest.raises(InvalidOp) as excinfo:
         studio(op)
     assert excinfo.value.rule is Rule.NO_TEX_PARSER
@@ -440,7 +440,7 @@ def test_paragraph_placement_and_invalid_new_nodes(op: dict[str, Any], rule: Rul
 
 def test_studio_moves_of_contacts_paragraphs_and_raw_nodes() -> None:
     v = studio(
-        s(op="insert", parent_id="s2.e1", node={"kind": "raw", "latex": "%"}),
+        s(op="insert", parent_id="s2.e1", node={"kind": "raw", "latex": "x"}),
         s(op="move", node_id="n_u1", parent_id="s3"),
         s(
             op="insert",

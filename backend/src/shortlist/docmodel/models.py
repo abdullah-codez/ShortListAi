@@ -13,6 +13,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
 
 from shortlist.docmodel.kinds import SECTION_TYPES
+from shortlist.docmodel.rawtex import raw_latex_problem
 
 _MODEL = ConfigDict(extra="forbid", frozen=True)
 
@@ -85,14 +86,17 @@ _MARKER = re.compile(r"%@(?:n|begin|end):")
 _ODD_BREAKS = re.compile("[" + "".join(map(chr, (0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029))) + "]")
 
 
-def check_latex(value: str, where: str, limit: int) -> None:
+def check_latex(value: str, where: str, limit: int, *, preamble: bool = False) -> None:
     """Raw LaTeX: the text rules, no node markers (they would spoof the line map), and
-    newlines as the only line breaks (TeX and the line map must count lines alike)."""
+    newlines as the only line breaks (TeX and the line map must count lines alike), and only
+    the commands the allow-list in `rawtex.py` permits."""
     check_text(value, where, limit)
     if _MARKER.search(value):
         raise ValueError(f"{where}: contains a node marker comment (%@n:, %@begin:, %@end:)")
     if _ODD_BREAKS.search(value):
         raise ValueError(f"{where}: line breaks must be plain newlines")
+    if problem := raw_latex_problem(value, preamble=preamble):  # D-55
+        raise ValueError(f"{where}: {problem}")
 
 
 def check_text(value: str, where: str, limit: int) -> None:
@@ -350,7 +354,7 @@ class StyleSpec(BaseModel):
     @model_validator(mode="after")
     def _safe_preamble(self) -> "StyleSpec":
         if self.raw_preamble is not None:
-            check_latex(self.raw_preamble, "raw_preamble", LATEX_MAX)
+            check_latex(self.raw_preamble, "raw_preamble", LATEX_MAX, preamble=True)
         return self
 
 

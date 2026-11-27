@@ -33,7 +33,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
   *Done when:* a test asserts every listed file exists and has a permitted licence.
 - [x] **M1-T3 Jake's adapter: render.** A Jinja2 template reproducing Jake's resume, driven by `StyleSpec` + `adapter_params`; markers; escaping (uses `adapters/escape.py` from M0-T3). Port the v1 template here: rewrite `resume.tex.j2`, keeping its Jake's macros and `joiner` header separators, with tests for R4 and R5 (`MIGRATION_FROM_V1.md`). Make sure TeX input ligatures (`--`, ` `` `, `''`, `'` → `’`) can't change identity text such as "O'Brien" (check with `identity_roundtrip`).
   *Done when:* golden tests pass, and the canonical Jake's sample renders visually identical to the Overleaf original (SSIM ≥ 0.99).
-- [ ] **M1-T4 Compile worker.** Builds on the M0-T3 `compile/tectonic.py` port. `tectonic --untrusted --synctex`; timeouts and limits (`SECURITY.md`); page PNGs via pypdfium2, closing every document explicitly (v1 bug S10, D-42); output upload; `jobs(kind=compile)` loop. Run Tectonic with a minimal `env=` that sets `TECTONIC_UNTRUSTED_MODE=1` and passes no secrets. PDFs differ between identical compiles (the `/ID` entry), so goldens and caches must not compare raw PDF bytes. Treat `CompileFailed.message`/`log_tail` as user content (never logged). The pre-compile primitive scan must land before `raw` nodes reach `compile_tex`.
+- [x] **M1-T4 Compile worker.** Builds on the M0-T3 `compile/tectonic.py` port. `tectonic --untrusted --synctex`; timeouts and limits (`SECURITY.md`); page PNGs via pypdfium2, closing every document explicitly (v1 bug S10, D-42); output upload; `jobs(kind=compile)` loop. Run Tectonic with a minimal `env=` that sets `TECTONIC_UNTRUSTED_MODE=1` and passes no secrets. PDFs differ between identical compiles (the `/ID` entry), so goldens and caches must not compare raw PDF bytes. Treat `CompileFailed.message`/`log_tail` as user content (never logged). The pre-compile primitive scan must land before `raw` nodes reach `compile_tex`.
   *Done when:* integration tests cover success, timeout, a LaTeX error with the line reported, and the forbidden-primitive scan.
 - [ ] **M1-T5 Layout map spike.** Parse `.synctex.gz` to map each marker line to page boxes. SyncTeX output names the per-compile temp path, so compiles aren't byte-reproducible: never key on that path or cache by PDF hash. If SyncTeX boxes turn out unreliable for one-line nodes, implement the `zref-savepos` fallback (record positions at `%@begin`/`%@end`) and record the choice in `DECISIONS.md`.
   *Done when:* every node in 20 synthetic docs has boxes within 2 pt of the PDF text bbox.
@@ -41,7 +41,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
   *Done when:* unit tests on synthetic PDFs pass.
 - [ ] **M1-T7 Jake's extract + fingerprint.** `PageModel` → tree + style for Jake's-family PDFs.
   *Done when:* on synthetic Jake's PDFs, the tree equals the ground truth and the style is within tolerance.
-- [ ] **M1-T8 Jake's parse.** Code-pane parser with raw-node fallback and parse-error rejection. Normalise CRLF to LF before building nodes: raw LaTeX may hold only newline line breaks (D-53).
+- [ ] **M1-T8 Jake's parse.** Code-pane parser with raw-node fallback and parse-error rejection. Normalise CRLF to LF before building nodes: raw LaTeX may hold only newline line breaks (D-53). Drop comments before building raw nodes, which can't hold them (D-55).
   *Done when:* stability holds for 100% of synthetic docs, and raw/rejection tests pass.
 - [ ] **M1-T9 Synthetic generator.** `evals/synth.py` for the Jake's adapter: random trees, style variations, render, plus ground truth.
 - [ ] **M1-T10 Minimal API + DB.** Migrations for every table in `DATA_MODEL.md`; auth; `POST/GET /resumes`; `GET/PATCH /documents`; compile events over WebSocket. Ingest runs replica only, for Tier A Jake's. Re-implement the v1 `main.py` patterns here (upload validation before quota, CORS allow-list, WebSocket safe-send with dead-socket cleanup, background-task references), with tests for S3, S4, S7 and S8. Call `configure_logging()` in the API and route stdlib logging (uvicorn, psycopg) through structlog.
@@ -103,7 +103,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 ## M5: Beta
 
-- [ ] **M5-T1 Hardening:** rate limits, sandbox review, the delete-everything test, log redaction.
+- [ ] **M5-T1 Hardening:** rate limits, sandbox review (OS confinement of Tectonic per `SECURITY.md`: its own uid, read-only root, only the job dir, bundle cache and fonts readable, no view of the worker's `/proc` or `.env`; an integration test that a canary file outside the job can't be read, D-55), the delete-everything test, log redaction.
 - [ ] **M5-T2 More Tier A adapters,** chosen by corpus frequency (use `/new-adapter`).
 - [ ] **M5-T3 Deploy** per O-02; health checks; error alerts. Replace the `__file__`-derived repo paths (`config.REPO_ROOT`, the migrator's default directory) with configured paths that work in the per-process images.
 - [ ] **M5-T4 Beta with 20 users:** collect replica acceptance and change-acceptance metrics.

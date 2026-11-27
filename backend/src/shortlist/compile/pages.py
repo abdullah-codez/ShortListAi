@@ -5,30 +5,46 @@ could block the next compile from replacing the PDF. Every object here is closed
 on every path (`try/finally`), and the returned arrays own their memory.
 """
 
+import struct
+import zlib
+
 import numpy as np
 import numpy.typing as npt
 import pypdfium2 as pdfium
 
 DEFAULT_DPI = 100
+PNG_SIGNATURE = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 
 
-def render_pages(pdf: bytes, dpi: float = DEFAULT_DPI) -> list[npt.NDArray[np.uint8]]:
-    """Every page as a 2-D uint8 array (0 = black, 255 = white)."""
+def render_pages(
+    pdf: bytes, dpi: float = DEFAULT_DPI, *, color: bool = False
+) -> list[npt.NDArray[np.uint8]]:
+    """Every page as a uint8 array: 2-D grayscale (0 = black), or H x W x 3 RGB with `color`."""
     doc = pdfium.PdfDocument(pdf)
     try:
         images = []
         for i in range(len(doc)):
             page = doc[i]
             try:
-                bitmap = page.render(scale=dpi / 72, grayscale=True)
+                bitmap = page.render(scale=dpi / 72, grayscale=not color, rev_byteorder=color)
                 try:
                     array = np.array(bitmap.to_numpy(), dtype=np.uint8, copy=True)
                 finally:
                     bitmap.close()
             finally:
                 page.close()
-            images.append(array.reshape(array.shape[0], array.shape[1], -1)[:, :, 0])
+            array = array.reshape(array.shape[0], array.shape[1], -1)
+            images.append(array[:, :, :3] if color else array[:, :, 0])
         return images
+    finally:
+        doc.close()
+
+
+def page_count(pdf: bytes) -> int:
+    """The number of pages, without rendering any (checked before rendering, D-54)."""
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        return len(doc)
     finally:
         doc.close()
 
@@ -51,3 +67,24 @@ def page_text(pdf: bytes) -> list[str]:
         return out
     finally:
         doc.close()
+
+
+def png_bytes(image: npt.NDArray[np.uint8]) -> bytes:
+    """Encode a grayscale (H x W) or RGB (H x W x 3) uint8 image as PNG, stdlib only."""
+    if image.ndim == 2:
+        color_type, channels = 0, 1
+    elif image.ndim == 3 and image.shape[2] == 3:
+        color_type, channels = 2, 3
+    else:
+        raise ValueError(f"unsupported image shape {image.shape}")
+    height, width = image.shape[0], image.shape[1]
+    rows = np.ascontiguousarray(image, dtype=np.uint8).reshape(height, width * channels)
+    raw = np.hstack([np.zeros((height, 1), dtype=np.uint8), rows]).tobytes()  # filter 0 per row
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        crc = struct.pack(">I", zlib.crc32(kind + data))
+        return struct.pack(">I", len(data)) + kind + data + crc
+
+    header = struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)
+    body = chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+    return PNG_SIGNATURE + body
