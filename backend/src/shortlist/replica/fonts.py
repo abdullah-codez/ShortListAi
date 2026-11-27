@@ -11,10 +11,10 @@ cm-super (`SFBX1000`, `SFTI1000`, `SFBI1000`) and URW's abbreviations (`NimbusRo
 import re
 
 _SUBSET = re.compile(r"^[A-Z]{6}\+")
-BOLD_MARKERS = ("Bold", "Semibold", "SemiBold", "Demi", "Black", "Heavy", "ExtraBold", "Medi")
+BOLD_MARKERS = ("Bold", "Semibold", "SemiBold", "Demi", "Black", "Heavy", "ExtraBold")
 ITALIC_MARKERS = ("Italic", "Oblique", "Slanted", "Kursiv", "Ital")
 _ITALIC_SUFFIX = re.compile(r"(?:^|Bold|Semibold|SemiBold|Regular|Light|Medium|Black|Bd)It$")
-_BOLD_SUFFIX = re.compile(r"^(?:Bd|BdIt)$")
+_BOLD_SUFFIX = re.compile(r"^(?:Bd|BdIt|Medi|MediItal)$")  # URW Medi = bold; Medium isn't
 _TEX_CODE = re.compile(r"^(?:CM|SF|EC|TC)(?P<code>[A-Z]+?)\d+$")
 _TEX_BOLD = ("BX", "B", "BXSL", "BXTI", "SSBX", "BI", "BL", "BXCC")
 _TEX_ITALIC = ("TI", "SL", "BXTI", "BXSL", "MI", "SSI", "ITT", "BI", "BL", "SI")
@@ -46,7 +46,7 @@ def is_bold(fontname: str) -> bool:
         return code in _TEX_BOLD
     family, suffix = _parts(fontname)
     if suffix is None:
-        return any(m in family for m in BOLD_MARKERS if m != "Medi")
+        return any(m in family for m in BOLD_MARKERS)
     return any(m in suffix for m in BOLD_MARKERS) or bool(_BOLD_SUFFIX.match(suffix))
 
 

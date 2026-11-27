@@ -193,10 +193,12 @@ SPAN_GAP_EM = 1.5  # a gap this wide (in em) ends a span: columns, right-aligned
 # Tracked (letter-spaced) text widens every gap; a run's tracking is this low quantile of its gaps.
 TRACKING_QUANTILE = 0.25
 MAX_PAGES = 10  # SECURITY.md: longer uploads are refused
+DEDUPE_EM = 0.1  # glyphs this close (x the median size) with the same text are duplicates
 # A superscript or subscript smaller than this share of the median size may sit further from the
 # baseline (up to SCRIPT_TOLERANCE x the median size) and still belong to the line.
 SCRIPT_SIZE = 0.8
 SCRIPT_TOLERANCE = 0.9
+SCRIPT_MAX_GLYPHS = 4  # "st", "TM", "2": longer small runs are lines of their own
 LINK_SCHEMES = ("http://", "https://", "mailto:", "tel:")
 
 
@@ -402,21 +404,19 @@ def _group_lines(chars: list[Char]) -> list[list[Char]]:
             groups[-1].append(c)
         else:
             groups.append([c])
-    # superscripts and subscripts that landed on a line of their own rejoin their neighbour
+    # A superscript or subscript that landed on a line of its own rejoins its neighbour, but only
+    # a short one sitting beside that line's text (never over it): a line of small text under
+    # a heading is a line, not a superscript.
     merged: list[list[Char]] = []
     for g in groups:
-        small = all(c.size < SCRIPT_SIZE * median for c in g)
-        near = merged and abs(g[0].baseline - merged[-1][0].baseline) <= SCRIPT_TOLERANCE * median
-        if small and near and _overlaps_x(g, merged[-1]):
-            merged[-1].extend(g)
+        target = merged[-1] if merged else None
+        if target is not None and _is_script(g, target, median):
+            target.extend(g)
         else:
             merged.append(g)
-    for k, g in enumerate(merged[:-1]):  # a superscript above the line it belongs to
-        nxt = merged[k + 1]
-        small = all(c.size < SCRIPT_SIZE * median for c in g)
-        close = nxt[0].baseline - g[0].baseline <= SCRIPT_TOLERANCE * median
-        if small and close and _overlaps_x(g, nxt):
-            nxt.extend(g)
+    for k, g in enumerate(merged[:-1]):  # a script above the line it belongs to
+        if g and _is_script(g, merged[k + 1], median):
+            merged[k + 1].extend(g)
             g.clear()
     lines = [sorted(g, key=lambda c: c.x0) for g in merged if g]
     for c in chars:  # space glyphs mark word breaks on the line they sit on
@@ -431,10 +431,17 @@ def _group_lines(chars: list[Char]) -> list[list[Char]]:
     return [sorted(line, key=lambda c: (c.x0, not c.text.strip())) for line in lines]
 
 
-def _overlaps_x(a: list[Char], b: list[Char]) -> bool:
-    return min(c.x0 for c in a) <= max(c.x1 for c in b) and min(c.x0 for c in b) <= max(
-        c.x1 for c in a
-    )
+def _is_script(group: list[Char], line: list[Char], median: float) -> bool:
+    """A few small glyphs just beside the line's text, near its baseline: a superscript."""
+    if len(group) > SCRIPT_MAX_GLYPHS or not all(c.size < SCRIPT_SIZE * median for c in group):
+        return False
+    if abs(group[0].baseline - line[0].baseline) > SCRIPT_TOLERANCE * median:
+        return False
+    visible = [c for c in line if c.text.strip()]
+    if any(a.x0 < b.x1 and b.x0 < a.x1 for a in group for b in visible):
+        return False  # over the line's text, not beside it
+    start = min(c.x0 for c in group)
+    return any(0 <= start - b.x1 <= median for b in visible)
 
 
 def _space_widths(lines: list[list[Char]]) -> dict[str, float]:
@@ -500,7 +507,10 @@ def _tracking(run: list[Char]) -> float:
     gaps = sorted((b.x0 - a.x1) / max(b.size, 0.1) for a, b in itertools.pairwise(run))
     if len(gaps) < 4:
         return 0.0
-    return max(0.0, gaps[int(TRACKING_QUANTILE * len(gaps))])
+    low = max(0.0, gaps[int(TRACKING_QUANTILE * len(gaps))])
+    if gaps[-1] < 1.5 * low:  # no wider cluster: these gaps are word spaces, not tracking
+        return 0.0
+    return low
 
 
 def _span(run: list[Char], spaces: dict[str, float]) -> Span:
@@ -621,7 +631,11 @@ def read_pdf(data: bytes) -> PageModel:
 
 def _page(number: int, page: Any) -> Page:
     rotation = int(getattr(page, "rotation", 0) or 0) % 360
-    raw = page.dedupe_chars(tolerance=1).chars  # fake bold draws each glyph twice
+    # fake bold draws each glyph twice; the tolerance scales with the text so that real doubled
+    # letters ("ll" at 4 pt) are never taken for duplicates
+    sizes = sorted(float(c["size"]) for c in page.chars) or [10.0]
+    tolerance = min(1.0, DEDUPE_EM * sizes[len(sizes) // 2])
+    raw = page.dedupe_chars(tolerance=tolerance).chars
     unreadable = sum(1 for c in raw if str(c.get("text", "")).startswith("(cid:"))
     readable = [c for c in raw if not str(c.get("text", "")).startswith("(cid:")]
     upright = [c for c in readable if c.get("upright", True) and rotation == 0]

@@ -56,7 +56,7 @@ def test_more_than_ten_pages_is_refused() -> None:
 
 def test_a_raised_superscript_joins_its_line() -> None:
     """A 6 pt "st" raised 6 pt above a 10 pt line belongs to that line."""
-    page = MiniPage().text(72, 100, ["Ranked 1"]).text(112, 94, ["st"], size=6)
+    page = MiniPage().text(72, 100, ["Ranked 1"]).text(116, 94, ["st"], size=6)  # after "1"
     (line,) = read_pdf(build([page])).pages[0].lines
     assert line.baseline == 100
     assert line.text.startswith("Ranked 1")
@@ -98,3 +98,42 @@ def test_glyph_text_is_what_a_reader_sees(raw: str, clean: str) -> None:
 def test_more_font_name_styles(name: str, bold: bool, italic: bool) -> None:
     """M3: cm-super, URW, and family names that only look like styles."""
     assert (is_bold(name), is_italic(name)) == (bold, italic)
+
+
+def test_small_text_under_a_line_stays_its_own_line() -> None:
+    """Re-review N1: a 7 pt meta line 8.4 pt under a 10 pt title is a line, not a superscript."""
+    page = MiniPage().text(72, 100, ["Senior Software Engineer"])
+    page.text(72, 108.4, ["Remote, 2021 to 2023"], size=7)
+    assert lines(page) == ["Senior Software Engineer", "Remote, 2021 to 2023"]
+
+
+def test_a_small_caption_above_a_line_stays_its_own_line() -> None:
+    page = MiniPage().text(72, 91.5, ["PHONE"], size=7).text(72, 100, ["1234567890"])
+    assert lines(page) == ["PHONE", "1234567890"]
+
+
+def test_dense_small_lines_stay_apart() -> None:
+    page = MiniPage().text(72, 100, ["Body text"])
+    for k in range(3):
+        page.text(72, 110 + 8 * k, [f"small dense line {k}"], size=7)
+    assert lines(page) == ["Body text"] + [f"small dense line {k}" for k in range(3)]
+
+
+@pytest.mark.parametrize("size", [4, 4.5, 6])
+def test_doubled_letters_survive_fake_bold_dedupe_at_small_sizes(size: float) -> None:
+    """Re-review N2."""
+    assert lines(MiniPage().text(72, 100, ["Hello Illinois 2011"], size=size)) == [
+        "Hello Illinois 2011"
+    ]
+
+
+def test_evenly_spaced_single_letters_keep_their_spaces() -> None:
+    """Re-review M-b: no wider gap means the gaps are word spaces, not tracking."""
+    assert lines(MiniPage().text(72, 100, ["A", -330, "B", -330, "C", -330, "D", -330, "E"])) == [
+        "A B C D E"
+    ]
+
+
+@pytest.mark.parametrize("name", ["Roboto-Medium", "Poppins-Medium", "Montserrat-MediumItalic"])
+def test_medium_weight_is_not_bold(name: str) -> None:
+    assert not is_bold(name)
