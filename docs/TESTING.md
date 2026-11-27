@@ -91,6 +91,8 @@ expect:
 
 `fabrications`, `locked_drift`, `rule_errors` and `fits` aren't per-case keys. They're checked globally on every case (see Metrics). The validator rejects unknown `expect` keys.
 
+**Validation.** `cd backend && uv run python -m evals.corpus` validates the manifest and every case against the schemas above and D-46. It also checks that referenced files exist, that ids are unique and match file names, that YAML has no duplicate keys, and that a case doesn't contradict itself (for example, an `absent` term in its own resume, context or claim sheet). `--require-private` also checks that every consented file is present in `corpus/private/`; file contents are never read. Both eval runners validate first, and a unit test validates the committed corpus, so every CI run checks it.
+
 **Splits.** `dev` cases are for iterating. `heldout` cases are for gates only and are never used while iterating on prompts.
 
 - **Seed cases:** the three MANUAL_TEST candidates from v1 (see `MIGRATION_FROM_V1.md`), all `split: dev`. v1's verification checklists are not carried over. Each trap requirement is drafted from the JD and approved by the user before commit. Candidate 3's absent list includes Kubernetes and vector-database partitioning, and its scripted answers skip both (D-31).
