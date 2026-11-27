@@ -1,0 +1,73 @@
+# Web app and studio
+
+The web app has two parts: the **flow** (upload → review → JD → cards → result) and the **studio** (editing a document). It talks only to the API (`API.md`). Types come from `web/src/api/types.gen.ts`, which is generated and never hand-edited.
+
+## Flow screens
+
+| Screen | Shows | Leaves when |
+| --- | --- | --- |
+| `Upload` | Drop zone (PDF only, ≤ `UPLOAD_MAX_MB`), with a line on what's supported | Upload accepted → `Progress` (ingest) |
+| `ReplicaReview` | Original and replica pages side by side at the same zoom, the score in plain words, any substituted fonts, and the buttons **Looks right** / **Pick a template** / **Report a problem** | Accept or pick a template |
+| `JdForm` | JD text (required), context text (optional, with examples), and which base version to use | Submit → `Progress` (tailor) |
+| `Progress` | Stage list from WebSocket events with real percentages. No fake animation | Cards pending → `Cards`; done → `Studio`; failed → error with a retry |
+| `Cards` | One card at a time, with **Skip** and **Skip all** always visible. A counter "2 of 4". Each card shows its `why` | All answered or skipped |
+
+For a returning user with a `ready` resume, the app opens on `JdForm`.
+
+## Studio layout
+
+```
+┌───────────────┬──────────────────────────────────┬─────────────────┐
+│ Changes (n)   │  PDF preview (PDF.js) + overlay  │ Code │ Style    │
+│ Suggestions   │  zoom 50–200%, page scroll       │ (tabs)          │
+│ Gap note      │                                  │                 │
+└───────────────┴──────────────────────────────────┴─────────────────┘
+ toolbar: undo · redo · template ▾ · export ▾ · "Use as my base resume"
+```
+
+## Preview and layout map
+
+- The preview is the compiled PDF rendered with `pdfjs-dist`, with its text layer on.
+- Every compile returns a **layout map** in PDF points (origin top-left):
+
+```json
+{ "version": 7,
+  "pages": [{"w": 612, "h": 792}],
+  "nodes": {"s2.e1": [{"p": 0, "x0": 36, "y0": 140.2, "x1": 576, "y1": 212.9}],
+            "s2.e1.b3": [{"p": 0, "x0": 48, "y0": 180.1, "x1": 576, "y1": 191.4}]} }
+```
+
+- `Overlay.tsx` scales boxes by the PDF.js viewport scale and draws invisible hit areas. The hover outline shows the node kind. A node can span pages (several boxes).
+- A response carrying an older `version` than the one on screen is ignored. Never let a stale compile overwrite a newer preview (this was v1 bug U5).
+
+## Interactions
+
+| Action | Behaviour | API |
+| --- | --- | --- |
+| **Drag** | `@dnd-kit` drag handle on hover. Drop targets are limited by kind: bullets go within or between entries of any section; entries go within their section or to another section of the same type; sections go anywhere at the top level; header is fixed. The keyboard sensor gives arrow-key moves | `PATCH /documents/{id}` op `move` |
+| **Click to edit** | Click a node box → inline editor anchored to the box. Entries get a fields form; bullets and paragraphs get a run editor (bold, italic, link); skills get a chip list. Locked fields show a lock icon, but **the user may edit them** | `edit_fields` / `edit_runs` |
+| **Hide / delete** | Context menu. Hidden nodes stay in the tree, appear greyed in the change list, and can be restored | `hide` / `delete` |
+| **Pin** | Context menu. A pinned node is never touched by future tailoring | `pin` |
+| **Code pane** | CodeMirror 6 with a LaTeX mode (`@codemirror/legacy-modes` stex). It shows the adapter's generated `.tex`, scrolls to the selected node's lines (from `line_map`), and edits are sent 800 ms after typing stops. Parse errors underline the line and the document doesn't change | `PUT /documents/{id}/latex` |
+| **Style panel** | Controls map 1:1 to `StyleSpec` fields: font family (from `fonts.yaml`), base/name/heading size, margins, line spread, section/entry gap, heading case and rule, bullet glyph and spacing, link style. Changes go to the server 300 ms after the last one | `PATCH` op `set_style` |
+| **Template** | Picker with thumbnails. Switching keeps the content tree | `set_adapter` |
+| **Change list** | Grouped by section. Each item shows the op, before → after, the `reason`, and its cites (hovering shows the fact quote and source). **Accept** / **Reject** per change, plus **Accept all**. Clicking an item highlights it on the preview | `accept_change` / `reject_change` |
+| **Suggestions** | `suggest` ops, such as moving Projects above Experience, with an **Apply** button | `move` |
+| **Gap note** | Must, nice and skipped lists with suggestions. Downloadable as `.md` | — |
+| **Undo / redo** | Moves between document versions | `POST /documents/{id}/revert` |
+| **Export** | PDF, `.tex`, Overleaf zip (`.tex` + fonts + a README). Pending changes count as accepted | `GET /documents/{id}/export` |
+
+While a compile is running, the current preview stays visible with an "Updating…" chip. Mutations are queued client-side and sent in order. Each response carries the new version number.
+
+## State
+
+- **Server cache:** TanStack Query, keyed by document id + version.
+- **Studio UI state:** Zustand (selection, open panels, pending mutation queue).
+- **One WebSocket per open run or document** for progress and compile results. It reconnects with backoff and replays missed events (`API.md`).
+
+## Accessibility
+
+- Every drag action has a keyboard path.
+- Card answers can be given with the keyboard alone.
+- Contrast follows WCAG AA.
+- The preview overlay exposes node labels to screen readers ("Bullet 3 in Software Engineer, Acme").

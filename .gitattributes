@@ -1,0 +1,9 @@
+# Normalise line endings in the repo; keep LF in the working copy for files
+# that break with CRLF (shell scripts run by Git Bash, Makefiles).
+* text=auto
+*.sh text eol=lf
+Makefile text eol=lf
+*.pdf binary
+*.png binary
+*.ttf binary
+*.otf binary

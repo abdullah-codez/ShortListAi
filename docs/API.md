@@ -1,0 +1,91 @@
+# API contract
+
+Base path `/v1`. JSON bodies use the Pydantic models from `DOCUMENT_MODEL.md` and `TAILORING_PIPELINE.md`. Every route except `/v1/health` requires `Authorization: Bearer <Supabase JWT>` (decision O-01). A user can only see their own resumes, documents, runs and answers. Anyone else's id returns **404**, not 403, so ids can't be probed.
+
+Change this file **before** changing routes (`/contract-change`).
+
+## Errors
+
+```json
+{ "error": { "code": "replica_unsupported", "message": "Plain-language message for the user", "detail": {} } }
+```
+
+| HTTP | Codes |
+| --- | --- |
+| 400 | `invalid_input`, `latex_parse_error` (detail: line, col), `invalid_op` (detail: op index, reason) |
+| 401 | `unauthenticated` |
+| 404 | `not_found` |
+| 409 | `version_conflict` (detail: current version) |
+| 413 | `file_too_large`, `text_too_long` |
+| 415 | `unsupported_file_type` |
+| 422 | `replica_unsupported`, `not_ready` |
+| 429 | `quota_exceeded` (detail: resets_at), `rate_limited` |
+| 5xx | `internal`, `model_unavailable`, `budget_exceeded`, `compile_failed` |
+
+## Resumes
+
+| Method + path | Body | Returns |
+| --- | --- | --- |
+| `POST /resumes` | multipart `file` (PDF) | `201 {resume_id, run_id}`; ingest is queued |
+| `GET /resumes` | — | `[{resume_id, filename, status, tier, created_at}]` |
+| `GET /resumes/{id}` | — | `{resume_id, status: ingesting\|ready\|needs_review\|unsupported\|failed, tier, score: ReplicaScore, fonts_substituted[], base_document_id}` |
+| `GET /resumes/{id}/review` | — | `{original_pages: [url], replica_pages: [url], score, reasons[]}` (signed URLs, 10 min) |
+| `POST /resumes/{id}/accept` | — | `{status: "ready"}` |
+| `POST /resumes/{id}/template` | `{adapter, preset?}` | `{status: "ready", base_document_id}` |
+| `DELETE /resumes/{id}` | — | `204`; deletes files, documents, facts and runs (`SECURITY.md`) |
+
+## Tailor runs
+
+| Method + path | Body | Returns |
+| --- | --- | --- |
+| `POST /tailor-runs` | `{resume_id, jd_text, context_text?}` | `201 {run_id}`. Charges quota; refunded if the run fails |
+| `GET /tailor-runs/{id}` | — | `{run_id, status: queued\|running\|awaiting_cards\|done\|failed, stage, document_id?, coverage?, gap_note?, error?, cost_usd}` |
+| `GET /tailor-runs/{id}/cards` | — | `{cards: Card[]}` (only while `awaiting_cards`) |
+| `POST /tailor-runs/{id}/cards` | `{answers: [{card_id, value: str \| number \| bool \| null}]}` (`null` = skip) | `202`; the graph resumes |
+
+## Documents (studio)
+
+| Method + path | Body | Returns |
+| --- | --- | --- |
+| `GET /documents/{id}` | `?version=` (default latest) | `DocumentVersion` + `{pdf_url, layout_map, tex_line_map}` |
+| `PATCH /documents/{id}` | `{base_version, ops: StudioOp[]}` | `200 {version}`; compile queued; `409` if `base_version` isn't the latest |
+| `PUT /documents/{id}/latex` | `{base_version, tex}` | `200 {version, raw_nodes: [id]}` or `400 latex_parse_error` |
+| `GET /documents/{id}/latex` | `?version=` | `{tex, line_map}` |
+| `POST /documents/{id}/revert` | `{to_version}` | `200 {version}` (a new version copying `to_version`) |
+| `POST /documents/{id}/promote` | `{version}` | `200`; becomes the resume's base document version |
+| `GET /documents/{id}/export` | `?format=pdf\|tex\|overleaf&version=` | file download |
+
+`StudioOp` is a tagged union, `{op: "move", node_id, parent_id, after_id}` and so on. The list of ops is in `DOCUMENT_MODEL.md` → "Studio operations".
+
+## Profile
+
+| Method + path | Body | Returns |
+| --- | --- | --- |
+| `GET /profile/answers` | — | `[{id, key, question, value, created_at, run_id}]` |
+| `PATCH /profile/answers/{id}` | `{value}` | `200` |
+| `DELETE /profile/answers/{id}` | — | `204` |
+| `GET /me` | — | `{user_id, email, quota: {used, limit, resets_at}}` |
+
+## WebSocket
+
+`GET /v1/ws?token=<JWT>`. After connecting, the client subscribes:
+
+```json
+{"type": "subscribe", "run_id": "…", "after_seq": 0}
+{"type": "subscribe", "document_id": "…", "after_seq": 0}
+```
+
+The server sends events in `seq` order, replaying from `after_seq`:
+
+```json
+{"seq": 12, "type": "stage", "run_id": "…", "stage": "claim_map", "status": "done", "pct": 45, "message": "Matched 7 of 9 requirements"}
+{"seq": 13, "type": "cards", "run_id": "…", "count": 3}
+{"seq": 20, "type": "compiled", "document_id": "…", "version": 4, "pdf_url": "…", "layout_map": {…}}
+{"seq": 21, "type": "failed", "run_id": "…", "error": {"code": "model_unavailable", "message": "…"}}
+```
+
+The server pings every 20 s. On reconnect, the client resubscribes with its last `seq`.
+
+## Health
+
+`GET /v1/health` → `{status, db, storage, compiler, llm: {provider, reachable}}`. No auth. No secrets in the output.

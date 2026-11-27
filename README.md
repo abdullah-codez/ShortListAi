@@ -1,98 +1,36 @@
-# ShortListAI 🎯
+# ShortListAI
 
-> **AI-Powered ATS Resume Tailoring & Interactive Studio**  
-> Tailor your real experience to any job description into an ATS-friendly, recruiter-ready resume in seconds. Built on the gold-standard guidelines of [r/EngineeringResumes](https://old.reddit.com/r/EngineeringResumes/wiki/index).
+> **This is v2, a ground-up rebuild in progress.** Nothing from v1's code runs here.
+> **v1** (the 4-agent pipeline) is frozen at tag [`v1-final`](../../tree/v1-final), also on branch [`v1`](../../tree/v1). Commits below "v2 rebuild starts here" in this branch's history are v1.
 
-![ShortListAI](frontend/public/images/shortlisted-hero.jpg)
+Upload your resume PDF and paste a job description. ShortListAI returns a tailored resume that looks like the one you uploaded and claims nothing you haven't backed up. Anything it is unsure about, it asks you through quick, skippable questions. It also gives you a short note on what the job asks for that you don't have yet.
 
----
+- **Your format, kept.** The PDF is rebuilt as an editable LaTeX replica of your own layout. If your layout can't be replicated faithfully (multi-column or designed resumes), you choose a template instead.
+- **Trustworthy.** Every changed bullet cites the facts it came from. Names, titles, companies and dates are never touched.
+- **Fast.** About a minute of machine time per job description.
+- **Editable.** Drag sections, entries and bullets on the preview, click any text to edit it, change fonts and spacing, or edit the LaTeX directly.
 
-## 🚀 Key Highlights
+## Status
 
-* **Experience-Grounded AI**: Never hallucinates jobs or qualifications. Tailors only from your actual background.
-* **Deterministic AST Architecture**: Zero direct LLM-to-LaTeX prompts. Generates a typed Abstract Syntax Tree (AST), ensuring zero syntax errors or broken compilations.
-* **Dual Tailoring Strategies**:
-  * **Moderate**: Natural keyword alignment, active verbs, and non-destructive `[X%]` placeholders.
-  * **Aggressive**: Maximum ATS keyword coverage with adjacent skill mapping and interview prep notes.
-* **Live Interactive Studio**:
-  * Side-by-side structured form editor and live multi-page PDF preview.
-  * Reorder sections, add custom sections, edit any bullet point with live re-rendering.
-  * Hyperlink support for projects and clickable links.
-* **On-Premise LaTeX Compilation**: Embedded standalone compiler (**Tectonic**) compiles clean, ATS-scannable PDFs locally.
+v2 is a rebuild. See `docs/ROADMAP.md` for the current milestone. What was carried over from v1, and what wasn't, is in `docs/MIGRATION_FROM_V1.md`.
 
----
+## Quick start
 
-## 🛠 Tech Stack
+Requirements: Python 3.12, `uv`, Node 20+, npm, Docker (for Postgres and the compile worker), Tectonic.
 
-### Frontend
-* **React 18** with **TypeScript** and **Vite**
-* **Tailwind CSS** (Custom Chess.com-inspired dark tactile theme)
-* **Lucide React** icons
-
-### Backend
-* **Python 3.10+ / FastAPI**
-* **Multi-Agent Pipeline**:
-  * Agent 1: Resume Parser (PDF/DOCX $\rightarrow$ `ResumeAST`)
-  * Agent 2: Job Description Semantic Analyzer
-  * Agent 3: Gap Analysis & Relevance Strategist
-  * Agent 4: Google XYZ & Action-Verb Bullet Rewriter
-  * Agent 5: Deterministic ATS & `r/EngineeringResumes` Rule Linter
-* **Tectonic & Jinja2**: Deterministic LaTeX compilation
-* **DeepSeek LLM Gateway**: DeepSeek-V4.1-Flash / V4-Pro with deterministic fallback
-* **Supabase persistence**: sessions, quota, jobs and feedback (`backend/db/schema.sql`)
-
----
-
-## 🏁 Quick Start
-
-### 1. Prerequisites
-* Python 3.10+
-* Node.js 18+ & npm
-
-### 2. Backend Setup
 ```bash
-# Clone the repository
-git clone https://github.com/abdullah-codez/ShortListAi.git
-cd ShortListAi
-
-# Create virtual environment
-python -m venv venv
-# Windows:
-.\venv\Scripts\activate
-# Linux/macOS:
-source venv/bin/activate
-
-# Install dependencies
-pip install -r backend/requirements.txt
-
-# Configure environment variables
-cp .env.example .env
-# Edit .env: DEEPSEEK_API_KEY, plus SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY for persistence
-
-# Start backend server
-uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+cp .env.example .env      # fill in keys
+make setup
+make api        # http://localhost:8000
+make worker
+make compiler
+make web        # http://localhost:5173
 ```
 
-### 3. Frontend Setup
-```bash
-# In a separate terminal
-cd frontend
-npm install
-npm run dev
-```
+## Documentation
 
-Visit `http://localhost:5173` to start tailoring resumes!
+Start with `CLAUDE.md` (the project index), then `docs/PRODUCT.md` and `docs/ARCHITECTURE.md`.
 
----
+## Licence
 
-## 📖 Documentation
-
-* [OVERVIEW.md](OVERVIEW.md) — Comprehensive technical architecture, agent workflows, and data flow.
-* [GUIDELINES.md](GUIDELINES.md) — ATS formatting standards and `r/EngineeringResumes` rules.
-* [MANUAL_TEST.md](MANUAL_TEST.md) — Verification suite and end-to-end testing scenarios.
-
----
-
-## 📄 License
-MIT License.
-
+To be decided (see `docs/DECISIONS.md`, O-08). Dependencies are restricted to permissive licences.

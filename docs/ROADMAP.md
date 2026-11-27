@@ -1,0 +1,116 @@
+# Roadmap
+
+Work proceeds **in order**. A milestone is done only when its gate passes and the gate result has been recorded under that milestone. Tick a task's box (`- [x]`) in the same change that completes it. Use `/next-task` to pick up work.
+
+Each task lists **Done when**. If a task needs a decision that isn't in `DECISIONS.md`, stop and ask.
+
+---
+
+## M0: Foundations and corpora
+
+- [ ] **M0-T1 Repo bootstrap.** Create the layout in `ARCHITECTURE.md`. Backend: `pyproject.toml` (uv, Python 3.12, ruff, mypy, pytest, import-linter contracts for the dependency direction). Web: Vite React TS, Tailwind, Vitest, ESLint. `infra/docker-compose.yml` with Postgres 16. Every `Makefile` target runs (on empty code where needed).
+  *Done when:* `make setup lint typecheck test` passes on a fresh clone.
+- [ ] **M0-T2 CI.** GitHub Actions for lint, typecheck, unit and integration (Postgres service). The eval workflow is a stub.
+  *Done when:* CI is green on a PR.
+- [ ] **M0-T3 Port from v1.** Port the rows marked **M0-T3** in `MIGRATION_FROM_V1.md` → "Port", each with its tests: `adapters/escape.py`; the Tectonic invocation in `compile/tectonic.py` (no worker loop yet); `fix_broken_ligatures` and the heading-synonym table in `replica/pdfread.py`; the symbol-aware matcher and canonical spellings in `rules/canon.py`; the linter's raw patterns in `rules/linter.py`; `ApiError` and `extractDetail()` in `web/src/api/client.ts`. The other rows are ported in the tasks named in their "When" column (D-27).
+  *Done when:* every ported module has tests that cover the v1 bug fixes listed for it.
+- [ ] **M0-T4 Corpus tooling.** Manifest and case schemas (`TESTING.md`) with validators; a `corpus/README.md` explaining consent and the private folder; `evals/synth.py` skeleton.
+  *Done when:* the validators run in CI on the committed manifests.
+- [ ] **M0-T5 Seed tailoring cases.** Convert the 3 v1 MANUAL_TEST candidates into case YAML, with claim sheets, absent lists and one trap requirement each. All three are `split: dev` (D-29). Resumes are plain text for now (D-28). Drop the v1 verification checklists; show the drafted trap requirements to the user for review before committing. Candidate 3's absent list includes Kubernetes and vector-database partitioning, with scripted answers that skip both (D-31).
+  *Done when:* the 3 cases validate and the user has approved the trap requirements.
+- [ ] **M0-T6 Ask the user for corpus PDFs.** Request about 50 consented real resumes (mix in `TESTING.md`). Don't block later tasks on this; synthetic data covers M1.
+
+**Gate M0:** CI green; seed cases committed; the user has been asked for the corpus.
+
+---
+
+## M1: Document model, Jake's adapter, compile
+
+- [ ] **M1-T1 `docmodel`.** The Pydantic models from `DOCUMENT_MODEL.md`; `validate.py` (every edit-op and studio-op rule); `apply.py`; `diff.py`; JSON Schema export; `make types` generates `web/src/api/types.gen.ts`. Convert the seed-case resumes from `.txt` to `.tree.json` and repoint the cases (D-28).
+  *Done when:* one allow and one reject unit test per rule, and the seed cases validate against the tree schema.
+- [ ] **M1-T2 Fonts bundle.** `backend/fonts/` with an initial set: Latin Modern Roman, XCharter, Carlito, Caladea, Liberation Sans/Serif/Mono, Lato, Source Sans 3. `fonts.yaml` records each file's licence (checked; OFL or Apache only).
+  *Done when:* a test asserts every listed file exists and has a permitted licence.
+- [ ] **M1-T3 Jake's adapter: render.** A Jinja2 template reproducing Jake's resume, driven by `StyleSpec` + `adapter_params`; markers; escaping (uses `adapters/escape.py` from M0-T3). Port the v1 template here: rewrite `resume.tex.j2`, keeping its Jake's macros and `joiner` header separators, with tests for R4 and R5 (`MIGRATION_FROM_V1.md`).
+  *Done when:* golden tests pass, and the canonical Jake's sample renders visually identical to the Overleaf original (SSIM ≥ 0.99).
+- [ ] **M1-T4 Compile worker.** Builds on the M0-T3 `compile/tectonic.py` port. `tectonic --untrusted --synctex`; timeouts and limits (`SECURITY.md`); page PNGs via pypdfium2; output upload; `jobs(kind=compile)` loop.
+  *Done when:* integration tests cover success, timeout, a LaTeX error with the line reported, and the forbidden-primitive scan.
+- [ ] **M1-T5 Layout map spike.** Parse `.synctex.gz` to map each marker line to page boxes. If SyncTeX boxes turn out unreliable for one-line nodes, implement the `zref-savepos` fallback (record positions at `%@begin`/`%@end`) and record the choice in `DECISIONS.md`.
+  *Done when:* every node in 20 synthetic docs has boxes within 2 pt of the PDF text bbox.
+- [ ] **M1-T6 `pdfread`.** `PageModel` from pdfplumber (`REPLICA_ENGINE.md` §1), including links, wiring in the `fix_broken_ligatures` kerning fix and heading synonyms ported in M0-T3.
+  *Done when:* unit tests on synthetic PDFs pass.
+- [ ] **M1-T7 Jake's extract + fingerprint.** `PageModel` → tree + style for Jake's-family PDFs.
+  *Done when:* on synthetic Jake's PDFs, the tree equals the ground truth and the style is within tolerance.
+- [ ] **M1-T8 Jake's parse.** Code-pane parser with raw-node fallback and parse-error rejection.
+  *Done when:* stability holds for 100% of synthetic docs, and raw/rejection tests pass.
+- [ ] **M1-T9 Synthetic generator.** `evals/synth.py` for the Jake's adapter: random trees, style variations, render, plus ground truth.
+- [ ] **M1-T10 Minimal API + DB.** Migrations for every table in `DATA_MODEL.md`; auth; `POST/GET /resumes`; `GET/PATCH /documents`; compile events over WebSocket. Ingest runs replica only, for Tier A Jake's. Re-implement the v1 `main.py` patterns here (upload validation before quota, CORS allow-list, WebSocket safe-send with dead-socket cleanup, background-task references), with tests for S3, S4, S7 and S8.
+
+**Gate M1:** `identity_roundtrip = 1.0` and `code_stable = 1.0` on synthetic Jake's; layout-map test passes; record the results here.
+
+---
+
+## M2: Replica engine
+
+- [ ] **M2-T1 Tiering** (`REPLICA_ENGINE.md` §2): rules plus multi-column detection. Tune the thresholds on the corpus.
+- [ ] **M2-T2 Generic adapter:** `shortlist-generic.cls` + template driven entirely by `StyleSpec` (every field has an effect), plus 2 presets.
+- [ ] **M2-T3 Generic content extraction:** role rules, tree assembly and the coverage gate.
+- [ ] **M2-T4 Minimal ModelPort** (DeepSeek, structured output, retries, `llm_calls`) and the `replica_roles` prompt v1, for ambiguous lines only.
+- [ ] **M2-T5 Style extraction** (§4) and the font mapper (§5) with substitution reporting.
+- [ ] **M2-T6 Scorer** (§6): line alignment + SSIM; HTML side-by-side report.
+- [ ] **M2-T7 Calibration loop** (§7), capped at 8 compiles.
+- [ ] **M2-T8 Review flow API:** `/resumes/{id}/review|accept|template`; statuses.
+- [ ] **M2-T9 Replica eval runner** (`make eval-replica`); set the SSIM threshold `T` from the corpus; write the first baseline.
+
+**Gate M2:** `tier_accuracy ≥ 0.95`, `text_roundtrip = 1.0`, `line_tol_A ≥ 95%` at ±1 pt, `line_tol_B ≥ 95%` at ±3 pt, `ingest_p50_s ≤ 20`, on synthetic plus whatever real corpus exists. Review with the `fidelity-reviewer` subagent.
+
+---
+
+## M3: Tailoring
+
+- [ ] **M3-T1 Full ModelPort:** roles, profiles, prompt loader and pins, budgets, cost from `prices.yaml`, tracing (metadata only until O-07).
+- [ ] **M3-T2 Facts:** `extract_facts` prompt v1 + anchoring; context facts.
+- [ ] **M3-T3 JD analysis:** `analyze_jd` v1 + term guard.
+- [ ] **M3-T4 `rules/`:** linter (`WRITING_RULES.md`), `canon.py`, `EQUIVALENTS` seed (reviewed by `truth-auditor`). Builds on the patterns and matcher ported in M0-T3.
+- [ ] **M3-T5 Claim map:** `claim_map` v1, `guard_claims`, card ranking and cap.
+- [ ] **M3-T6 Tailor graph** with the Postgres checkpointer, the cards interrupt, the `resume_cards` timeout job, and the cards API.
+- [ ] **M3-T6b Held-out cases.** Write ≥ 10 held-out cases: synthetic resumes across student, career-changer and senior profiles, each with a claim sheet, an absent list and one trap requirement, all `split: heldout`. Commit them frozen and never use them while iterating on prompts (D-29).
+  *Done when:* the cases validate and are committed before any M3-T7 prompt work starts.
+- [ ] **M3-T7 Edits:** `tailor_edits` v1, validation, apply with `Change` records.
+- [ ] **M3-T8 Verify:** deterministic checks plus `verify_support` v1; `tailor_fix` v1; drop-on-fail.
+- [ ] **M3-T9 Fit:** `tailor_tighten` v1; hide ordering; orphan detection from the layout map.
+- [ ] **M3-T10 Finalize:** gap note, coverage, saved answers and reuse; quota charge and refund.
+- [ ] **M3-T11 Tailoring eval runner** (`make eval-tailor`) with the simulated user; validate the audit judge; first baseline.
+
+**Gate M3:** on the held-out cases from M3-T6b, `fabrications = 0`, `trap_hits = 0`, `locked_drift = 0`, `rule_errors = 0`, `fits ≥ 0.95`, `time_p50_s ≤ 60`, `cost_mean_usd ≤ 0.06`. Review with the `truth-auditor` subagent.
+
+---
+
+## M4: Web app and studio
+
+- [ ] **M4-T1 Flow screens** (`STUDIO.md`): Upload, ReplicaReview, JdForm, Progress, Cards. Port the v1 Tailwind theme tokens if O-09 confirms.
+- [ ] **M4-T2 PdfView + Overlay** from the layout map, with the stale-version guard (port v1 `StepResult.tsx`'s compile sequence numbers and stale-response handling as a pattern; test U5).
+- [ ] **M4-T3 Drag reorder** with kind constraints and the keyboard sensor.
+- [ ] **M4-T4 Inline editors** (fields, runs, skills chips); lock indicators.
+- [ ] **M4-T5 Code pane** with line sync and parse-error display.
+- [ ] **M4-T6 Style panel and template picker.**
+- [ ] **M4-T7 Change list** (accept/reject, cites on hover), suggestions, gap note panel.
+- [ ] **M4-T8 Versions:** undo/redo, promote to base; exports (PDF, `.tex`, Overleaf zip).
+
+**Gate M4:** every node kind can be dragged (where allowed), clicked and edited; code edits round-trip; a stale compile never overwrites a newer one (tested); and the full journey works end to end on the 3 seed cases.
+
+---
+
+## M5: Beta
+
+- [ ] **M5-T1 Hardening:** rate limits, sandbox review, the delete-everything test, log redaction.
+- [ ] **M5-T2 More Tier A adapters,** chosen by corpus frequency (use `/new-adapter`).
+- [ ] **M5-T3 Deploy** per O-02; health checks; error alerts.
+- [ ] **M5-T4 Beta with 20 users:** collect replica acceptance and change-acceptance metrics.
+
+**Gate M5:** ≥ 90% of beta users accept their replica without switching template; no fabrication reports.
+
+---
+
+## After v1 (needs decisions first)
+
+These are not to be started without an entry in `DECISIONS.md`: batch mode (many JDs per run), in-browser compile (BusyTeX), `.tex` and `.docx` upload, cover letters.

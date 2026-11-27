@@ -1,0 +1,172 @@
+# Replica engine
+
+The replica engine turns an uploaded PDF into the base document's version 0: a content tree plus a style spec that, rendered by an adapter, **looks like the original**. It then proves the likeness by rendering and comparing.
+
+It runs once per upload. It is deterministic, except for the optional LLM role labelling, which is cached by PDF hash.
+
+Code lives in `backend/src/shortlist/replica/`. The model types are in `DOCUMENT_MODEL.md`.
+
+## Pipeline
+
+```mermaid
+flowchart TD
+  P[PDF] --> R[pdfread: PageModel]
+  R --> T{tiering}
+  T -- C --> U[unsupported: template picker]
+  T -- A --> XA[adapter.extract]
+  T -- B --> XB[generic content + style extraction]
+  XB -. ambiguous lines .-> L[LLM role labels, flash + page image]
+  L -.-> XB
+  XA & XB --> COV{text coverage 100%?}
+  COV -- no --> NR1[needs_review: show unplaced lines]
+  COV -- yes --> REN[render + compile replica]
+  REN --> SC[score vs original]
+  SC --> CAL{passed?}
+  CAL -- no, budget left --> ADJ[calibrate spacing params] --> REN
+  CAL -- yes --> OK[ready]
+  CAL -- no, budget spent --> NR2[needs_review: side-by-side + template picker]
+```
+
+## 1. Reading the PDF: `PageModel`
+
+Built with `pdfplumber`. Page images come from `pypdfium2`. PyMuPDF is not allowed (AGPL).
+
+| Field | Source |
+| --- | --- |
+| `pages[].size` | mediabox, in pt |
+| `pages[].chars[]` | text, fontname (subset prefix `ABCDEF+` stripped), size, x0/x1/top/bottom, non_stroking_color |
+| `pages[].lines[]` | chars grouped by baseline (tolerance 0.5 × median size), then split into **spans** by font, size and colour |
+| `pages[].graphics[]` | pdfplumber `lines` and `rects` (section rules, underlines) |
+| `pages[].links[]` | URI link annotations with their rects |
+| `pages[].images[]` | image bboxes |
+| `meta` | Producer, Creator, page count |
+
+Bold and italic are inferred from the font name (`Bold`, `Semibold`, `BX`, `Italic`, `Oblique`, `TI`), using a lookup table in `replica/fonts.py`.
+
+The kerning/ligature repair is ported from v1 with the F10 fix: only capitals commonly split by kerning (F, L, P, T, V, W, Y), followed by a lowercase continuation that isn't a stop-word.
+
+## 2. Tiering
+
+Rules are evaluated in order. Thresholds live in `replica/tiering.py` and are calibrated on the corpus in M2.
+
+| Result | Condition |
+| --- | --- |
+| **C: scanned** | Fewer than 200 text chars on page 1 |
+| **C: too long** | More than 2 pages |
+| **C: designed** | Images cover more than 5% of the page area, or **multi-column** (see below) |
+| **A** | max over Tier A adapters of `fingerprint(page)` ≥ 0.80 |
+| **B** | Otherwise |
+
+**Multi-column test:** cluster the left x of text lines. The page is multi-column if two or more clusters each hold at least 20% of the lines and overlap vertically over at least 30% of the page height. Right-aligned date and location spans are excluded before clustering.
+
+**Jake's fingerprint features** (weights are tuned in M2):
+
+- TeX producer (pdfTeX, XeTeX, LuaTeX, xdvipdfmx)
+- Computer Modern or Latin Modern fonts
+- a centred, small-caps name line
+- section headings in small caps, each followed within 6 pt by a horizontal rule at least 90% of the text width
+- entries made of a bold left span with a right-aligned span, followed by an italic row
+- small `•` bullets indented under entries
+
+## 3. Content extraction
+
+**Tier A:** `adapter.extract(page)` uses the template's known geometry.
+
+**Tier B: generic role labelling.**
+
+1. For each line, compute features: size relative to the body median, bold/italic/caps, x offset, alignment (left, centre, right, split left/right), gap above, a rule below, a leading bullet glyph, and date and email/phone/URL patterns.
+2. Rules assign a role and a confidence. Roles are `name`, `contact`, `section_heading`, `entry_row`, `bullet`, `bullet_cont`, `paragraph`, `skills_row` and `other`.
+3. Lines with confidence below 0.7 are sent **once, in one batch**, to the `extract` model role. The model gets the page PNG plus the numbered line list and returns `{line_id: role}` (prompt `replica_roles`). It never returns text.
+4. Assemble the tree:
+   - headings open sections, and the section type comes from a heading-synonym table;
+   - consecutive `entry_row` lines form an entry. Split left/right spans map to fields by pattern (dates → `dates`, a city/state pattern → `location`, otherwise by row position following `style.entry_rows`);
+   - `bullet` plus following `bullet_cont` lines merge into one bullet, keeping bold, italic and link runs;
+   - skills rows split into `label: items`.
+5. Links attach to runs and contacts by bbox overlap.
+
+**Coverage gate:** every non-space character on the page must end up in a node, or be a bullet glyph or separator that the style spec reproduces. Anything uncovered → `needs_review` with the unplaced lines listed. Never drop text silently.
+
+## 4. Style extraction
+
+| StyleSpec field | How it's measured |
+| --- | --- |
+| `page.size` | mediabox, snapped to letter or a4 within 2 pt |
+| `page.margins_pt` | text extents (min x0, max x1, min top, max bottom) across pages |
+| `fonts.*` | dominant font per role, mapped through `fonts.yaml` (section 5); sizes are role medians, rounded to 0.5 pt |
+| `header` | alignment of the name line against the page centre; separator = the non-space glyphs between contacts; 1 or 2 contact lines |
+| `heading` | case (all caps, small caps by mixed glyph sizes or an `SC`/`Caps` font name, title case); bold; rule present, weight and position from graphics; space before and after from baselines |
+| `entry_rows` | for the first 3 entries: which fields sit left and right on each row, and their bold/italic/size, taking the majority |
+| `bullets` | glyph character; indent = glyph x − left margin; `item_sep` = median extra gap between bullet baselines; `bold_keywords` = whether more than 20% of bullets contain a bold run |
+| `skills` | label bold?, label suffix, item separator |
+| `links` | underline graphics under link rects? colour? does the visible text include `https://`? |
+| `spacing` | `line_spread` = median baseline distance ÷ (1.2 × base size); `section_gap` and `entry_gap` = median gaps |
+| `colors` | the most common non-black colours per role |
+
+## 5. Fonts
+
+`backend/fonts/fonts.yaml` is the only place font knowledge lives:
+
+```yaml
+- id: carlito
+  files: {regular: Carlito-Regular.ttf, bold: Carlito-Bold.ttf, italic: Carlito-Italic.ttf, bolditalic: Carlito-BoldItalic.ttf}
+  licence: OFL-1.1
+  exact: ["Carlito"]
+  metric_compatible_with: ["Calibri"]
+  class: sans
+```
+
+| PDF font (pattern) | Bundled family | Match |
+| --- | --- | --- |
+| CMR*, CMBX*, CMTI*, LMRoman*, SFRM* | Latin Modern Roman | exact (TeX) |
+| Calibri | Carlito | metric |
+| Cambria | Caladea | metric |
+| Arial, Helvetica | Liberation Sans | metric |
+| Times New Roman, Times, NimbusRom* | Liberation Serif / TeX Gyre Termes | metric |
+| Courier New | Liberation Mono | metric |
+| Georgia | Gelasio | metric (verify on corpus) |
+| Charter, XCharter | XCharter | exact |
+| Lato, Source Sans 3, Roboto, Open Sans, EB Garamond, Fira Sans | same | exact |
+| anything else | closest bundled font of the same class (serif, sans or mono) | closest, which **is flagged to the user** |
+
+Every font file's licence is checked before commit (OFL or Apache only). The final list is decision O-06.
+
+## 6. Scoring
+
+Both the original and the replica are rasterised at 150 dpi in grayscale.
+
+- **Line alignment:** match lines by normalised text (sequence alignment over the line lists). For each matched pair, compute baseline `dy`, left `dx` and size delta.
+- **SSIM:** per page, using `skimage.metrics.structural_similarity` on images downscaled to 1000 px tall.
+
+```python
+class ReplicaScore(BaseModel):
+    tier: Literal["A", "B"]
+    lines_matched_pct: float
+    lines_within_tol_pct: float   # |dy| <= tol (A: 1.0 pt, B: 3.0 pt)
+    p95_abs_dy_pt: float
+    page_count_match: bool
+    ssim_min: float
+    passed: bool                  # lines_within_tol_pct >= 95 and page_count_match and ssim_min >= T
+```
+
+`T` (the SSIM threshold) is set in M2 from the corpus and stored in `backend/evals/baselines/replica_thresholds.yaml`.
+
+## 7. Calibration
+
+- **Tunable parameters** (within StyleSpec bounds): margins, base size (±0.5 pt), `line_spread`, `item_sep`, `section_gap`, `entry_gap`, heading space before and after.
+- **Objective:** mean |dy| over matched lines, plus a large penalty if the page counts differ.
+- **Method:** coordinate descent with step halving, at most **8 compiles** per upload. Stop early when the improvement is under 0.2 pt.
+- Calibration never changes the content tree.
+
+## 8. Outcomes
+
+| Status | Shown to the user |
+| --- | --- |
+| `ready` | Nothing extra. They go straight to the JD form |
+| `needs_review` | Original and replica side by side with the score, and the buttons "Looks right", "Pick a template" or "Report a problem" |
+| `unsupported` | Why (scanned, designed or too long) and the template picker. The extracted content is used if coverage passed; otherwise they're asked for a different file |
+
+The template picker offers every adapter. The generic adapter comes with presets in `adapters/generic/presets/*.yaml`, for example "Classic serif" and "Modern sans".
+
+## Budgets
+
+Ingest should finish in ≤ 20 s at p50. That's PDF read and tiering under 2 s, role labelling (when needed) ~5 s, and up to 9 compiles of a few seconds each. Measure this in M2. If compiles exceed the budget, lower the calibration cap before cutting anything else.
