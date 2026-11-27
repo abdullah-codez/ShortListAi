@@ -1,0 +1,39 @@
+JORDAN PATEL
+Austin, TX | (555) 876-5432 | jordan.patel@email.com | github.com/jordanpatel-dev | linkedin.com/in/jordanpatel-dev
+
+SUMMARY
+Backend Software Engineer with 3.5 years of experience developing high-performance REST APIs, event-driven data pipelines, and search indexing services using Python, Docker, and PostgreSQL.
+
+TECHNICAL SKILLS
+Languages: Python, Go, SQL, JavaScript
+Backend & Tools: FastAPI, Flask, Redis, PostgreSQL, Celery, SQLAlchemy, Elasticsearch
+Data & ML: Scikit-learn, Pandas, NumPy, NLP basics (TF-IDF, NLTK), OpenAI API
+Cloud & DevOps: Docker, Docker Compose, AWS (S3, RDS, CloudWatch), Linux, Git
+
+WORK EXPERIENCE
+Apex Digital Solutions — Austin, TX
+Backend Engineer | August 2022 – Present
+- Built and maintained core REST APIs in Python and FastAPI for a B2B SaaS platform serving 500 enterprise clients.
+- Implemented search feature with Elasticsearch and Redis caching to improve search speed across millions of enterprise documents.
+- Integrated OpenAI API for automatic email summarization and customer support ticket classification.
+- Collaborated with DevOps to deploy containerized services using Docker Compose and AWS ECS.
+- Created data processing workers with Celery to handle async document parsing and metadata extraction.
+
+Vanguard Systems — Dallas, TX
+Junior Software Developer | January 2021 – July 2022
+- Developed Python scripts to clean and normalize large tabular datasets from client legacy databases.
+- Built internal web dashboards for monitoring API health and tracking system error rates.
+- Wrote SQL queries and optimized PostgreSQL database indexes to speed up slow reporting queries.
+- Automated weekly database backup routines and integrated Slack webhook notifications.
+
+PROJECTS
+Smart Document QA Bot | Python, FastAPI, ChromaDB, OpenAI
+- Built a proof-of-concept question-answering tool that lets users upload PDFs and query them in natural language.
+- Used text chunking, OpenAI embeddings, and ChromaDB to fetch relevant context snippets.
+
+Real-Time Data Pipeline | Python, Redis, Docker
+- Created an asynchronous streaming pipeline to ingest Twitter/X sentiment data and compute rolling metrics.
+
+EDUCATION
+University of Texas at Austin — Austin, TX
+Bachelor of Science in Electrical and Computer Engineering | December 2020

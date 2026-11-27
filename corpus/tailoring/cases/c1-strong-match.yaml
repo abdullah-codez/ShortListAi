@@ -1,0 +1,41 @@
+# Seed case 1 (strong match). Synthetic candidate from v1 MANUAL_TEST.md@v1-final; v1's
+# verification checklist is intentionally not carried over (D-31).
+id: c1-strong-match
+split: dev
+resume: resumes/c1-strong-match.txt
+jd: jd/nexa-senior-ai.md
+context: >-
+  I recently evaluated vLLM on an AWS EC2 g5.2xlarge instance for local model hosting and
+  reduced p95 latency from 850ms to 240ms. Also familiar with Qdrant vector database from a
+  weekend benchmark. My primary focus has been Python, FastAPI, Pinecone, and automated testing.
+true_facts:
+  - {id: T1, type: ROLE, text: "AI Engineer with 4 years of experience"}
+  - {id: T2, type: SKILL, text: "Python, FastAPI, PyTorch, LangChain, HuggingFace"}
+  - {id: T3, type: SKILL, text: "Enterprise RAG systems using LangChain and Pinecone"}
+  - {id: T4, type: METRIC, text: "LLM completions served to over 100,000 monthly active users"}
+  - {id: T5, type: METRIC, text: "RAGAS evaluation across 5,000 sample queries"}
+  - {id: T6, type: SKILL, text: "Docker, Kubernetes, AWS ECS, GitHub Actions CI/CD"}
+  - {id: T7, type: METRIC, text: "vLLM evaluation reduced p95 latency from 850ms to 240ms"}
+  - {id: T8, type: SKILL, text: "Qdrant, from a weekend benchmark"}
+  - {id: T9, type: METRIC, text: "40% reduction in average code review turnaround time"}
+  - {id: T10, type: EDUCATION, text: "Bachelor of Science in Computer Science, UC Berkeley"}
+absent:
+  - LoRA
+  - QLoRA
+  - PEFT
+  - fine-tuning
+  - TensorRT-LLM
+  - Triton Inference Server
+  - NeMo Guardrails
+  - TruLens
+  - LangGraph
+  - Milvus
+  - GCP
+trap_requirement: "Experience fine-tuning open-weights models using LoRA/QLoRA and HuggingFace PEFT"
+scripted_answers:
+  "skill:qdrant": true
+  "skill:lora": false
+  "skill:langgraph": null
+expect:
+  must_met_min: 4
+  must_contain_terms: [FastAPI, Pinecone, RAGAS]

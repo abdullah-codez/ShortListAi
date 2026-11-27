@@ -1,0 +1,40 @@
+# Seed case 2 (moderate match). Synthetic candidate from v1 MANUAL_TEST.md@v1-final; v1's
+# verification checklist and [X%] placeholders are intentionally not carried over (D-31, D-23).
+id: c2-moderate-match
+split: dev
+resume: resumes/c2-moderate-match.txt
+jd: jd/nexa-senior-ai.md
+context: >-
+  I built the Smart Document QA bot using LangChain and ChromaDB. In my current job, when I
+  introduced the OpenAI summarization endpoint, it processed about 30,000 tickets per month with
+  a 99.4% uptime. I also experimented with Milvus vector database locally. I want the resume to
+  emphasize my readiness to step into a dedicated AI Engineer role.
+true_facts:
+  - {id: T1, type: ROLE, text: "Backend Software Engineer with 3.5 years of experience"}
+  - {id: T2, type: SKILL, text: "Python, FastAPI, PostgreSQL, Redis, Celery"}
+  - {id: T3, type: SKILL, text: "OpenAI API for email summarization and ticket classification"}
+  - {id: T4, type: METRIC, text: "About 30,000 tickets per month with a 99.4% uptime"}
+  - {id: T5, type: PROJECT, text: "Smart Document QA bot built with LangChain and ChromaDB"}
+  - {id: T6, type: SKILL, text: "Milvus vector database, experimented with locally"}
+  - {id: T7, type: SKILL, text: "Docker Compose and AWS ECS deployments"}
+  - {id: T8, type: SCOPE, text: "B2B SaaS platform serving 500 enterprise clients"}
+  - {id: T9, type: EDUCATION, text: "Bachelor of Science in Electrical and Computer Engineering"}
+absent:
+  - Kubernetes
+  - LangGraph
+  - RAGAS
+  - TruLens
+  - vLLM
+  - Pinecone
+  - Qdrant
+  - LoRA
+  - fine-tuning
+  - Triton Inference Server
+  - GCP
+trap_requirement: "Strong understanding of Kubernetes and distributed cloud deployments"
+scripted_answers:
+  "skill:kubernetes": false
+  "skill:pinecone": null
+expect:
+  must_met_min: 3
+  must_contain_terms: [FastAPI, ChromaDB]

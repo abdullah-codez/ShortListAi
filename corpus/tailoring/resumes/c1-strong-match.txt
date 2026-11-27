@@ -1,0 +1,41 @@
+ALEX RIVERA
+San Francisco, CA | (555) 234-5678 | alex.rivera@email.com | github.com/alexrivera-ai | linkedin.com/in/alexrivera-ai
+
+PROFESSIONAL SUMMARY
+AI Engineer with 4 years of experience building and deploying machine learning pipelines, LLM-powered applications, and scalable backend microservices using Python, FastAPI, and PyTorch.
+
+TECHNICAL SKILLS
+Languages: Python, SQL, C++, Bash
+Frameworks & Libraries: FastAPI, PyTorch, LangChain, HuggingFace, NumPy, Pandas, Scikit-learn
+GenAI & Search: OpenAI API, Claude API, Embeddings, Pinecone, ChromaDB, RAG architectures
+DevOps & Cloud: Docker, Kubernetes, AWS (ECS, S3, EC2), PostgreSQL, Git, CI/CD GitHub Actions
+
+EXPERIENCE
+CloudScale Technologies — San Francisco, CA
+Machine Learning Engineer | June 2022 – Present
+- Worked on building enterprise RAG systems for customer support documentation using LangChain and Pinecone.
+- Created microservices using FastAPI and Docker to serve LLM completions to over 100,000 monthly active users.
+- Reduced retrieval latency by optimizing chunking strategies and adding hybrid vector search.
+- Set up automated evaluation scripts using RAGAS to measure faithfulness and answer relevance across 5,000 sample queries.
+- Deployed services to AWS ECS using GitHub Actions CI/CD pipelines.
+
+DataStream Analytics — San Jose, CA
+Software Engineer (Backend & Data) | July 2020 – May 2022
+- Developed RESTful APIs in Python using FastAPI and PostgreSQL handling 2M daily records.
+- Built automated data ingestion pipelines for tabular datasets and unstructured PDF documents.
+- Containerized legacy backend services with Docker to standardize development and staging environments.
+- Wrote unit and integration tests using pytest, improving test coverage from 60% to 88%.
+
+PROJECTS
+Autonomous Code Review Agent | Python, LangChain, OpenAI, FastAPI
+- Built an autonomous GitHub bot that analyzes pull requests, flags security vulnerabilities, and suggests refactoring diffs.
+- Integrated tool-calling and memory buffers, achieving a 40% reduction in average human code review turnaround time.
+
+Multi-Modal Search Engine | PyTorch, HuggingFace, ChromaDB, Streamlit
+- Created a semantic search application indexing 50,000 product images and text descriptions using CLIP embeddings.
+- Deployed containerized demo application on AWS EC2 with sub-100ms vector query times.
+
+EDUCATION
+University of California, Berkeley — Berkeley, CA
+Bachelor of Science in Computer Science | May 2020
+- Relevant Coursework: Deep Learning, Distributed Systems, Algorithms, Artificial Intelligence
