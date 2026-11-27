@@ -32,7 +32,7 @@ FORBIDDEN = frozenset({
     "fontspec", "VerbatimInput", "CatchFileDef", "CatchFileEdef", "includepdf", "embedfile",
     "attachfile", "textattachfile", "notextattachfile", "newread", "endinput",
     "pdffiledump", "pdffilesize", "pdfmdfivesum", "pdffilemoddate", "filesize", "filedump",
-    "mdfivesum", "filemoddate", "XeTeXpicfile", "XeTeXpdffile",
+    "mdfivesum", "filemoddate", "XeTeXpicfile", "XeTeXpdffile", "XeTeXpdfpagecount",
     # changing how input is read, or building names to dodge this list
     "catcode", "lccode", "uccode", "csname", "endcsname", "scantokens", "everyeof",
     "endlinechar", "string", "lowercase", "uppercase", "detokenize", "romannumeral",

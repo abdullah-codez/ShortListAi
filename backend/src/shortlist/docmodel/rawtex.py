@@ -157,6 +157,10 @@ RENEWABLE = frozenset({
 })  # fmt: skip
 
 
+def _letter_follows(src: str, at: int) -> bool:
+    return at < len(src) and not src[at].isascii() and src[at].isalpha()
+
+
 def raw_latex_problem(src: str, *, preamble: bool = False) -> str | None:
     """Why `src` can't be used as hand-written LaTeX, or None if it is allowed."""
     words = WORDS | PREAMBLE_WORDS if preamble else WORDS
@@ -168,6 +172,10 @@ def raw_latex_problem(src: str, *, preamble: bool = False) -> str | None:
         name = cs.name
         if name == COMMENT:  # `\url{a%}` would let TeX read what a comment hides from us
             return f"line {cs.line}: comments aren't allowed in hand-written LaTeX (use \\%)"
+        if name.isascii() and name.isalpha() and _letter_follows(src, cs.end):
+            # XeTeX reads a Unicode letter as part of the name (`\inputé` is one name), so what we
+            # read as `\input` would be a different command to TeX.
+            return f"line {cs.line}: \\{name} can't be followed directly by a non-ASCII letter"
         if cs.end <= skip_to:  # the name being defined by \newcommand
             continue
         if name in defined:  # the user's own command (a one-letter name included)

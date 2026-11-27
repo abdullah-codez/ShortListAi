@@ -38,6 +38,10 @@ BYPASSES = [
     r"\edef\mm{\meaning\xx}",
     r"\edef\cmd{\Uchar92 input{../s.txt}}\addtocontents{toc}{\cmd}\tableofcontents",
     r"\section{x\Uchar125\Uchar125\Uchar92 input{../s}\Uchar123\Uchar123}",
+    # fifth re-review: a non-ASCII letter extends the name to TeX, not to the tokenizer
+    "\\newcommand\\XeTeXpdfpagecounté{}\\newcommand\\numberé{}"
+    'pages=\\number\\XeTeXpdfpagecount "../x.pdf" end',
+    "\\newcommand\\inputé{}\\input{../secret.txt}",
     # fourth re-review: ^^ after a control symbol, and non-letters that end a name in TeX
     r"\^^69nput{../secret.txt}",
     r"\^^5c",
@@ -71,7 +75,7 @@ PREAMBLE_BYPASSES = [
 @pytest.mark.parametrize("src", BYPASSES + RAW_ONLY)
 def test_raw_nodes_refuse_every_known_bypass(src: str) -> None:
     assert raw_latex_problem(src) is not None
-    with pytest.raises(ValidationError, match=r"allowed|needs|can only|already exists"):
+    with pytest.raises(ValidationError, match=r"allowed|needs|can only|already exists|non-ASCII letter"):
         Node.model_validate({"id": "x", "kind": "raw", "latex": src})
 
 
