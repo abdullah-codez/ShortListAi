@@ -52,7 +52,7 @@ items:
     pages: 1
 ```
 
-**Target mix:** 50 real consented PDFs (about 20 Jake's family, 15 other LaTeX, 15 Word/Google Docs), **plus** synthetic files. `evals/synth.py` renders random content trees with every adapter and randomised style specs. Synthetic files have exact ground truth (tree + style), so they give strict unit-level recovery checks. Claude Code must **not** fabricate files labelled as "real"; real ones come only from the user.
+**Target mix:** 50 real consented PDFs (about 20 Jake's family, 15 other LaTeX, 15 Word/Google Docs), **plus** synthetic files. There are no consented files yet, so the corpus is synthetic only, including *template-synthetic* items, and real resumes are never scraped (D-48). `evals/synth.py` renders random content trees with every adapter and randomised style specs. Synthetic files have exact ground truth (tree + style), so they give strict unit-level recovery checks. Claude Code must **not** fabricate files labelled as "real"; real ones come only from the user.
 
 ### Tailoring cases
 
