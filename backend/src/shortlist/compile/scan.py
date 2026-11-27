@@ -42,6 +42,8 @@ FORBIDDEN = frozenset({
     # engine-level escapes
     "directlua", "luaexec", "luadirect", "special", "pdfobj", "pdfliteral", "literalps",
     "tex", "primitive",
+    # re-reading the rest of the file in another encoding (UTF-7 can spell a backslash)
+    "XeTeXinputencoding", "XeTeXdefaultencoding", "XeTeXinputnormalization",
 })  # fmt: skip
 # Packages the adapter templates load, on top of those hand-written LaTeX may load.
 TEMPLATE_PACKAGES = frozenset({"fontspec", "verbatim", "zref-savepos", "zref-abspage"})
@@ -56,7 +58,8 @@ class Violation:
 
 
 def scan(tex: str) -> list[Violation]:
-    """Every forbidden construct in `tex`, in order. Comments (after an unescaped %) are skipped."""
+    """Every forbidden construct in `tex`, in order. Comments are scanned too: `\\url{a%}` and
+    `\\verb|%|` make TeX read what follows the `%`."""
     found: list[Violation] = []
     for cs in control_sequences(tex):
         if isinstance(cs, int):

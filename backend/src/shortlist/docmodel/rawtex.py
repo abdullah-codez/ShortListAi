@@ -29,19 +29,36 @@ class ControlSequence:
     end: int  # offset just after the control sequence in the source
 
 
+COMMENT = "%comment"  # never a real control-sequence name (letters, or one character)
+
+
 def control_sequences(src: str) -> Iterator[ControlSequence | int]:
-    """Control sequences in `src`, in order, skipping comments. A bare `int` is the line of a `^^`
-    (a character code such as `^^5c` can spell a backslash, so callers refuse it)."""
+    """Control sequences in `src`, in order, including those inside comments: `\\url`, `\\href` and
+    `\\verb` read `%` as a character, so text after it may well be read by TeX. A bare `int` is the
+    line of a `^^` (a character code such as `^^5c` can spell a backslash, so callers refuse it).
+    An unescaped `%` is yielded as a ControlSequence named `COMMENT`."""
     newlines = [i for i, ch in enumerate(src) if ch == "\n"]
     for m in _TOKEN.finditer(src):
         lexeme = m.group(0)
-        if lexeme.startswith("%"):
-            continue
         line = bisect_left(newlines, m.start()) + 1
-        if lexeme == "^^":
+        if lexeme.startswith("%"):
+            yield ControlSequence(COMMENT, line, m.start() + 1)
+            # scan the rest of the line as code
+            yield from _offset(control_sequences(lexeme[1:]), line - 1, m.start() + 1)
+        elif lexeme == "^^":
             yield line
         else:
             yield ControlSequence(m.group(1), line, m.end())
+
+
+def _offset(
+    found: Iterator[ControlSequence | int], lines: int, chars: int
+) -> Iterator[ControlSequence | int]:
+    for cs in found:
+        if isinstance(cs, int):
+            yield cs + lines
+        else:
+            yield ControlSequence(cs.name, cs.line + lines, cs.end + chars)
 
 
 def environment_name(src: str, cs: ControlSequence) -> str | None:
@@ -92,8 +109,8 @@ WORDS = frozenset({
     "resumeItem", "resumeSubheading", "resumeSubSubheading", "resumeProjectHeading",
     "resumeSubItem", "resumeSubHeadingListStart", "resumeSubHeadingListEnd",
     "resumeItemListStart", "resumeItemListEnd",
-    # defining commands (the defined name becomes allowed)
-    "newcommand", "renewcommand", "providecommand",
+    # defining commands (see DEFINERS)
+    "newcommand", "renewcommand",
     "begin", "end",
 })  # fmt: skip
 PREAMBLE_WORDS = frozenset({
@@ -112,7 +129,10 @@ PACKAGES = frozenset({
     "amssymb", "fontawesome5", "babel", "ulem", "calc", "ragged2e", "setspace", "parskip",
     "textcomp", "microtype",
 })  # fmt: skip
-DEFINERS = frozenset({"newcommand", "renewcommand", "providecommand"})
+# Only \newcommand creates a name: LaTeX refuses it for a name that already exists, so a real
+# command can't be passed off as the user's own. \renewcommand may only redefine a name that
+# is already allowed. (\providecommand is left out: it silently keeps an existing command.)
+DEFINERS = frozenset({"newcommand", "renewcommand"})
 
 
 def raw_latex_problem(src: str, *, preamble: bool = False) -> str | None:
@@ -124,6 +144,8 @@ def raw_latex_problem(src: str, *, preamble: bool = False) -> str | None:
         if isinstance(cs, int):
             return f"line {cs}: ^^ character codes aren't allowed"
         name = cs.name
+        if name == COMMENT:  # `\url{a%}` would let TeX read what a comment hides from us
+            return f"line {cs.line}: comments aren't allowed in hand-written LaTeX (use \\%)"
         if cs.end <= skip_to:  # the name being defined by \newcommand
             continue
         if len(name) == 1 or name == "\n" or name == "":
@@ -144,6 +166,9 @@ def raw_latex_problem(src: str, *, preamble: bool = False) -> str | None:
             m = _DEFINED_NAME.match(src, cs.end)
             if not m:
                 return f"line {cs.line}: \\{name} needs a plain command name"
-            defined.add(m.group(1) or m.group(2))
+            target = m.group(1) or m.group(2)
+            if name == "renewcommand" and target not in words and target not in defined:
+                return f"line {cs.line}: \\renewcommand can only change an allowed command"
+            defined.add(target)
             skip_to = m.end()
     return None

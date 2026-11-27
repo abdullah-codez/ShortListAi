@@ -44,7 +44,6 @@ def test_forbidden_constructs_are_found(tex: str) -> None:
 @pytest.mark.parametrize(
     "tex",
     [
-        r"% \input{/etc/passwd} in a comment",
         r"50\% of revenue \textbf{grew}",
         r"\inputfoo is a different word",
         r"\href{https://x.com/a\_b}{\underline{x}}",
@@ -56,7 +55,9 @@ def test_ordinary_latex_passes(tex: str) -> None:
 
 def test_an_escaped_percent_doesnt_hide_the_rest_of_the_line() -> None:
     assert [v.what for v in scan(r"100\% \input{x}")] == [r"\input"]
-    assert scan(r"100\\% \input{x}") == []  # \\ then a real comment
+    # comments are scanned too: \url{a%} or \verb|%| make TeX read past the %
+    assert [v.what for v in scan(r"100\\% \input{x}")] == [r"\input"]
+    assert [v.what for v in scan(r"% \input{/etc/passwd}")] == [r"\input"]
 
 
 @pytest.mark.parametrize("variant", range(3))

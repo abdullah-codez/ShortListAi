@@ -63,10 +63,10 @@ def test_invalid_trees_are_rejected(mutate: Any) -> None:
 def test_raw_nodes_are_allowed_in_every_container() -> None:
     def add_raw(r: dict[str, Any]) -> None:
         r["children"].append({"id": "x1", "kind": "raw", "latex": "\\vspace{2pt}"})
-        r["children"][0]["children"].append({"id": "x2", "kind": "raw", "latex": "%"})
-        _section(r, "s2")["children"].append({"id": "x3", "kind": "raw", "latex": "%"})
+        r["children"][0]["children"].append({"id": "x2", "kind": "raw", "latex": "x"})
+        _section(r, "s2")["children"].append({"id": "x3", "kind": "raw", "latex": "x"})
         _section(r, "s2")["children"][0]["children"].append(
-            {"id": "x4", "kind": "raw", "latex": "%"}
+            {"id": "x4", "kind": "raw", "latex": "x"}
         )
 
     ContentTree.model_validate(_tree(add_raw))

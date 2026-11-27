@@ -16,6 +16,7 @@ Every job update is fenced on this worker's lock, and a finished job's LaTeX is 
 import argparse
 import asyncio
 import contextlib
+import os
 import signal
 import socket
 import time
@@ -160,7 +161,7 @@ async def _fail(
 
 async def _reap(conn: AsyncConnection) -> None:
     async with conn.transaction():
-        for job in await reap_stale(conn, "compile"):
+        for job in await reap_stale(conn, "compile", scrub=SCRUB):
             if (target := _target(job)) is not None:
                 await _failed_event(conn, target, "stale", "the compile didn't finish; try again")
             log.warning("compile.stale_exhausted", job_id=job.id)
@@ -251,7 +252,7 @@ async def serve(settings: Settings, *, once: bool = False) -> None:
 
     SIGTERM/SIGINT stop the loop between jobs, so a container stop doesn't strand a job.
     """
-    worker = f"compile@{socket.gethostname()}"
+    worker = f"compile@{socket.gethostname()}:{os.getpid()}"
     storage = make_storage(settings)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

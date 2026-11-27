@@ -49,6 +49,9 @@ def canary(tmp_path: Path) -> Path:
         r"\ExplSyntaxOn \file_input:n {<p>} \ExplSyntaxOff",
         r"\begin{input}{<p>}\endgroup",
         r"\begin{special}{pdf:fstream @x (<p>)}\end{special}",
+        r"\url{a%}\input{<p>}",  # re-review R1
+        r"\providecommand{\verb}{}\verb|%|\input{<p>}",  # R2
+        "\\XeTeXinputencoding UTF-7\n+AFw-input{<p>}",  # R3
     ],
 )
 def test_scan_bypasses_cant_read_a_file_outside_the_job(
@@ -151,7 +154,7 @@ def test_stale_jobs_stop_being_retaken_when_attempts_run_out(db: str, tmp_path: 
 
     assert run(scenario) == (False,)
     assert _rows(db, "select status, last_error, payload ? 'tex' from jobs") == [
-        ("failed", "stale:attempts_exhausted", True)
+        ("failed", "stale:attempts_exhausted", False)
     ]
     ((kind, body),) = _rows(db, "select type, payload from run_events")
     assert (kind, body["error"]["detail"]["kind"]) == ("failed", "stale")

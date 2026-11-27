@@ -88,14 +88,16 @@ def _job(row: dict[str, Any]) -> Job:
     )  # fmt: skip
 
 
-async def reap_stale(conn: AsyncConnection, kind: JobKind) -> list[Job]:
+async def reap_stale(
+    conn: AsyncConnection, kind: JobKind, *, scrub: Sequence[str] = ()
+) -> list[Job]:
     """Fail `running` jobs whose worker died on their last attempt, and return them so the caller
     can tell their owners. Without this they would stay `running` forever."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             """
             update jobs set status = 'failed', last_error = 'stale:attempts_exhausted',
-                            locked_by = null, updated_at = now()
+                            locked_by = null, updated_at = now(), payload = payload - %s::text[]
             where id in (
                 select id from jobs
                 where kind = %s and status = 'running' and locked_at < now() - %s
@@ -104,7 +106,7 @@ async def reap_stale(conn: AsyncConnection, kind: JobKind) -> list[Job]:
             )
             returning id, kind, payload, attempts, max_attempts, '' as locked_by
             """,
-            (kind, STALE_LOCK),
+            (list(scrub), kind, STALE_LOCK),
         )
         return [_job(row) for row in await cur.fetchall()]
 

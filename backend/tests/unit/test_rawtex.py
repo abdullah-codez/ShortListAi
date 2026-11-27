@@ -25,6 +25,14 @@ BYPASSES = [
     r"\newcommand{\x}{\begin}\x{input}{y}",
     r"\newcommand{\x}[1]{\begin{#1}}\x{input}",
     "x ^^5cinput{y}",
+    # from the re-review: a % that \url/\href/\verb read as a character, \providecommand on
+    # an existing command, and an encoding switch
+    r"\url{a%}\input{../secret.txt}",
+    r"\href{a%}{b}\input{../secret.txt}",
+    r"\providecommand{\verb}{}\verb|%|\input{../secret.txt}",
+    r"\providecommand{\input}{}\input{../secret.txt}",
+    r"\renewcommand{\XeTeXinputencoding}{}",
+    "\\XeTeXinputencoding UTF-7\n+AFw-input{../secret.txt}",
 ]
 PREAMBLE_BYPASSES = [
     r"\usepackage{catchfile}",
@@ -63,7 +71,6 @@ def test_raw_preamble_refuses_every_known_bypass(src: str) -> None:
         r"\begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r} a & b \\ \end{tabular*}",
         r"\href{https://x.com/a\_b}{\underline{x.com}} \faGithub",
         r"\newcommand{\award}[1]{\textit{#1}}\award{Dean's list}",
-        "% a comment with \\input in it\n\\textbf{ok}",
         r"\resumeSubheading{A}{B}{C}{D}",
         r"$\sim$ 3 \textendash{} 4",
     ],
@@ -85,6 +92,18 @@ def test_ordinary_formatting_is_allowed(src: str) -> None:
 )
 def test_ordinary_preamble_is_allowed(src: str) -> None:
     assert raw_latex_problem(src, preamble=True) is None
+
+
+def test_comments_are_refused() -> None:
+    assert "comments" in (raw_latex_problem("ok % note") or "")
+    assert raw_latex_problem(r"50\% faster") is None
+
+
+def test_newcommand_names_are_usable_and_renewcommand_needs_an_allowed_name() -> None:
+    assert raw_latex_problem(r"\newcommand{\award}{x}\renewcommand{\award}{y}\award") is None
+    assert raw_latex_problem(r"\renewcommand{\textbf}[1]{#1}") is None
+    assert raw_latex_problem(r"\renewcommand{\verb}{}") is not None
+    assert raw_latex_problem(r"\providecommand{\award}{x}") is not None
 
 
 def test_preamble_commands_stay_out_of_the_body() -> None:
