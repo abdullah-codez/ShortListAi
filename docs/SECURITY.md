@@ -13,7 +13,7 @@ Resumes are personal data. The compiler runs user-editable LaTeX. Those two fact
 
 ## Compile sandbox
 
-The compile worker is the only process that runs Tectonic.
+The compile worker is the only process that runs Tectonic on user-influenced input. (The one exception is `make setup`'s warm-up, `shortlist.compile.warmup`, which compiles a fixed built-in document with `--untrusted` to pre-fetch the bundle on a developer machine.)
 
 - Its own container, as a non-root user, with a read-only root filesystem. Writable: only the job's temp directory.
 - No shell escape. Always invoke Tectonic with `--untrusted`, its documented mode for untrusted input, which keeps shell escape disabled even if requested. Also set `TECTONIC_UNTRUSTED_MODE=1` in the container. Never pass `-Z shell-escape`. `\write18`, `\input` and `\include` of paths outside the job directory, and `\openin`/`\openout`, are rejected by a pre-compile scan of user-supplied LaTeX (`raw` nodes and `raw_preamble`).

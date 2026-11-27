@@ -58,6 +58,6 @@ Format: `ID · date · decision · why`. To change a decision, add a new entry t
 | O-05 | Product analytics for beta metrics | **None; compute from Postgres** | M5-T4 |
 | O-06 | Final bundled font list | **List in ROADMAP M1-T2, extended by corpus frequency** | M1-T2, M2-T5 |
 | O-07 | Send prompt/response bodies to tracing? | **No; metadata only** until a self-hosted Langfuse exists and the privacy notice covers it | M3-T1 |
-| O-08 | Repository licence | **Private / all rights reserved** | public release |
+| O-08 | Repository licence | **No LICENSE file (all rights reserved)**; the repo itself is public per D-33 | open-source or commercial release |
 | O-09 | Web visual design | **Reuse v1's dark theme tokens** from its Tailwind config | M4-T1 |
 | O-10 | Card wait before auto-skip | **10 minutes** (`CARD_TIMEOUT_S=600`) | M3-T6 |

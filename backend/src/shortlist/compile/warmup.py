@@ -46,8 +46,12 @@ def main() -> int:
             check=False,
         )
         if result.returncode != 0 or not (tmp_path / "warmup.pdf").is_file():
-            log.error("tectonic.warmup_failed", returncode=result.returncode)
-            print(result.stderr[-4000:])
+            # Our own fixed document, so Tectonic's output contains no user content.
+            log.error(
+                "tectonic.warmup_failed",
+                returncode=result.returncode,
+                stderr_tail=result.stderr[-4000:],
+            )
             return 1
     log.info("tectonic.warmup_ok")
     return 0

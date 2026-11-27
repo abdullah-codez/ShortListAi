@@ -10,7 +10,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 - [x] **M0-T1 Repo bootstrap.** Create the layout in `ARCHITECTURE.md`. Backend: `pyproject.toml` (uv, Python 3.12, ruff, mypy, pytest, import-linter contracts for the dependency direction). Web: Vite React TS, Tailwind, Vitest, ESLint. `infra/docker-compose.yml` with Postgres 16. Every `Makefile` target runs (on empty code where needed).
   *Done when:* `make setup lint typecheck test` passes on a fresh clone.
-- [ ] **M0-T2 CI.** GitHub Actions for lint, typecheck, unit and integration (Postgres service). The eval workflow is a stub. The Postgres service must have the auth shim applied (D-35), Tectonic must be on `PATH`, and the job sets `SHORTLIST_REQUIRE_SERVICES=1` so integration tests fail instead of skipping.
+- [ ] **M0-T2 CI.** GitHub Actions for lint, typecheck, unit and integration (Postgres service). The eval workflow is a stub. The Postgres service must have the auth shim applied (D-35), Tectonic must be on `PATH`, and the job sets `SHORTLIST_REQUIRE_SERVICES=1` so integration tests fail instead of skipping. CI also checks that `make types` leaves no diff. The eval workflow must report the stubs' "NOT IMPLEMENTED" as *not run*, never as a passed gate.
   *Done when:* CI is green on a PR.
 - [ ] **M0-T3 Port from v1.** Port the rows marked **M0-T3** in `MIGRATION_FROM_V1.md` → "Port", each with its tests: `adapters/escape.py`; the Tectonic invocation in `compile/tectonic.py` (no worker loop yet); `fix_broken_ligatures` and the heading-synonym table in `replica/pdfread.py`; the symbol-aware matcher and canonical spellings in `rules/canon.py`; the linter's raw patterns in `rules/linter.py`; `ApiError` and `extractDetail()` in `web/src/api/client.ts`. The other rows are ported in the tasks named in their "When" column (D-27).
   *Done when:* every ported module has tests that cover the v1 bug fixes listed for it.
@@ -43,7 +43,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 - [ ] **M1-T8 Jake's parse.** Code-pane parser with raw-node fallback and parse-error rejection.
   *Done when:* stability holds for 100% of synthetic docs, and raw/rejection tests pass.
 - [ ] **M1-T9 Synthetic generator.** `evals/synth.py` for the Jake's adapter: random trees, style variations, render, plus ground truth.
-- [ ] **M1-T10 Minimal API + DB.** Migrations for every table in `DATA_MODEL.md`; auth; `POST/GET /resumes`; `GET/PATCH /documents`; compile events over WebSocket. Ingest runs replica only, for Tier A Jake's. Re-implement the v1 `main.py` patterns here (upload validation before quota, CORS allow-list, WebSocket safe-send with dead-socket cleanup, background-task references), with tests for S3, S4, S7 and S8.
+- [ ] **M1-T10 Minimal API + DB.** Migrations for every table in `DATA_MODEL.md`; auth; `POST/GET /resumes`; `GET/PATCH /documents`; compile events over WebSocket. Ingest runs replica only, for Tier A Jake's. Re-implement the v1 `main.py` patterns here (upload validation before quota, CORS allow-list, WebSocket safe-send with dead-socket cleanup, background-task references), with tests for S3, S4, S7 and S8. Call `configure_logging()` in the API and route stdlib logging (uvicorn, psycopg) through structlog.
 
 **Gate M1:** `identity_roundtrip = 1.0` and `code_stable = 1.0` on synthetic Jake's; layout-map test passes; record the results here.
 
@@ -104,7 +104,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 - [ ] **M5-T1 Hardening:** rate limits, sandbox review, the delete-everything test, log redaction.
 - [ ] **M5-T2 More Tier A adapters,** chosen by corpus frequency (use `/new-adapter`).
-- [ ] **M5-T3 Deploy** per O-02; health checks; error alerts.
+- [ ] **M5-T3 Deploy** per O-02; health checks; error alerts. Replace the `__file__`-derived repo paths (`config.REPO_ROOT`, the migrator's default directory) with configured paths that work in the per-process images.
 - [ ] **M5-T4 Beta with 20 users:** collect replica acceptance and change-acceptance metrics.
 
 **Gate M5:** ≥ 90% of beta users accept their replica without switching template; no fabrication reports.

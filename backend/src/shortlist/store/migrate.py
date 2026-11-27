@@ -91,17 +91,32 @@ def plan(migrations: Sequence[Migration], applied: dict[str, str]) -> list[Migra
 
 
 def apply_pending(conninfo: str, directory: Path = DEFAULT_DIR) -> list[Migration]:
+    """Apply pending migrations; every failure surfaces as `MigrationError` naming the cause.
+
+    The advisory lock is session-scoped, so it's released when the connection closes, even if
+    the connection breaks mid-run. Use a direct or session-mode connection (not a transaction
+    pooler), or the lock means nothing.
+    """
     migrations = discover(directory)
-    with psycopg.connect(conninfo, autocommit=True) as conn:
-        conn.execute("select pg_advisory_lock(%s)", (LOCK_KEY,))
+    try:
+        conn = psycopg.connect(conninfo, autocommit=True, connect_timeout=10)
+    except psycopg.OperationalError as exc:
+        raise MigrationError(f"cannot connect to the database: {exc}") from exc
+    with conn:
+        got = conn.execute("select pg_try_advisory_lock(%s)", (LOCK_KEY,)).fetchone()
+        if got is None or not got[0]:
+            raise MigrationError("another migration run holds the lock; try again later")
         try:
             with conn.transaction():
                 conn.execute(BOOTSTRAP)
             rows = conn.execute(
                 "select version, checksum from shortlist_meta.schema_migrations"
             ).fetchall()
-            pending = plan(migrations, {str(v): str(c) for v, c in rows})
-            for m in pending:
+        except psycopg.Error as exc:
+            raise MigrationError(f"cannot read migration history ({exc.sqlstate})") from exc
+        pending = plan(migrations, {str(v): str(c) for v, c in rows})
+        for m in pending:
+            try:
                 with conn.transaction():
                     conn.execute(m.sql)
                     conn.execute(
@@ -109,8 +124,10 @@ def apply_pending(conninfo: str, directory: Path = DEFAULT_DIR) -> list[Migratio
                         " values (%s, %s, %s)",
                         (m.version, m.name, m.checksum),
                     )
-        finally:
-            conn.execute("select pg_advisory_unlock(%s)", (LOCK_KEY,))
+            except psycopg.Error as exc:
+                raise MigrationError(
+                    f"{m.path.name} failed and was rolled back ({exc.sqlstate}): {exc}"
+                ) from exc
     return pending
 
 

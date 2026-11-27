@@ -25,7 +25,7 @@ lint:
 	cd web && npm run lint
 
 typecheck:
-	cd backend && uv run mypy src
+	cd backend && uv run mypy src tests evals
 	cd web && npx tsc --noEmit
 
 test:

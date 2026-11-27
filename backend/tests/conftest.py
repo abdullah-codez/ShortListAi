@@ -3,22 +3,23 @@
 Integration tests use their own server URL, `SHORTLIST_TEST_DATABASE_URL` (default: the local
 compose Postgres), never the app's `DATABASE_URL`, because they create and drop databases.
 When a service is unreachable they skip, unless `SHORTLIST_REQUIRE_SERVICES=1` (set in CI),
-in which case they fail.
+in which case they fail. A non-local test server is refused unless
+`SHORTLIST_TEST_DB_ALLOW_REMOTE=1`, so a stray URL can't create/drop databases on a real host.
 """
 
 import os
 import shutil
 import uuid
 from collections.abc import Iterator
-from pathlib import Path
 
 import psycopg
 import pytest
 from psycopg import conninfo, sql
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-AUTH_SHIM = REPO_ROOT / "infra" / "postgres" / "init" / "00_supabase_auth_shim.sql"
-DEFAULT_TEST_SERVER = "postgresql://postgres:postgres@localhost:5432/shortlist"
+from tests.paths import AUTH_SHIM
+
+DEFAULT_TEST_SERVER = "postgresql://postgres:postgres@127.0.0.1:5432/shortlist?connect_timeout=5"
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "postgres"}  # "postgres": the CI service name
 
 
 def _unavailable(reason: str) -> None:
@@ -30,6 +31,12 @@ def _unavailable(reason: str) -> None:
 @pytest.fixture(scope="session")
 def pg_server() -> str:
     url = os.environ.get("SHORTLIST_TEST_DATABASE_URL", DEFAULT_TEST_SERVER)
+    host = conninfo.conninfo_to_dict(url).get("host", "localhost")
+    if host not in LOCAL_HOSTS and os.environ.get("SHORTLIST_TEST_DB_ALLOW_REMOTE") != "1":
+        pytest.fail(
+            f"refusing to create/drop test databases on non-local host {host!r}; "
+            "set SHORTLIST_TEST_DB_ALLOW_REMOTE=1 if you really mean it"
+        )
     try:
         with psycopg.connect(url, connect_timeout=3):
             pass
