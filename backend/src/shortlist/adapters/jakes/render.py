@@ -277,7 +277,8 @@ class _Renderer:
         if node.items and "items" not in slotted:
             parts.append(", ".join(escape_latex(i) for i in node.items))
         url = node.fields.get("url")
-        if url and "title" not in slotted and (target := href_target(url)):
+        title_shown = "title" in slotted and node.fields.get("title", "").strip()
+        if url and not title_shown and (target := href_target(url)):
             parts.append(self.link(target, href_display(url)))
         return ", ".join(parts)
 

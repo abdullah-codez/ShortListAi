@@ -71,6 +71,13 @@ def test_entry_fields_outside_the_rows_are_still_printed() -> None:
     assert r"\href{https://x.com/gitlytics}{\underline{Gitlytics}}" in tex
 
 
+def test_a_url_on_an_empty_title_is_still_printed() -> None:
+    data = jakes_sample.tree_data()
+    project = data["root"]["children"][3]["children"][0]
+    project["fields"].update(title="", url="https://x.com/gitlytics")
+    assert r"\href{https://x.com/gitlytics}{\underline{x.com/gitlytics}}" in render(data)
+
+
 def test_comma_separators_get_no_stray_space() -> None:
     style = _style(header={"contact_separator": ", "})
     style["adapter_params"] = {

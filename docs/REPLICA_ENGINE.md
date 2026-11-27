@@ -92,7 +92,7 @@ Rules are evaluated in order. Thresholds live in `replica/tiering.py` and are ca
 | --- | --- |
 | `page.size` | mediabox, snapped to letter or a4 within 2 pt |
 | `page.margins_pt` | text extents (min x0, max x1, min top, max bottom) across pages |
-| `fonts.*` | dominant font per role, mapped through `fonts.yaml` (section 5); sizes are role medians, rounded to 0.5 pt |
+| `fonts.*` | dominant font per role, mapped through `fonts.yaml` (section 5); sizes are role medians, rounded to 0.5 pt (Jake's `base_size_pt` is the `\normalsize` class size, D-53) |
 | `header` | alignment of the name line against the page centre; separator = the non-space glyphs between contacts; 1 or 2 contact lines |
 | `heading` | case (all caps, small caps by mixed glyph sizes or an `SC`/`Caps` font name, title case); bold; rule present, weight and position from graphics; space before and after from baselines |
 | `entry_rows` | for the first 3 entries: which fields sit left and right on each row, and their bold/italic/size, taking the majority |
