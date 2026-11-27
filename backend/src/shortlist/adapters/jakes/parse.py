@@ -1,0 +1,709 @@
+"""Jake's adapter, code-pane parser (M1-T8, DOCUMENT_MODEL.md → Parsing contract, D-59).
+
+`parse(tex, base)` reads LaTeX the adapter generated and the user may have edited, against the
+document version it was generated from:
+
+- A marked region the user didn't touch keeps its node exactly (hidden children included), so
+  `render(parse(render(doc))) == render(doc)` holds by construction.
+- An edited one-line node (bullet, paragraph, skills row, contact), entry, section heading or
+  name is read back through the template's macro grammar and becomes `origin="user"`.
+- A marked region that no longer matches the grammar becomes a `raw` node holding the user's
+  LaTeX (comments dropped: raw LaTeX can't hold them, D-55), with the same id.
+- Unmarked lines the user added inside a container become a new `raw` node there.
+- Lines added to the preamble become `style.raw_preamble`. Changing or deleting a generated
+  preamble line is refused: the template owns those lines, and the style panel changes them.
+- Unbalanced braces, environments or markers, CRLF aside (normalised), reject the whole edit
+  with a line and column; so does raw LaTeX the allow-list refuses (D-55).
+"""
+
+import difflib
+import re
+from dataclasses import dataclass, field
+from typing import Any, cast
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from shortlist.docmodel.ids import new_node_id
+from shortlist.docmodel.kinds import SectionType
+from shortlist.docmodel.models import ContentTree, DocumentVersion, EntryRow, Node, StyleSpec
+
+_MARKER = re.compile(r"%@(n|begin|end):([A-Za-z0-9_.\-]+)\s*$")
+_BEGIN_DOC = "\\begin{document}"
+_END_DOC = "\\end{document}"
+_UNESCAPE = [
+    ("\\textbackslash{}", "\\"), ("\\textasciitilde{}", "~"), ("\\textasciicircum{}", "^"),
+    ("\\&", "&"), ("\\%", "%"), ("\\$", "$"), ("\\#", "#"), ("\\_", "_"), ("\\{", "{"),
+    ("\\}", "}"),
+]  # fmt: skip
+_ENV = re.compile(r"\\(begin|end)\{([^{}]*)\}")
+
+
+class TexParseError(ValueError):
+    """The edit can't be applied; the document is unchanged (API.md: `latex_parse_error`)."""
+
+    def __init__(self, message: str, line: int, col: int = 1) -> None:
+        super().__init__(f"line {line}, col {col}: {message}")
+        self.message = message
+        self.line = line
+        self.col = col
+
+
+class ParseResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    tree: ContentTree
+    style: StyleSpec
+    raw_nodes: list[str]  # ids of nodes that are raw because of this edit (API.md)
+
+
+class _NoMatch(ValueError):
+    """The text doesn't follow the template's grammar (the node becomes raw)."""
+
+
+# ------------------------------------------------------------------ text checks
+
+
+def _strip_comment(line: str) -> str:
+    for i, ch in enumerate(line):
+        if ch == "%":
+            run = len(line[:i]) - len(line[:i].rstrip("\\"))
+            if run % 2 == 0:
+                return line[:i]
+    return line
+
+
+def check_balance(lines: list[str]) -> None:
+    """Braces and environments balance (comments and escaped braces aside), or TexParseError."""
+    depth: list[tuple[int, int]] = []
+    envs: list[tuple[str, int, int]] = []
+    for n, line in enumerate(lines, start=1):
+        code = _strip_comment(line)
+        i = 0
+        while i < len(code):
+            ch = code[i]
+            if ch == "\\":
+                m = _ENV.match(code, i)
+                if m:
+                    if m.group(1) == "begin":
+                        envs.append((m.group(2), n, i + 1))
+                    elif not envs or envs[-1][0] != m.group(2):
+                        raise TexParseError(
+                            f"\\end{{{m.group(2)}}} doesn't match an open environment", n, i + 1
+                        )
+                    else:
+                        envs.pop()
+                    i = m.end()
+                    continue
+                i += 2  # an escaped character or the first letter of a command
+                continue
+            if ch == "{":
+                depth.append((n, i + 1))
+            elif ch == "}":
+                if not depth:
+                    raise TexParseError("unmatched }", n, i + 1)
+                depth.pop()
+            i += 1
+    if depth:
+        at, col = depth[-1]
+        raise TexParseError("unmatched {", at, col)
+    if envs:
+        name, at, col = envs[-1]
+        raise TexParseError(f"\\begin{{{name}}} is never closed", at, col)
+
+
+# ------------------------------------------------------------------ regions
+
+
+@dataclass
+class _Region:
+    id: str
+    kind: str  # "n" one-line, "block"
+    start: int  # 1-based line of the marker (or the begin marker)
+    lines: list[str] = field(default_factory=list)  # all lines, markers included
+    items: list["_Region | tuple[int, str]"] = field(default_factory=list)  # blocks only
+
+
+def _regions(lines: list[str], first: int) -> list["_Region | tuple[int, str]"]:
+    """The marker structure: one-line nodes, begin/end blocks (nested), and unmarked lines."""
+    root: list[_Region | tuple[int, str]] = []
+    stack: list[_Region] = []
+    seen: set[str] = set()
+    for k, line in enumerate(lines):
+        n = first + k
+        target = stack[-1].items if stack else root
+        for open_region in stack:
+            open_region.lines.append(line)
+        m = _MARKER.search(line)
+        if not m:
+            target.append((n, line))
+            continue
+        kind, node_id = m.groups()
+        if kind in ("n", "begin") and node_id in seen:
+            raise TexParseError(f"marker for {node_id} repeats", n, m.start() + 1)
+        if kind == "n":
+            seen.add(node_id)
+            target.append(_Region(node_id, "n", n, [line]))
+        elif kind == "begin":
+            seen.add(node_id)
+            region = _Region(node_id, "block", n, [line])
+            target.append(region)
+            stack.append(region)
+        else:
+            if not stack or stack[-1].id != node_id:
+                raise TexParseError(f"%@end:{node_id} without its %@begin", n, m.start() + 1)
+            stack.pop()
+    if stack:
+        raise TexParseError(f"%@begin:{stack[-1].id} is never closed", stack[-1].start)
+    return root
+
+
+# ------------------------------------------------------------------ inline grammar
+
+
+def _group(s: str, i: int) -> tuple[str, int]:
+    """The `{...}` group starting at s[i], and the index after it."""
+    if i >= len(s) or s[i] != "{":
+        raise _NoMatch("expected {")
+    depth, j = 0, i
+    while j < len(s):
+        ch = s[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return s[i + 1 : j], j + 1
+        j += 1
+    raise _NoMatch("unclosed group")
+
+
+def unescape(text: str) -> str:
+    """Escaped LaTeX text back to plain text; anything else that's LaTeX is no match."""
+    out, i = [], 0
+    while i < len(text):
+        if text[i] == "\\":
+            for tex, plain in _UNESCAPE:
+                if text.startswith(tex, i):
+                    out.append(plain)
+                    i += len(tex)
+                    break
+            else:
+                raise _NoMatch(f"unexpected command at {text[i : i + 12]!r}")
+            continue
+        if text[i] in "{}$^~%&#_":
+            raise _NoMatch(f"unescaped {text[i]!r}")
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def _link(text: str) -> tuple[str, str] | None:
+    """`\\href{target}{\\underline{display}}` (or without the underline): (target, display)."""
+    if not text.startswith("\\href"):
+        return None
+    target, i = _group(text, len("\\href"))
+    display, j = _group(text, i)
+    if j != len(text):
+        return None
+    if display.startswith("\\underline"):
+        inner, k = _group(display, len("\\underline"))
+        if k == len(display):
+            display = inner
+    return target, display
+
+
+def _target_url(target: str) -> str:
+    for tex, plain in (("\\%", "%"), ("\\#", "#"), ("\\&", "&"), ("\\_", "_")):
+        target = target.replace(tex, plain)
+    return target
+
+
+def parse_runs(tex: str) -> list[dict[str, Any]]:
+    """Inline runs as the renderer writes them: text, `\\textbf{}`, `\\textit{}`, links."""
+    runs: list[dict[str, Any]] = []
+    i = 0
+    plain: list[str] = []
+
+    def flush() -> None:
+        if plain:
+            runs.append({"text": unescape("".join(plain))})
+            plain.clear()
+
+    while i < len(tex):
+        for cmd, flag in (("\\textbf", "bold"), ("\\textit", "italic"), ("\\href", None)):
+            if tex.startswith(cmd, i) and (cmd == "\\href" or tex.startswith(cmd + "{", i)):
+                flush()
+                if flag is None:
+                    _, j = _group(tex, i + len(cmd))
+                    _, k = _group(tex, j)
+                    link = _link(tex[i:k])
+                    if link is None:
+                        raise _NoMatch("bad link")
+                    target, display = link
+                    runs.append({"text": unescape(display), "url": _target_url(target)})
+                    i = k
+                else:
+                    inner, j = _group(tex, i + len(cmd))
+                    for run in parse_runs(inner):
+                        run[flag] = True
+                        runs.append(run)
+                    i = j
+                break
+        else:
+            if tex[i] == "\\":
+                for esc, _ in _UNESCAPE:
+                    if tex.startswith(esc, i):
+                        plain.append(esc)
+                        i += len(esc)
+                        break
+                else:
+                    raise _NoMatch(f"unexpected command at {tex[i : i + 12]!r}")
+            else:
+                plain.append(tex[i])
+                i += 1
+    flush()
+    return [r for r in runs if r["text"]]
+
+
+# ------------------------------------------------------------------ the parser
+
+
+def _content(line: str) -> str:
+    """The line without its marker comment and surrounding whitespace."""
+    m = _MARKER.search(line)
+    return (line[: m.start()] if m else line).strip()
+
+
+def _raw_latex(lines: list[str], at: int) -> str:
+    """User LaTeX for a raw node: marker and other comments dropped (D-55)."""
+    kept = [_strip_comment(line).rstrip() for line in lines]
+    while kept and not kept[0].strip():
+        kept.pop(0)
+    while kept and not kept[-1].strip():
+        kept.pop()
+    if not kept:
+        return ""
+    return "\n".join(kept)
+
+
+@dataclass
+class _Parser:
+    adapter: Any  # JakesAdapter (imported lazily to avoid a cycle)
+    base: DocumentVersion
+    renderer: Any
+    expected: dict[str, list[str]]  # node id -> its lines in the base render
+    raw_ids: list[str] = field(default_factory=list)
+    index: dict[str, Node] = field(default_factory=dict)
+
+    def raw(self, node_id: str | None, lines: list[str], at: int) -> dict[str, Any]:
+        latex = _raw_latex(lines, at)
+        node_id = node_id or new_node_id()
+        try:
+            Node.model_validate({"id": node_id, "kind": "raw", "latex": latex})
+        except ValidationError as exc:
+            message = exc.errors()[0]["msg"].removeprefix("Value error, ")
+            raise TexParseError(message, at) from exc
+        self.raw_ids.append(node_id)
+        return {"id": node_id, "kind": "raw", "latex": latex, "origin": "user"}
+
+    def children(
+        self, items: list["_Region | tuple[int, str]"], skeleton: set[str], parent: Node | None,
+        section: Node | None,
+    ) -> list[dict[str, Any]]:  # fmt: skip
+        out: list[dict[str, Any]] = []
+        pending: list[tuple[int, str]] = []
+
+        def flush() -> None:
+            if pending:
+                out.append(self.raw(None, [line for _, line in pending], pending[0][0]))
+                pending.clear()
+
+        for item in items:
+            if isinstance(item, tuple):
+                _, line = item
+                if not line.strip() or line.strip() in skeleton:
+                    flush()
+                    continue
+                pending.append(item)
+                continue
+            flush()
+            out.append(self.node(item, section))
+        flush()
+        if parent is not None:
+            out = _with_hidden(parent, out)
+        return out
+
+    def node(self, region: _Region, section: Node | None) -> dict[str, Any]:
+        base = self.index.get(region.id)
+        if base is None:  # a marker the user made up: their LaTeX, as raw
+            inner = region.lines[1:-1] if region.kind == "block" else [_content(region.lines[0])]
+            return self.raw(None, inner, region.start)
+        if [line for line in region.lines] == self.expected.get(region.id):
+            return base.model_dump(mode="json", exclude_none=True)
+        inner = region.lines[1:-1] if region.kind == "block" else [_content(region.lines[0])]
+        if base.kind == "raw":
+            return {**self.raw(base.id, inner, region.start), "origin": "user"}
+        try:
+            return self.parse_node(region, base, section)
+        except _NoMatch:
+            return self.raw(base.id, inner, region.start)
+
+    def parse_node(self, region: _Region, base: Node, section: Node | None) -> dict[str, Any]:
+        data = base.model_dump(mode="json", exclude_none=True)
+        data["origin"] = "user"
+        text = _content(region.lines[0])
+        if base.kind == "bullet":
+            data["runs"] = parse_runs(_unwrap(text, "\\resumeItem"))
+        elif base.kind == "paragraph":
+            inner = _unwrap(text, "\\small")
+            data["runs"] = parse_runs(_unwrap(inner, "\\item"))
+        elif base.kind == "skills_row":
+            data.update(self.skills_row(text))
+        elif base.kind == "contact":
+            data["fields"] = self.contact(text, base)
+        elif base.kind == "entry":
+            assert section is not None
+            data.update(self.entry(region, base, section))
+        elif base.kind == "section":
+            data.update(self.section(region, base))
+        elif base.kind == "header":
+            data.update(self.header(region, base))
+        else:
+            raise _NoMatch(base.kind)
+        return data
+
+    # -- one-line kinds
+
+    def skills_row(self, text: str) -> dict[str, Any]:
+        spec = self.base.style.skills
+        sep = _sep(spec.separator)
+        label = ""
+        if text.startswith("\\textbf{"):
+            label_tex, i = _group(text, len("\\textbf"))
+            label = unescape(label_tex)
+        elif not text.startswith("{"):
+            i = text.index("{") if "{" in text else len(text)
+            label = unescape(text[:i])
+        else:
+            i = 0
+        body, j = _group(text, i)
+        if j != len(text):
+            raise _NoMatch("trailing text")
+        if label:
+            suffix = _escape(spec.label_suffix) + " "
+            if not body.startswith(suffix):
+                raise _NoMatch("label suffix")
+            body = body[len(suffix) :]
+        items = [unescape(t) for t in body.split(sep)] if body else []
+        out: dict[str, Any] = {"items": items, "fields": {"label": label} if label else {}}
+        return out
+
+    def contact(self, text: str, base: Node) -> dict[str, Any]:
+        lead = _sep(self.base.style.header.contact_separator).lstrip()
+        for prefix in ("\\\\ ", lead):
+            if prefix and text.startswith(prefix):
+                text = text[len(prefix) :]
+                break
+        text = text.strip()
+        fields = dict(base.fields)
+        link = _link(text)
+        if link:
+            target, display = link
+            fields["text"] = unescape(display)
+            if target != self._auto_target(fields):
+                fields["url"] = _target_url(target)
+        else:
+            fields["text"] = unescape(text)
+            fields.pop("url", None)
+        return fields
+
+    def _auto_target(self, fields: dict[str, str]) -> str | None:
+        plain = {k: v for k, v in fields.items() if k != "url"}
+        node = Node.model_validate({"id": "x", "kind": "contact", "fields": plain})
+        rendered = self.renderer.contact(node)
+        found = _link(rendered)
+        return found[0] if found else None
+
+    # -- blocks
+
+    def skeleton(self, node_id: str) -> set[str]:
+        return {line.strip() for line in self.expected.get(node_id, []) if not _MARKER.search(line)}
+
+    def section(self, region: _Region, base: Node) -> dict[str, Any]:
+        first = region.items[0] if region.items else None
+        if not isinstance(first, tuple) or not first[1].strip().startswith("\\section{"):
+            raise _NoMatch("no heading")
+        heading = first[1].strip()
+        title_tex, end = _group(heading, len("\\section"))
+        if end != len(heading):
+            raise _NoMatch("heading")
+        fields = dict(base.fields)
+        if title_tex != self.renderer.heading_text(base.fields["title"]):
+            fields["title"] = unescape(title_tex)
+        skeleton = self.skeleton(base.id) - {heading}
+        kids = self.children(region.items[1:], skeleton, base, base)
+        return {"fields": fields, "children": kids}
+
+    def header(self, region: _Region, base: Node) -> dict[str, Any]:
+        fields = dict(base.fields)
+        expected = self.expected.get(base.id, [])
+        name_line = next((line for line in expected if "\\selectfont" in line), "")
+        names = [it for it in region.items if isinstance(it, tuple) and "\\selectfont" in it[1]]
+        if len(names) != 1:
+            raise _NoMatch("name line")
+        user_name = names[0][1]
+        if user_name != name_line:
+            m = re.search(r"\\selectfont (?:\\scshape )?(.*)$", user_name)
+            if not m:
+                raise _NoMatch("name")
+            name = m.group(1).removesuffix(" \\\\ \\vspace{1pt}").rstrip()
+            if not name.endswith("}"):
+                raise _NoMatch("name group")
+            fields["name"] = unescape(name[:-1])
+        skeleton = self.skeleton(base.id) - {name_line.strip()}
+        rest = [it for it in region.items if it is not names[0]]
+        kids = self.children(rest, skeleton, base, None)
+        return {"fields": fields, "children": kids}
+
+    def entry(self, region: _Region, base: Node, section: Node) -> dict[str, Any]:
+        section_type = cast(SectionType, section.fields["type"])
+        r = self.renderer
+        rows: list[EntryRow] = r.rows(section_type)
+        layout = r.params.layouts.get(section_type, "subheading")
+        expected = self.expected.get(base.id, [])
+        heading_lines = [line for line in expected[1:] if _is_heading_row(line)]
+        fields = dict(base.fields)
+        items = base.items
+        user_heads = [it for it in region.items if isinstance(it, tuple) and _is_heading_row(it[1])]
+        if [h[1] for h in user_heads] != heading_lines:
+            if len(user_heads) != len(heading_lines):
+                raise _NoMatch("entry rows")
+            fields, items = self.entry_rows(user_heads, base, rows, layout)
+        skeleton = self.skeleton(base.id) - {line.strip() for line in heading_lines}
+        rest = [it for it in region.items if not (isinstance(it, tuple) and it in user_heads)]
+        kids = self.children(rest, skeleton, base, section)
+        out: dict[str, Any] = {"fields": fields, "children": kids}
+        if items:
+            out["items"] = items
+        else:
+            out.pop("items", None)
+        return out
+
+    def entry_rows(
+        self, heads: list[tuple[int, str]], base: Node, rows: list[EntryRow], layout: str
+    ) -> tuple[dict[str, str], list[str]]:
+        fields = {k: v for k, v in base.fields.items()}
+        items = list(base.items)
+        first = heads[0][1].strip()
+        if first.startswith("\\resumeProjectHeading"):
+            left, i = _group(first, len("\\resumeProjectHeading"))
+            right, j = _group(first, i)
+            if j != len(first):
+                raise _NoMatch("project row")
+            cells = [(rows[0].left, left, layout == "project"), (rows[0].right, right, False)]
+            if layout != "project" and left:
+                left = _unwrap(left, "\\textbf")
+                cells[0] = (rows[0].left, left, False)
+        else:
+            args, i = [], len("\\resumeSubheading")
+            for _ in range(4):
+                cell, i = _group(first, i)
+                args.append(cell)
+            if i != len(first):
+                raise _NoMatch("subheading")
+            cells = [(rows[0].left, args[0], False), (rows[0].right, args[1], False),
+                     (rows[1].left, args[2], False), (rows[1].right, args[3], False)]  # fmt: skip
+            if len(rows) == 3 and len(heads) >= 2:
+                extra = heads[1][1].strip()
+                a, k = _group(extra, len("\\resumeSubSubheading"))
+                b, k = _group(extra, k)
+                cells += [(rows[2].left, a, False), (rows[2].right, b, False)]
+        if len(heads) > (2 if len(rows) == 3 and not first.startswith("\\resumeProject") else 1):
+            raise _NoMatch("leftover row changed")  # can't tell which field it was
+        for slot, tex, project in cells:
+            if slot is None:
+                if tex:
+                    raise _NoMatch("text in an empty slot")
+                continue
+            values = self.slot(slot, tex, project)
+            for name in slot.fields:
+                if name == "items":
+                    items = values.get("items", [])
+                elif name in values:
+                    fields[name] = values[name]
+                else:
+                    fields.pop(name, None)
+            if "url" in values:
+                fields["url"] = values["url"]
+        return fields, items
+
+    def slot(self, slot: Any, tex: str, project: bool) -> dict[str, Any]:
+        sep = _sep(slot.separator)
+        names = list(slot.fields)
+        # a value may hold the separator itself ("College Station, TX"): split only as often as
+        # there are fields, and the last field keeps the rest
+        parts = tex.split(sep, len(names) - 1) if tex else []
+        if len(parts) != len(names):
+            if len(parts) == 0:
+                return {}
+            raise _NoMatch("slot fields")
+        out: dict[str, Any] = {}
+        for name, part in zip(names, parts, strict=True):
+            if name == "items":
+                inner = _unwrap(part, "\\emph") if project else part
+                out["items"] = [unescape(t) for t in inner.split(", ")]
+                continue
+            if name == "title":
+                if project:
+                    part = _unwrap(part, "\\textbf")
+                link = _link(part)
+                if link:
+                    out["url"] = _target_url(link[0])
+                    part = link[1]
+            out[name] = unescape(part)
+        return out
+
+
+_HEADING_ROWS = ("\\resumeSubheading", "\\resumeProjectHeading", "\\resumeSubSubheading")
+
+
+def _is_heading_row(line: str) -> bool:
+    return line.strip().startswith(_HEADING_ROWS)
+
+
+def _unwrap(text: str, command: str) -> str:
+    if not text.startswith(command + "{"):
+        raise _NoMatch(command)
+    inner, end = _group(text, len(command))
+    if end != len(text):
+        raise _NoMatch(f"text after {command}")
+    return inner
+
+
+def _sep(separator: str) -> str:
+    from shortlist.adapters.jakes.render import _sep as render_sep
+
+    return str(render_sep(separator))
+
+
+def _escape(text: str) -> str:
+    from shortlist.adapters.escape import escape_latex
+
+    return escape_latex(text)
+
+
+def _with_hidden(parent: Node, kids: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Hidden children aren't in the LaTeX; they go back after the sibling they followed."""
+    out = list(kids)
+    ids = [k["id"] for k in out]
+    previous: str | None = None
+    for child in parent.children:
+        if child.hidden:
+            at = (
+                ids.index(previous) + 1
+                if previous in ids
+                else (0 if previous is None else len(out))
+            )
+            out.insert(at, child.model_dump(mode="json", exclude_none=True))
+            ids.insert(at, child.id)
+        previous = child.id
+    return out
+
+
+def _index(node: Node, into: dict[str, Node]) -> None:
+    into[node.id] = node
+    for child in node.children:
+        _index(child, into)
+
+
+def parse(adapter: Any, tex: str, base: DocumentVersion) -> ParseResult:
+    """The edited document, or TexParseError. See the module docstring."""
+    tex = tex.replace("\r\n", "\n").replace("\r", "\n")
+    rendered = adapter.render(base.tree, base.style)
+    if tex == rendered.tex:
+        return ParseResult(tree=base.tree, style=base.style, raw_nodes=[])
+    lines = tex.split("\n")
+    check_balance(lines)
+    try:
+        start = next(i for i, line in enumerate(lines) if line.startswith(_BEGIN_DOC))
+        end = max(i for i, line in enumerate(lines) if line.startswith(_END_DOC))
+    except (StopIteration, ValueError) as exc:
+        raise TexParseError("the document needs \\begin{document} and \\end{document}", 1) from exc
+    style = _preamble(adapter, lines[:start], base)
+    base_lines = rendered.tex.split("\n")
+    expected = {
+        node_id: base_lines[first - 1 : last]
+        for node_id, (first, last) in rendered.line_map.items()
+    }
+    from shortlist.adapters.jakes.render import _Renderer
+
+    parser = _Parser(adapter, base, _Renderer(base.style, adapter.params(base.style)), expected)
+    _index(base.tree.root, parser.index)
+    body = lines[start + 1 : end]
+    items = _regions(body, start + 2)
+    kids = parser.children(items, _top_lines(base_lines), base.tree.root, None)
+    try:
+        tree = ContentTree.model_validate(
+            {"root": {**base.tree.root.model_dump(mode="json", exclude_none=True),
+                      "children": kids}}
+        )  # fmt: skip
+    except ValidationError as exc:
+        message = exc.errors()[0]["msg"].removeprefix("Value error, ")
+        raise TexParseError(f"the edited document isn't valid: {message}", start + 1) from exc
+    return ParseResult(tree=tree, style=style, raw_nodes=parser.raw_ids)
+
+
+def _doc_range(lines: list[str]) -> slice:
+    start = next(i for i, line in enumerate(lines) if line.startswith(_BEGIN_DOC))
+    end = max(i for i, line in enumerate(lines) if line.startswith(_END_DOC))
+    return slice(start + 1, end)
+
+
+def _top_lines(base_lines: list[str]) -> set[str]:
+    """Unmarked lines the template puts at the top level of the body."""
+    out = set()
+    depth = 0
+    for line in base_lines[_doc_range(base_lines)]:
+        m = _MARKER.search(line)
+        if m and m.group(1) == "begin":
+            depth += 1
+        elif m and m.group(1) == "end":
+            depth -= 1
+        elif depth == 0 and not m:
+            out.add(line.strip())
+    return out
+
+
+def _preamble(adapter: Any, user: list[str], base: DocumentVersion) -> StyleSpec:
+    """Lines added to the generated preamble become `raw_preamble`."""
+    plain_style = base.style.model_copy(update={"raw_preamble": None})
+    generated = adapter.render(base.tree, plain_style).tex.split("\n")
+    generated = generated[
+        : next(i for i, line in enumerate(generated) if line.startswith(_BEGIN_DOC))
+    ]
+    added: list[str] = []
+    first_added = 0
+    for op, g0, g1, u0, u1 in difflib.SequenceMatcher(
+        a=generated, b=user, autojunk=False
+    ).get_opcodes():
+        if op == "equal":
+            continue
+        if op in ("replace", "delete") and any(line.strip() for line in generated[g0:g1]):
+            line = u0 + 1
+            raise TexParseError(
+                "the generated preamble can't be edited here (use the style panel); "
+                "add your own lines instead", line,
+            )  # fmt: skip
+        first_added = first_added or u0 + 1
+        added += [_strip_comment(line).rstrip() for line in user[u0:u1]]
+    raw = "\n".join(line for line in added if line.strip()) or None
+    if raw == base.style.raw_preamble:
+        return base.style
+    try:
+        return StyleSpec.model_validate({**base.style.model_dump(mode="json"), "raw_preamble": raw})
+    except ValidationError as exc:
+        message = exc.errors()[0]["msg"].removeprefix("Value error, ")
+        raise TexParseError(message, first_added or 1) from exc

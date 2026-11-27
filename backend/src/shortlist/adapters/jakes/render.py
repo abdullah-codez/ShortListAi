@@ -19,10 +19,19 @@ from shortlist.adapters.base import RenderedTex, UnsupportedStyle, line_map
 from shortlist.adapters.escape import escape_latex, href_display, href_target, mailto_target
 from shortlist.adapters.fontspec import font_declaration
 from shortlist.adapters.jakes import extract as jakes_extract
+from shortlist.adapters.jakes import parse as jakes_parse
 from shortlist.adapters.jakes.params import JakesParams
 from shortlist.docmodel.fonts import FontFamily, catalogue
 from shortlist.docmodel.kinds import SectionType
-from shortlist.docmodel.models import ContentTree, EntryRow, Node, Run, Slot, StyleSpec
+from shortlist.docmodel.models import (
+    ContentTree,
+    DocumentVersion,
+    EntryRow,
+    Node,
+    Run,
+    Slot,
+    StyleSpec,
+)
 from shortlist.docmodel.pagemodel import PageModel
 
 TEMPLATE_DIR = Path(__file__).parent
@@ -458,6 +467,16 @@ class JakesAdapter:
             body=r.body(tree),
         )
         return RenderedTex(tex=tex, line_map=line_map(tex), spans=r.spans)
+
+    def parse(self, tex: str, base: DocumentVersion) -> "jakes_parse.ParseResult":
+        """The code pane's edit read back against `base` (DOCUMENT_MODEL.md, Parsing contract).
+        Raises `TexParseError` with a line and column."""
+        return jakes_parse.parse(self, tex, base)
+
+    def parse_tex(self, tex: str, base: DocumentVersion) -> tuple[ContentTree, StyleSpec]:
+        """`parse` in the shape `docmodel.apply` takes for `replace_tex`."""
+        result = self.parse(tex, base)
+        return result.tree, result.style
 
     def fingerprint(self, model: PageModel) -> float:
         """0..1: how much the PDF looks like Jake's template (Tier A, REPLICA_ENGINE.md §2)."""
