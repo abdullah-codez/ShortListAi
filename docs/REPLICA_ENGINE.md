@@ -104,31 +104,41 @@ Rules are evaluated in order. Thresholds live in `replica/tiering.py` and are ca
 
 ## 5. Fonts
 
-`backend/fonts/fonts.yaml` is the only place font knowledge lives:
+`backend/fonts/fonts.yaml` is the only place font knowledge lives. The schema is D-52 (`docmodel/fonts.py`); abridged:
 
 ```yaml
-- id: carlito
-  files: {regular: Carlito-Regular.ttf, bold: Carlito-Bold.ttf, italic: Carlito-Italic.ttf, bolditalic: Carlito-BoldItalic.ttf}
-  licence: OFL-1.1
-  exact: ["Carlito"]
-  metric_compatible_with: ["Calibri"]
-  class: sans
+ignore: ["CMSY[0-9]*", "CMMI[0-9]*", "SymbolMT"]   # math/symbol fonts: never mapped or flagged
+families:
+  - id: carlito
+    class: sans
+    licence: OFL-1.1
+    licence_file: carlito/LICENSE.txt
+    package_version: "google/fonts 605c9f2"
+    source: "https://github.com/google/fonts/tree/main/ofl/carlito"
+    exact: ["Carlito"]
+    metric_compatible_with: ["Calibri"]
+    files:
+      regular: {path: carlito/Carlito-Regular.ttf, sha256: "…"}   # + bold, italic, bolditalic
+    smallcaps: {}       # optional: regular / italic small-caps faces (Latin Modern has them)
+    optical: {}         # optional per style: [{from_pt, file}], e.g. Latin Modern 10/12/17
 ```
 
-| PDF font (pattern) | Bundled family | Match |
+Patterns are case-sensitive globs matched against the PDF font's base name: the subset tag (`ABCDEF+`) and everything from the first `-` or `,` are removed, so `Arial-BoldMT` → `Arial`. `exact` beats `metric`; weight and width variants (Light, Narrow) are the replica engine's job (M2-T5).
+
+| PDF font (base-name pattern) | Bundled family | Match |
 | --- | --- | --- |
-| CMR*, CMBX*, CMTI*, LMRoman*, SFRM* | Latin Modern Roman | exact (TeX) |
+| CMR*, CMBX*, CMTI*, CMBXTI*, CMCSC*, LMRoman*, LMRomanCaps*, SFRM*, SFBX*, SFTI*, SFBI*, SFCC*, CMUSerif | Latin Modern Roman | exact (TeX) |
 | Calibri | Carlito | metric |
 | Cambria | Caladea | metric |
-| Arial, Helvetica | Liberation Sans | metric |
-| Times New Roman, Times, NimbusRom* | Liberation Serif / TeX Gyre Termes | metric |
-| Courier New | Liberation Mono | metric |
-| Georgia | Gelasio | metric (verify on corpus) |
-| Charter, XCharter | XCharter | exact |
-| Lato, Source Sans 3, Roboto, Open Sans, EB Garamond, Fira Sans | same | exact |
+| Arial, ArialMT, Helvetica, Arimo, NimbusSans, NimbusSanL, TeXGyreHeros | Liberation Sans | metric |
+| TimesNewRoman*, Times, Tinos, NimbusRomNo9L, NimbusRoman, TeXGyreTermes | Liberation Serif | metric |
+| CourierNew*, Courier, Cousine, NimbusMonL, NimbusMonoPS, TeXGyreCursor | Liberation Mono | metric |
+| Charter, CharterBT, BitstreamCharter, XCharter | XCharter | exact |
+| Lato; SourceSans3 (SourceSansPro: metric) | same | exact |
+| Georgia → Gelasio; Roboto, Open Sans, EB Garamond, Fira Sans | not bundled yet (pending O-06) | — |
 | anything else | closest bundled font of the same class (serif, sans or mono) | closest, which **is flagged to the user** |
 
-Every font file's licence is checked before commit (OFL or Apache only). The final list is decision O-06.
+Every font file's licence is checked before commit: OFL or Apache, plus the GUST and Bitstream Charter free licences for Latin Modern and XCharter (D-51). `fonts.yaml` also records each file's sha256, and a test verifies both. The final list is decision O-06.
 
 ## 6. Scoring
 

@@ -12,11 +12,13 @@ The job loop, output limits and page images come in M1-T4.
 """
 
 import re
+import shutil
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 TEX_NAME = "main.tex"
 _ERROR_LINE = re.compile(r"^error: (?P<file>[^\n:]+\.tex):(?P<line>\d+): (?P<message>.+)$", re.M)
@@ -71,10 +73,39 @@ def parse_failure(stderr: str) -> tuple[str, int | None]:
     return (tail[-1] if tail else "Tectonic produced no PDF"), None
 
 
-def compile_tex(tex: str, *, tectonic: str, timeout_s: float) -> CompileOutput:
-    """Compile `tex` and return the PDF and SyncTeX data, or raise `CompileFailed`."""
+# Job-relative asset names: plain segments, no leading dots, no drive letters or backslashes.
+_ASSET_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._\-]*(/[A-Za-z0-9_][A-Za-z0-9._\-]*)*$")
+
+
+def _safe_relative(name: str) -> PurePosixPath:
+    """Validate an asset name. Anything named `main.*` is reserved for the compile itself."""
+    rel = PurePosixPath(name)
+    if not _ASSET_NAME.match(name) or rel.parts[0].casefold().startswith("main."):
+        raise ValueError(f"asset name must be a relative path inside the job: {name!r}")
+    return rel
+
+
+def compile_tex(
+    tex: str,
+    *,
+    tectonic: str,
+    timeout_s: float,
+    assets: Mapping[str, Path] | None = None,
+) -> CompileOutput:
+    """Compile `tex` and return the PDF and SyncTeX data, or raise `CompileFailed`.
+
+    `assets` maps a relative name in the job directory to a file to copy there first (for example
+    `fonts/lmroman10-regular.otf`), so documents load fonts by relative path and never by system
+    lookup or a path outside the job.
+    """
     with tempfile.TemporaryDirectory(prefix="shortlist-compile-") as tmp:
         workdir = Path(tmp)
+        for name, source in (assets or {}).items():
+            target = workdir.joinpath(*_safe_relative(name).parts)
+            if not target.resolve().is_relative_to(workdir.resolve()):
+                raise ValueError(f"asset name must be a relative path inside the job: {name!r}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
         tex_path = workdir / TEX_NAME
         tex_path.write_text(tex, encoding="utf-8", newline="\n")
         try:

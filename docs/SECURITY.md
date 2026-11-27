@@ -51,5 +51,5 @@ The compile worker is the only process that runs Tectonic on user-influenced inp
 
 ## Dependencies
 
-- Permissive licences only (MIT, BSD, Apache-2.0, ISC, OFL for fonts). No AGPL or GPL runtime dependencies.
+- Permissive licences only (MIT, BSD, Apache-2.0, ISC; for fonts, OFL plus the GUST and Bitstream Charter licences, D-51). No AGPL or GPL runtime dependencies.
 - Pin versions with lockfiles (`uv.lock`, `package-lock.json`). Dependabot or Renovate runs weekly.

@@ -32,3 +32,13 @@ def link_targets(pdf: bytes) -> list[str]:
 
 def page_count(pdf: bytes) -> int:
     return len(_PAGE.findall(_inflated(pdf)))
+
+
+_BASEFONT = re.compile(rb"/BaseFont\s*/([A-Za-z0-9+\-_.]+)")
+
+
+def font_names(pdf: bytes) -> set[str]:
+    """Embedded font names, without the `ABCDEF+` subset prefix."""
+    names = {m.group(1).decode("latin-1") for m in _BASEFONT.finditer(_inflated(pdf))}
+    # CFF-based OpenType fonts also appear as a Type0 wrapper named "<font>-Identity-H".
+    return {n.split("+", 1)[-1].removesuffix("-Identity-H") for n in names}
