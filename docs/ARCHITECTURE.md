@@ -89,7 +89,9 @@ backend/fonts/     font files + fonts.yaml (family → files, licence, metric-co
 backend/evals/     replica.py, tailor.py, baselines/, reports/
 ```
 
-**Dependency direction:** `api` → `store`, `docmodel`. `worker` → `tailor` → `llm`, `replica`, `docmodel`, `rules`, `store`. `replica` → `adapters` → `docmodel`. `docmodel` imports nothing from the project. `compile` imports only `docmodel` types. Enforce this with `import-linter` (M0-T1).
+**Dependency direction:** `api` → `store`, `docmodel`, `adapters` (D-34: synchronous render/parse for the code pane). `worker` → `tailor` → `llm`, `replica`, `docmodel`, `rules`, `store`. `replica` → `adapters` → `docmodel`. `docmodel` imports nothing from the project. `compile` imports only `docmodel` types, plus `store` for its job loop and output upload. `shortlist.config` and `shortlist.logs` may be imported by anything except `docmodel`. Nothing imports `api` or `worker`. Enforce this with `import-linter` (M0-T1; the contracts are in `backend/pyproject.toml`). Where a lower layer needs a higher one (e.g. `replica` calibration needs compiles, `replica` roles need a model), the caller (the ingest graph) injects it through a protocol; the lower layer doesn't import it.
+
+**Local Postgres** is plain Postgres 16 (`infra/docker-compose.yml`) with a dev-only Supabase Auth shim mounted as an init script (D-35). The same shim is applied in CI.
 
 ## Web layout
 
@@ -109,7 +111,7 @@ These are fixed for v1. Changing one needs an entry in `DECISIONS.md`.
 
 | Concern | Choice |
 | --- | --- |
-| Python | 3.12, `uv`, `ruff`, `mypy` (strict in `docmodel`, `adapters`, `tailor`, `llm`), `pytest` |
+| Python | 3.12, `uv`, `ruff`, `mypy` (strict in `docmodel`, `adapters`, `tailor`, `llm`, `rules`), `pytest`, `import-linter` |
 | API | FastAPI, Pydantic v2 |
 | Graphs | LangGraph with `langgraph-checkpoint-postgres` |
 | DB access | `psycopg` 3 (async) with plain SQL in repositories; migrations are SQL files in `supabase/migrations/` |
@@ -119,6 +121,6 @@ These are fixed for v1. Changing one needs an entry in `DECISIONS.md`.
 | Images / scoring | `pypdfium2` render, `scikit-image` SSIM, `numpy` |
 | LLM SDK | `openai` Python SDK against DeepSeek's OpenAI-compatible endpoint, wrapped by `ModelPort` |
 | Tracing | OpenTelemetry → Langfuse |
-| Web | React 18, TypeScript, Vite, Tailwind, `pdfjs-dist`, `@dnd-kit/core`, CodeMirror 6, TanStack Query, Zustand, Vitest |
+| Web | React 18, TypeScript, Vite, Tailwind v4 (D-38), `json-schema-to-typescript` for `make types` (D-37), `pdfjs-dist`, `@dnd-kit/core`, CodeMirror 6, TanStack Query, Zustand, Vitest |
 | Auth | Supabase Auth JWT, verified in FastAPI (see O-01 in `DECISIONS.md`) |
 | Deploy | Docker images per process (`infra/`); host per O-02 in `DECISIONS.md` |

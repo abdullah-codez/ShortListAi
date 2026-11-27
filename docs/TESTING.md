@@ -16,6 +16,11 @@ There are three layers: **unit tests** (fast, no network), **integration tests**
 | `api` | Auth on every route, 404 for other users' ids, quota race (two parallel requests at limit − 1), upload validation |
 | `web` | Overlay scaling, stale-version guard, drop constraints, mutation queue ordering (Vitest) |
 
+**Integration services.** Integration tests are marked `@pytest.mark.integration`.
+- **Postgres:** they use `SHORTLIST_TEST_DATABASE_URL`, which defaults to the compose Postgres from `make db-up`. They never use the app's `DATABASE_URL`, because each test creates a fresh database (with the auth shim applied) and drops it afterwards.
+- **Tectonic:** taken from `PATH`.
+- **When a service is missing:** the tests skip locally. With `SHORTLIST_REQUIRE_SERVICES=1` (set in CI) they fail instead.
+
 Rules:
 
 - Golden files change only with `--update-golden` and a reviewed diff.

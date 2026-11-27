@@ -30,3 +30,6 @@ backend/evals/reports/*
 
 # private eval data: real resumes never enter git (docs/SECURITY.md)
 corpus/private/
+
+# generated intermediate for make types (types.gen.ts is committed)
+web/src/api/schema.json

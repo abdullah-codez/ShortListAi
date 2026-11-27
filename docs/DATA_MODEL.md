@@ -2,6 +2,10 @@
 
 The data lives in Postgres (Supabase) and Supabase Storage. Migrations are plain SQL in `supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql`, applied by `make db-migrate`. Never edit a migration that has already been applied; add a new one.
 
+`make db-migrate` (`shortlist.store.migrate`) applies pending files in version order, each in its own transaction, under an advisory lock. It records them in `shortlist_meta.schema_migrations (version, name, checksum, applied_at)`. That schema is separate so it's never exposed through Supabase's `public` API. The migrator refuses to run, applying nothing, if an applied file's SHA-256 changed, an applied file is missing, or a pending file is older than the newest applied one.
+
+Locally and in CI, `auth.users`, `auth.uid()` and the Supabase roles come from the dev-only shim `infra/postgres/init/00_supabase_auth_shim.sql` (D-35). Supabase provides the real ones in production.
+
 The API and workers connect with the service role. **Every repository query filters by `user_id`.** That is the primary access control. RLS is enabled on every table as defence in depth (policies: owner = `auth.uid()`).
 
 ## Tables

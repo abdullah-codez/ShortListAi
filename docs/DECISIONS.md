@@ -40,6 +40,12 @@ Format: `ID · date · decision · why`. To change a decision, add a new entry t
 | D-30 | 2026-11-27 | Per-case `expect` keys are exactly `must_met_min` (int, required), `must_contain_terms` (list, optional), `forbidden_terms` (list, optional) and `max_cards` (int, optional, default 5). `fabrications`, `locked_drift`, `rule_errors` and `fits` are checked globally on every case | Keeps the case schema small; the invariants apply everywhere, not per case |
 | D-31 | 2026-11-27 | The v1 `MANUAL_TEST.md` verification checklists are dropped, not translated. Each seed case's trap requirement is drafted from the JD and reviewed by the user before it's committed. Candidate 3's absent list includes Kubernetes and vector-database partitioning, and its scripted answers skip both | v1 checklists reward stretch modes and placeholders that v2 forbids (D-09, D-23); the C3 case proves that skipped cards never reach the page |
 | D-32 | 2026-11-27 | **Resolves O-04.** Beta daily quota is 10 tailor runs per user (`DAILY_TAILOR_RUNS_PER_USER=10`) | User decision |
+| D-33 | 2026-11-27 | The GitHub repo stays **public**. The licence (O-08) is still open; until it's decided there is no LICENSE file, which means all rights reserved | User decision |
+| D-34 | 2026-11-27 | **Amends the dependency direction in `ARCHITECTURE.md`:** `api` may import `adapters` | `GET/PUT /documents/{id}/latex` (`API.md`) render and parse synchronously; both are deterministic and make no LLM calls |
+| D-35 | 2026-11-27 | Local and CI Postgres is plain Postgres 16 plus a **dev-only Supabase Auth shim** (`infra/postgres/init/00_supabase_auth_shim.sql`: `auth` schema, `auth.users`, `auth.uid()`, `anon`/`authenticated`/`service_role` roles). The shim is never placed in `supabase/migrations/`. Tests mint their own JWTs | Migrations reference `auth.users` and RLS needs `auth.uid()`; this keeps the dev stack small |
+| D-36 | 2026-11-27 | **Clarifies D-17:** LGPL libraries are allowed when used unmodified as installed packages (e.g. psycopg 3). AGPL and GPL remain banned | psycopg 3 is the specified driver and is LGPL-3.0 |
+| D-37 | 2026-11-27 | `make types` uses `json-schema-to-typescript` (MIT) to turn `web/src/api/schema.json` into `types.gen.ts` | Reads the schema `export_schema` already writes |
+| D-38 | 2026-11-27 | Tailwind CSS v4 (via `@tailwindcss/vite`), React 18 (per `ARCHITECTURE.md`) | Same Tailwind major as v1 (`^4.3.5`), so O-09's token port stays simple |
 
 ## Open (proposed default in **bold**; confirm with the user before relying on it)
 

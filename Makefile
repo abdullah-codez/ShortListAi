@@ -6,6 +6,7 @@
 setup:            ## install backend + web deps, pre-fetch Tectonic bundle
 	cd backend && uv sync
 	cd web && npm install
+	cd backend && uv run python -m shortlist.compile.warmup
 
 api:              ## FastAPI with reload
 	cd backend && uv run uvicorn shortlist.api.app:app --reload --port 8000
@@ -20,7 +21,7 @@ web:              ## Vite dev server
 	cd web && npm run dev
 
 lint:
-	cd backend && uv run ruff check . && uv run ruff format --check .
+	cd backend && uv run ruff check . && uv run ruff format --check . && uv run lint-imports
 	cd web && npm run lint
 
 typecheck:
