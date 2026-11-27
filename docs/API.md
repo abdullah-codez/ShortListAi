@@ -82,7 +82,7 @@ The server sends events in `seq` order, replaying from `after_seq`:
 ```json
 {"seq": 12, "type": "stage", "run_id": "…", "stage": "claim_map", "status": "done", "pct": 45, "message": "Matched 7 of 9 requirements"}
 {"seq": 13, "type": "cards", "run_id": "…", "count": 3}
-{"seq": 20, "type": "compiled", "document_id": "…", "version": 4, "pdf_url": "…", "layout_map": {…}}
+{"seq": 20, "type": "compiled", "document_id": "…", "version": 4, "pdf_url": "…", "layout_map": {…}}  // layout_map as in STUDIO.md; the worker also stores it as layout.json
 {"seq": 21, "type": "failed", "run_id": "…", "error": {"code": "model_unavailable", "message": "…"}}
 ```
 

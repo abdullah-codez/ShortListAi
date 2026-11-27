@@ -5,6 +5,11 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
+export type P = number;
+export type X0 = number;
+export type X1 = number;
+export type Y0 = number;
+export type Y1 = number;
 export type BoldKeywords = boolean;
 export type Glyph = "•" | "–" | "◦" | "▪" | "none";
 export type IndentPt = number;
@@ -203,9 +208,26 @@ export type ErrorCode =
   | "budget_exceeded"
   | "compile_failed";
 export type Message = string;
+export type H = number;
+export type W = number;
+export type Pages = PageSize[];
+export type Version1 = number;
 
 export interface ShortlistApi {
   [k: string]: unknown;
+}
+/**
+ * A node's box on one page, in PDF points with the origin top-left (STUDIO.md).
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "Box".
+ */
+export interface Box {
+  p: P;
+  x0: X0;
+  x1: X1;
+  y0: Y0;
+  y1: Y1;
 }
 /**
  * This interface was referenced by `ShortlistApi`'s JSON-Schema
@@ -614,6 +636,29 @@ export interface HeadingSpec1 {
   rule_weight_pt?: RuleWeightPt;
   space_after_pt?: SpaceAfterPt;
   space_before_pt?: SpaceBeforePt;
+}
+/**
+ * A compile's layout map (STUDIO.md → Preview and layout map, D-56): node id -> boxes. The
+ * worker builds it (compile/layout.py); the API serves it, so the shape lives here.
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "LayoutMap".
+ */
+export interface LayoutMap {
+  nodes: Nodes;
+  pages: Pages;
+  version: Version1;
+}
+export interface Nodes {
+  [k: string]: Box[];
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "PageSize".
+ */
+export interface PageSize {
+  h: H;
+  w: W;
 }
 /**
  * This interface was referenced by `ShortlistApi`'s JSON-Schema

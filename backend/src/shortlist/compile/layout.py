@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from shortlist.store.payloads import Box, LayoutMap, PageSize
 
 MARKS_STY = Path(__file__).with_name("shortlist-marks.sty")
 MARKS_ASSET = "shortlist-marks.sty"
@@ -40,33 +40,6 @@ _LABEL = re.compile(r"^\\zref@newlabel\{sl:([^{}]+)\}\{(.*)\}\s*$", re.M)
 GEOMETRY = "@geometry"
 _PROP = re.compile(r"\\(\w+)\{([^{}]*)\}")
 _BEGIN_DOCUMENT = "\\begin{document}"
-
-
-class Box(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    p: int  # 0-based page
-    x0: float
-    y0: float
-    x1: float
-    y1: float
-
-
-class PageSize(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    w: float
-    h: float
-
-
-class LayoutMap(BaseModel):
-    """What every compile returns to the studio (STUDIO.md)."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    version: int
-    pages: list[PageSize]
-    nodes: dict[str, list[Box]]
 
 
 class LayoutError(ValueError):

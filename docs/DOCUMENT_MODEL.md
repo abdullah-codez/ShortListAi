@@ -144,7 +144,7 @@ class RenderedTex(BaseModel):
 
 ### Rendering contract
 
-1. **Markers.** Every bullet, paragraph, skills row and contact is rendered on **one line** ending in `%@n:<id>`. Entries and sections are wrapped in `%@begin:<id>` … `%@end:<id>` lines. The compile worker uses these to build the layout map.
+1. **Markers.** Every bullet, paragraph, skills row and contact is rendered on **one line** ending in `%@n:<id>`. Entries and sections are wrapped in `%@begin:<id>` … `%@end:<id>` lines. The compile worker uses these to build the layout map. **Spans:** for every one-line node the adapter also reports the columns of the node's content on its marker line (`RenderedTex.spans`, carried in the compile payload). The worker wraps exactly that content in position marks; the content must not start or end with a space and must not contain the marker (D-56).
 2. **Escaping.** All text goes through `escape_latex()`. URLs go through `href_target()` and `href_display()`, and email addresses through `mailto_target()` (`adapters/escape.py`, ported from v1 with the R1 and R2 fixes; see `MIGRATION_FROM_V1.md`). `href_target()` returns no target for schemes other than http, https, mailto and tel, and the adapter then renders the text unlinked (D-39, D-45). `escape_latex()` turns line breaks into spaces and refuses other control characters (`UnrenderableText`), so ingest must normalise them (D-45). Templates never call `|safe` on user text.
 3. **Hidden nodes** are not rendered at all, not even commented out.
 4. **Determinism.** The same input produces byte-identical output: no timestamps, no unordered iteration.

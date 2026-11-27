@@ -76,7 +76,7 @@ backend/src/shortlist/
   adapters/    base.py (Adapter protocol), jakes/{template.tex.j2, render.py, parse.py, fingerprint.py},
                generic/{shortlist-generic.cls, template.tex.j2, render.py, parse.py}, registry.py
   replica/     pdfread.py (PageModel), tiering.py, content.py, style.py, fonts.py, score.py, calibrate.py, roles.py
-  compile/     tectonic.py, synctex.py (layout map), images.py, worker.py
+  compile/     tectonic.py, scan.py, layout.py + shortlist-marks.sty (layout map, D-56), pages.py, worker.py
   tailor/      ingest_graph.py, tailor_graph.py, facts.py, jd.py, claim_map.py, cards.py, edits.py,
                verify.py, fit.py, gapnote.py, profile.py, state.py
   llm/         port.py (ModelPort), deepseek.py, profiles.py, prompts.py (loader), budget.py, cost.py, tracing.py

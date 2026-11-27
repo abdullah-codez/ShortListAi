@@ -37,6 +37,7 @@ For a returning user with a `ready` resume, the app opens on `JdForm`.
             "s2.e1.b3": [{"p": 0, "x0": 48, "y0": 180.1, "x1": 576, "y1": 191.4}]} }
 ```
 
+- One-line nodes (bullets, paragraphs, skills rows, contacts) get a box around their text; a wrapped one spans the full measure. Blocks (entries, sections, header, raw) run from their first line to the next block across the text width, so they tile with no gaps. Boxes split at page breaks (D-56).
 - `Overlay.tsx` scales boxes by the PDF.js viewport scale and draws invisible hit areas. The hover outline shows the node kind. A node can span pages (several boxes).
 - A response carrying an older `version` than the one on screen is ignored. Never let a stale compile overwrite a newer preview (this was v1 bug U5).
 

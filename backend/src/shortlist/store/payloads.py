@@ -11,6 +11,36 @@ NodeId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.\-]+$", max_len
 FontId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9\-]*$", max_length=64)]
 
 
+class Box(BaseModel):
+    """A node's box on one page, in PDF points with the origin top-left (STUDIO.md)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    p: int  # 0-based page
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+
+
+class PageSize(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    w: float
+    h: float
+
+
+class LayoutMap(BaseModel):
+    """A compile's layout map (STUDIO.md → Preview and layout map, D-56): node id -> boxes. The
+    worker builds it (compile/layout.py); the API serves it, so the shape lives here."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int
+    pages: list[PageSize]
+    nodes: dict[str, list[Box]]
+
+
 class CompilePayload(BaseModel):
     """`jobs(kind='compile')`: compile one rendered document version."""
 
