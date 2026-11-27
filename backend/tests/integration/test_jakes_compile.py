@@ -23,7 +23,9 @@ XETEX_SHIM = (
     r"\ifdefined\pdfgentounicode\else\newcount\pdfgentounicode\fi" + "\n"
     + r"\ifdefined\pdfglyphtounicode\else\def\pdfglyphtounicode#1#2{}\fi" + "\n"
 )  # fmt: skip
-SSIM_GATE = 0.99  # ROADMAP.md M1-T3
+# ROADMAP.md M1-T3 asks for >= 0.99. The measured result is pixel-identical, so the test holds
+# it to 0.999 (one changed date scores 0.9998) and compares the extracted text exactly.
+SSIM_GATE = 0.999
 ADAPTER = JakesAdapter()
 
 
@@ -51,6 +53,7 @@ def test_canonical_sample_matches_the_original_template(tectonic_bin: str) -> No
     a, b = render_pages(ours), render_pages(original)
     assert len(a) == len(b) == 1
     assert ssim(a[0], b[0]) >= SSIM_GATE
+    assert " ".join(page_text(ours)[0].split()) == " ".join(page_text(original)[0].split())
 
 
 def test_identity_text_prints_as_typed(tectonic_bin: str) -> None:
@@ -79,7 +82,8 @@ def test_identity_text_prints_as_typed(tectonic_bin: str) -> None:
                    "name": {"family": "source-sans-3", "match": "chosen"},
                    "base_size_pt": 10, "name_size_pt": 20, "heading_size_pt": 12},
          "skills": {"label_bold": False, "label_suffix": " -", "separator": " | "},
-         "spacing": {"line_spread": 1.05}, "bullets": {"glyph": "none"}},
+         "spacing": {"line_spread": 1.05}, "bullets": {"glyph": "none"},
+         "heading": {"case": "as_is"}},  # Lato has no small caps
     ],
 )  # fmt: skip
 def test_style_variants_compile(tectonic_bin: str, changes: dict[str, Any]) -> None:
@@ -88,3 +92,13 @@ def test_style_variants_compile(tectonic_bin: str, changes: dict[str, Any]) -> N
         style[key] = {**style.get(key, {}), **value} if isinstance(value, dict) else value
     pdf = _compile(jakes_sample.tree_data(), style, tectonic_bin)
     assert pdf.startswith(b"%PDF")
+
+
+def test_a_character_the_font_lacks_stops_the_compile(tectonic_bin: str) -> None:
+    from shortlist.compile.tectonic import CompileFailed
+
+    data = jakes_sample.tree_data()
+    bullet = data["root"]["children"][2]["children"][0]["children"][0]
+    bullet["runs"] = [{"text": "Built " + chr(0x4E2D) + chr(0x6587) + " search"}]  # CJK
+    with pytest.raises(CompileFailed):
+        _compile(data, jakes_sample.style_data(), tectonic_bin)

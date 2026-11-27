@@ -24,6 +24,7 @@ class RenderedTex(BaseModel):
 
 class Adapter(Protocol):
     id: str
+    tier: str  # "A" (template family) or "generic"
 
     def render(self, tree: ContentTree, style: StyleSpec) -> RenderedTex: ...
 
@@ -38,7 +39,8 @@ def line_map(tex: str) -> dict[str, tuple[int, int]]:
     """
     out: dict[str, tuple[int, int]] = {}
     open_at: dict[str, int] = {}
-    for number, line in enumerate(tex.splitlines(), start=1):
+    # split on newlines only: TeX doesn't end lines at form feeds or U+2028 (splitlines would).
+    for number, line in enumerate(tex.split("\n"), start=1):
         m = _MARKER.search(line)
         if not m:
             continue

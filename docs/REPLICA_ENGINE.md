@@ -162,7 +162,7 @@ class ReplicaScore(BaseModel):
 
 ## 7. Calibration
 
-- **Tunable parameters** (within StyleSpec bounds): margins, base size (±0.5 pt), `line_spread`, `item_sep`, `section_gap`, `entry_gap`, heading space before and after.
+- **Tunable parameters** (within StyleSpec bounds): margins, base size (±0.5 pt; for Jake's, the next or previous article class size, D-53), `line_spread`, `item_sep`, `section_gap`, `entry_gap`, heading space before and after.
 - **Objective:** mean |dy| over matched lines, plus a large penalty if the page counts differ.
 - **Method:** coordinate descent with step halving, at most **8 compiles** per upload. Stop early when the improvement is under 0.2 pt.
 - Calibration never changes the content tree.

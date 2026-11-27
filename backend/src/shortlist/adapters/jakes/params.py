@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from shortlist.docmodel.kinds import SectionType
 from shortlist.docmodel.models import EntryRow, Slot
@@ -58,3 +58,11 @@ class JakesParams(BaseModel):
     )
     layouts: dict[SectionType, EntryLayout] = Field(default_factory=_default_layouts)
     subheading_width: Annotated[float, Field(ge=0.8, le=1.0)] = 0.97
+
+    @model_validator(mode="after")
+    def _project_rows(self) -> "JakesParams":
+        for section_type, layout in self.layouts.items():
+            rows = self.entry_rows.get(section_type, [])
+            if layout == "project" and len(rows) > 1:
+                raise ValueError(f"{section_type}: a project layout has exactly one row")
+        return self

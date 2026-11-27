@@ -16,10 +16,10 @@ from typing import cast
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from shortlist.adapters.base import RenderedTex, UnsupportedStyle, line_map
-from shortlist.adapters.escape import escape_latex, href_target, mailto_target
+from shortlist.adapters.escape import escape_latex, href_display, href_target, mailto_target
 from shortlist.adapters.fontspec import font_declaration
 from shortlist.adapters.jakes.params import JakesParams
-from shortlist.docmodel.fonts import catalogue
+from shortlist.docmodel.fonts import FontFamily, catalogue
 from shortlist.docmodel.kinds import SectionType
 from shortlist.docmodel.models import ContentTree, EntryRow, Node, Run, Slot, StyleSpec
 
@@ -50,6 +50,16 @@ _BULLET_OPTIONS = {
     SMALL_SQUARE: r"[label=$\scriptscriptstyle\blacksquare$]",
     "none": "[label={}]",
 }
+
+
+RULE_ABOVE_GAP_PT = 2  # gap under a rule above the heading (Jake's has no rule above)
+
+
+def _family(family_id: str) -> FontFamily:
+    try:
+        return catalogue().get(family_id)
+    except KeyError as exc:
+        raise UnsupportedStyle(f"font family {family_id!r} isn't bundled") from exc
 
 
 def _num(value: float) -> str:
@@ -121,24 +131,51 @@ class _Renderer:
         size = self.style.fonts.name_size_pt
         name = escape_latex(node.fields["name"])
         family = "\\slnamefont " if self._own_family("name") else ""
+        if spec.name_smallcaps:
+            self.require_smallcaps("name", "bold" if spec.name_bold else "regular")
         shape = "\\scshape " if spec.name_smallcaps else ""
         sized = f"\\fontsize{{{_num(size)}bp}}{{{_num(size * NAME_LEADING)}bp}}\\selectfont "
         inner = f"{family}{sized}{shape}{name}"
         name_tex = f"\\textbf{{{inner}}}" if spec.name_bold else f"{{{inner}}}"
-        contacts = [c for c in node.children if c.kind == "contact" and not c.hidden]
+        # R4: a contact with no text prints nothing, not a separator or an empty link.
+        shown = [
+            c
+            for c in node.children
+            if not c.hidden and (c.kind == "raw" or c.fields.get("text", "").strip())
+        ]
+        contacts = [c for c in shown if c.kind == "contact"]
         lines = [f"%@begin:{node.id}", f"\\begin{{{env}}}"]
         lines.append(f"    {name_tex}" + (" \\\\ \\vspace{1pt}" if contacts else ""))
         if contacts:
             lines.append("    \\small")
-            sep = _sep(spec.contact_separator).strip()
-            break_after = ceil(len(contacts) / 2) if spec.contact_lines == 2 else len(contacts)
-            for i, contact in enumerate(contacts):
-                lead = "" if i == 0 else ("\\\\ " if i == break_after else f"{sep} ")
-                lines.append(f"    {lead}{self.contact(contact)} %@n:{contact.id}")
-        for raw in (c for c in node.children if c.kind == "raw" and not c.hidden):
-            lines += self.raw(raw)
+        sep = _sep(spec.contact_separator)
+        # A separator's leading space can't start a line (TeX drops it), so it is written at the
+        # end of the previous contact's line, before the marker comment.
+        trailing = " " if sep.startswith(" ") else ""
+        lead_sep = sep.lstrip()
+        break_after = ceil(len(contacts) / 2) if spec.contact_lines == 2 else len(contacts)
+        index = 0
+        for child in shown:  # tree order, raw children included
+            if child.kind == "raw":
+                lines += self.raw(child)
+                continue
+            lead = "" if index == 0 else ("\\\\ " if index == break_after else lead_sep)
+            end = trailing if index + 1 < len(contacts) and index + 1 != break_after else ""
+            lines.append(f"    {lead}{self.contact(child)}{end}%@n:{child.id}")
+            index += 1
         lines += [f"\\end{{{env}}}", f"%@end:{node.id}"]
         return lines
+
+    def require_smallcaps(self, role: str, series: str) -> None:
+        """Refuse small caps the font can't produce: they would silently come out upright."""
+        fonts = self.style.fonts
+        ref = {"name": fonts.name, "heading": fonts.heading}[role]
+        family = _family(ref.family)
+        if not family.has_smallcaps(series):
+            raise UnsupportedStyle(
+                f"{family.name} has no {series} small caps for the {role}; "
+                "turn small caps off or pick a font that has them"
+            )
 
     # ------------------------------------------------------------------ sections
 
@@ -194,9 +231,12 @@ class _Renderer:
 
     def skills_row(self, row: Node) -> str:
         spec = self.style.skills
-        label = escape_latex(row.fields.get("label", ""))
-        label = f"\\textbf{{{label}}}" if spec.label_bold else label
         items = _sep(spec.separator).join(escape_latex(i) for i in row.items)
+        raw_label = row.fields.get("label", "").strip()
+        if not raw_label:
+            return f"{{{items}}}"  # no label: no stray bold group or leading colon
+        label = escape_latex(raw_label)
+        label = f"\\textbf{{{label}}}" if spec.label_bold else label
         return f"{label}{{{escape_latex(spec.label_suffix)} {items}}}"
 
     # ------------------------------------------------------------------ entries
@@ -224,7 +264,22 @@ class _Renderer:
                 if project:
                     text = f"\\textbf{{{text}}}"
             parts.append(text)
-        return f" {_sep(slot.separator).strip()} ".join(parts)
+        return _sep(slot.separator).join(parts)
+
+    def leftover(self, node: Node, rows: list[EntryRow]) -> str:
+        """Entry text that no row shows, so it can be printed instead of silently dropped."""
+        slotted = {f for r in rows for s in (r.left, r.right) if s for f in s.fields}
+        parts = []
+        for field in ("title", "org", "location", "dates", "subtitle"):
+            value = node.fields.get(field, "").strip()
+            if value and field not in slotted:
+                parts.append(escape_latex(value))
+        if node.items and "items" not in slotted:
+            parts.append(", ".join(escape_latex(i) for i in node.items))
+        url = node.fields.get("url")
+        if url and "title" not in slotted and (target := href_target(url)):
+            parts.append(self.link(target, href_display(url)))
+        return ", ".join(parts)
 
     def entry(self, section: Node, node: Node) -> list[str]:
         section_type = self._section_type(section)
@@ -237,12 +292,16 @@ class _Renderer:
             if layout != "project":
                 left = f"\\textbf{{{left}}}" if left else ""
             lines.append(f"    \\resumeProjectHeading{{{left}}}{{{right}}}")
+            used = rows[:1]
         else:
             cells = [self.slot(node, s, project=False) for r in rows[:2] for s in (r.left, r.right)]
             lines.append("    \\resumeSubheading" + "".join(f"{{{c}}}" for c in cells))
             if len(rows) == 3:
                 extra = [self.slot(node, s, project=False) for s in (rows[2].left, rows[2].right)]
                 lines.append("    \\resumeSubSubheading" + "".join(f"{{{c}}}" for c in extra))
+            used = rows[:3]
+        if rest := self.leftover(node, used):  # never drop text the rows don't place (D-53)
+            lines.append(f"    \\resumeSubSubheading{{{rest}}}{{}}")
         children = [c for c in node.children if not c.hidden]
         if any(c.kind == "bullet" for c in children):
             lines.append("      \\resumeItemListStart")
@@ -259,7 +318,8 @@ class _Renderer:
         return lines
 
     def raw(self, node: Node) -> list[str]:
-        return [f"%@begin:{node.id}", *(node.latex or "").splitlines(), f"%@end:{node.id}"]
+        # split("\n"), not splitlines(): TeX ends lines only at newlines, so must the line map.
+        return [f"%@begin:{node.id}", *(node.latex or "").split("\n"), f"%@end:{node.id}"]
 
     # ------------------------------------------------------------------ document
 
@@ -283,15 +343,14 @@ class _Renderer:
 
     def font_lines(self) -> list[str]:
         fonts = self.style.fonts
-        cat = catalogue()
-        lines = [font_declaration(cat.get(fonts.body.family), extra=(NO_TEX_LIGATURES,))]
+        lines = [font_declaration(_family(fonts.body.family), extra=(NO_TEX_LIGATURES,))]
         for role, command in (
             ("name", "newfontfamily\\slnamefont"),
             ("heading", "newfontfamily\\slheadingfont"),
         ):
             if self._own_family(role):
                 ref = fonts.name if role == "name" else fonts.heading
-                lines.append(font_declaration(cat.get(ref.family), command, (NO_TEX_LIGATURES,)))
+                lines.append(font_declaration(_family(ref.family), command, (NO_TEX_LIGATURES,)))
         return lines
 
     def heading_format(self) -> tuple[str, str]:
@@ -302,8 +361,9 @@ class _Renderer:
             parts.append("\\slheadingfont")
         rule = f"\\color{{slrule}}\\titlerule[{_num(spec.rule_weight_pt)}bp]"
         if spec.rule == "above":
-            parts.append(f"{{{rule}}}\\vspace{{2pt}}")  # block shape: rule, then title
+            parts.append(f"{{{rule}}}\\vspace{{{RULE_ABOVE_GAP_PT}pt}}")  # block shape
         if spec.case == "smallcaps":
+            self.require_smallcaps("heading", "bold" if spec.bold else "regular")
             parts.append("\\scshape")
         if spec.bold:
             parts.append("\\bfseries")
@@ -324,6 +384,7 @@ def _rgb(value: str) -> str:
 
 class JakesAdapter:
     id = "jakes"
+    tier = "A"
     params_model = JakesParams
 
     def __init__(self) -> None:
@@ -380,8 +441,7 @@ class JakesAdapter:
         return RenderedTex(tex=tex, line_map=line_map(tex))
 
     def assets(self, style: StyleSpec) -> dict[str, Path]:
-        cat = catalogue()
         out: dict[str, Path] = {}
         for ref in (style.fonts.body, style.fonts.heading, style.fonts.name):
-            out.update(cat.get(ref.family).assets())
+            out.update(_family(ref.family).assets())
         return out

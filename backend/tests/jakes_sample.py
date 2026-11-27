@@ -135,9 +135,9 @@ def style_data() -> dict[str, Any]:
     return {
         "adapter": "jakes",
         "page": {"size": "letter", "margins_pt": {"top": 36, "bottom": 36, "left": 36, "right": 36}},
-        "fonts": {"body": LM, "heading": LM, "name": LM,
+        "fonts": {"body": dict(LM), "heading": dict(LM), "name": dict(LM),
                   "base_size_pt": 11, "name_size_pt": 24.787, "heading_size_pt": 11.955},
-        "header": {"align": "center", "name_bold": True, "name_smallcaps": True,
+        "header": {"align": "center", "name_bold": True, "name_smallcaps": False,
                    "contact_separator": " | ", "contact_lines": 1},
         "heading": {"case": "smallcaps", "bold": False, "rule": "below", "rule_weight_pt": 0.4},
         "entry_rows": [{"left": {"fields": ["title"]}, "right": {"fields": ["dates"]}},

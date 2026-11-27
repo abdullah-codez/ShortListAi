@@ -118,7 +118,7 @@ CHANGES: dict[str, Any] = {
     "page.margins_pt.left": 50,
     "page.margins_pt.right": 50,
     "fonts.body.family": "xcharter",
-    "fonts.heading.family": "lato",
+    "fonts.heading.family": "xcharter",  # has small caps
     "fonts.name.family": "lato",
     "fonts.base_size_pt": 12,
     "fonts.name_size_pt": 20,
@@ -129,7 +129,7 @@ CHANGES: dict[str, Any] = {
     "colors.link": "#444444",
     "header.align": "left",
     "header.name_bold": False,
-    "header.name_smallcaps": False,
+    "header.name_smallcaps": True,
     "header.contact_separator": " / ",
     "header.contact_lines": 2,
     "heading.case": "upper",
@@ -145,15 +145,25 @@ CHANGES: dict[str, Any] = {
 }
 
 
+# Latin Modern has no bold small caps, so these changes are tested with small caps off.
+CONTEXT: dict[str, dict[str, Any]] = {
+    "heading.bold": {"heading.case": "upper"},
+    "header.name_smallcaps": {"header.name_bold": False},
+}
+
+
 def test_every_supported_field_has_a_change_case() -> None:
     assert set(CHANGES) == set(SUPPORTED_FIELDS)
 
 
 @pytest.mark.parametrize("field", SUPPORTED_FIELDS)
 def test_every_supported_style_field_changes_the_output(field: str) -> None:
-    style = copy.deepcopy(jakes_sample.style_data())
+    base = copy.deepcopy(jakes_sample.style_data())
+    for other, value in CONTEXT.get(field, {}).items():  # settings the change needs
+        _set(base, other, value)
+    style = copy.deepcopy(base)
     _set(style, field, CHANGES[field])
-    assert render(style=style) != render(), f"{field} had no effect"
+    assert render(style=style) != render(style=base), f"{field} had no effect"
 
 
 def test_only_class_base_sizes_are_supported() -> None:

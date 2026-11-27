@@ -20,6 +20,8 @@
 \usepackage[english]{babel}
 \usepackage{tabularx}
 \usepackage{fontspec}
+% A character the font can't show stops the compile instead of vanishing (D-53).
+\tracinglostchars=3
 <% if needs_amssymb %>
 \usepackage{amssymb}
 <% endif %>

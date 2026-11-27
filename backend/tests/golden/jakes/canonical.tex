@@ -17,6 +17,8 @@
 \usepackage[english]{babel}
 \usepackage{tabularx}
 \usepackage{fontspec}
+% A character the font can't show stops the compile instead of vanishing (D-53).
+\tracinglostchars=3
 \setmainfont{lmroman10-regular.otf}[Path=./fonts/latin-modern-roman/,BoldFont=lmroman10-bold.otf,ItalicFont=lmroman10-italic.otf,BoldItalicFont=lmroman10-bolditalic.otf,UprightFeatures={SizeFeatures={{Size=-11,Font=lmroman10-regular.otf},{Size=11-15,Font=lmroman12-regular.otf},{Size=15-,Font=lmroman17-regular.otf}},SmallCapsFont=lmromancaps10-regular.otf},BoldFeatures={SizeFeatures={{Size=-11,Font=lmroman10-bold.otf},{Size=11-,Font=lmroman12-bold.otf}}},ItalicFeatures={SizeFeatures={{Size=-11,Font=lmroman10-italic.otf},{Size=11-,Font=lmroman12-italic.otf}},SmallCapsFont=lmromancaps10-oblique.otf},Ligatures=TeXOff]
 \definecolor{sltext}{rgb}{0,0,0}
 \definecolor{slheading}{rgb}{0,0,0}
@@ -93,12 +95,12 @@
 
 %@begin:header
 \begin{center}
-    \textbf{\fontsize{24.787bp}{29.8879bp}\selectfont \scshape Jake Ryan} \\ \vspace{1pt}
+    \textbf{\fontsize{24.787bp}{29.8879bp}\selectfont Jake Ryan} \\ \vspace{1pt}
     \small
     123-456-7890 %@n:c1
     $|$ \href{mailto:x@x.com}{\underline{jake@su.edu}} %@n:c2
     $|$ \href{https://linkedin.com/in/...}{\underline{linkedin.com/in/jake}} %@n:c3
-    $|$ \href{https://github.com/...}{\underline{github.com/jake}} %@n:c4
+    $|$ \href{https://github.com/...}{\underline{github.com/jake}}%@n:c4
 \end{center}
 %@end:header
 
