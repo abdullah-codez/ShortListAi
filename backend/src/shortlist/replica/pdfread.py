@@ -505,12 +505,12 @@ def _word_at(run: list[Char], i: int) -> str:
 def _tracking(run: list[Char]) -> float:
     """The run's letter-spacing in em: a low quantile of its glyph gaps (0 for untracked text)."""
     gaps = sorted((b.x0 - a.x1) / max(b.size, 0.1) for a, b in itertools.pairwise(run))
-    if len(gaps) < 4:
+    if len(gaps) < 2:  # untracked text has near-zero gaps inside its words either way
         return 0.0
-    low = max(0.0, gaps[int(TRACKING_QUANTILE * len(gaps))])
-    if gaps[-1] < 1.5 * low:  # no wider cluster: these gaps are word spaces, not tracking
-        return 0.0
-    return low
+    # Evenly spaced gaps are one tracked word ("S K I L L S" set with letter-spacing), the common
+    # case in resumes. Known limit (D-57): a TeX run of lone letters with no space glyphs
+    # ("A B C D E") reads as one word; runs with space glyphs don't depend on this.
+    return max(0.0, gaps[int(TRACKING_QUANTILE * len(gaps))])
 
 
 def _span(run: list[Char], spaces: dict[str, float]) -> Span:
@@ -629,13 +629,30 @@ def read_pdf(data: bytes) -> PageModel:
     return PageModel(pages=pages, meta=meta)
 
 
+def _dedupe(chars: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Glyphs drawn twice (fake bold): the same text, font and size within DEDUPE_EM of the
+    glyph's own size (at most 1 pt) in x and y. Each glyph's own size sets the tolerance, so
+    real doubled letters in fine print ("ll" at 4 pt on a 10 pt page) are kept."""
+    kept: list[dict[str, Any]] = []
+    seen: dict[tuple[str, str, float], list[dict[str, Any]]] = {}
+    for c in chars:
+        size = float(c["size"])
+        key = (str(c.get("text", "")), str(c.get("fontname", "")), round(size, 2))
+        tol = min(1.0, DEDUPE_EM * size)
+        twins = seen.setdefault(key, [])
+        if any(abs(float(o["x0"]) - float(c["x0"])) < tol
+               and abs(float(o["top"]) - float(c["top"])) < tol for o in twins):  # fmt: skip
+            continue
+        twins.append(c)
+        kept.append(c)
+    return kept
+
+
 def _page(number: int, page: Any) -> Page:
     rotation = int(getattr(page, "rotation", 0) or 0) % 360
     # fake bold draws each glyph twice; the tolerance scales with the text so that real doubled
     # letters ("ll" at 4 pt) are never taken for duplicates
-    sizes = sorted(float(c["size"]) for c in page.chars) or [10.0]
-    tolerance = min(1.0, DEDUPE_EM * sizes[len(sizes) // 2])
-    raw = page.dedupe_chars(tolerance=tolerance).chars
+    raw = _dedupe(page.chars)
     unreadable = sum(1 for c in raw if str(c.get("text", "")).startswith("(cid:"))
     readable = [c for c in raw if not str(c.get("text", "")).startswith("(cid:")]
     upright = [c for c in readable if c.get("upright", True) and rotation == 0]

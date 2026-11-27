@@ -127,11 +127,18 @@ def test_doubled_letters_survive_fake_bold_dedupe_at_small_sizes(size: float) ->
     ]
 
 
-def test_evenly_spaced_single_letters_keep_their_spaces() -> None:
-    """Re-review M-b: no wider gap means the gaps are word spaces, not tracking."""
-    assert lines(MiniPage().text(72, 100, ["A", -330, "B", -330, "C", -330, "D", -330, "E"])) == [
-        "A B C D E"
-    ]
+@pytest.mark.parametrize("word", ["SKILLS", "EXPERIENCE", "JOHN"])
+@pytest.mark.parametrize("tracking", [1.5, 2, 3])
+def test_a_tracked_single_word_stays_one_word(word: str, tracking: float) -> None:
+    """Third re-review R1: evenly spaced gaps are tracking, not word breaks."""
+    assert lines(MiniPage().text(72, 100, [word], tracking=tracking)) == [word]
+
+
+def test_fine_print_keeps_doubled_letters_on_a_normal_page() -> None:
+    """R2: the dedupe tolerance follows each glyph's size, not the page's."""
+    page = MiniPage().text(72, 100, ["Body text at ten points"])
+    page.text(72, 120, ["Hello Illinois 2011"], size=4)
+    assert lines(page) == ["Body text at ten points", "Hello Illinois 2011"]
 
 
 @pytest.mark.parametrize("name", ["Roboto-Medium", "Poppins-Medium", "Montserrat-MediumItalic"])
