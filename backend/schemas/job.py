@@ -32,6 +32,7 @@ class LintReport(BaseModel):
 
 class ResumeJob(BaseModel):
     id: str
+    session_token: Optional[str] = Field(default=None, description="Session that owns this job; used for authorization")
     status: JobStatus = JobStatus.pending
     stretch_level: StretchLevel = StretchLevel.moderate
     jd_text: str = ""
@@ -42,6 +43,7 @@ class ResumeJob(BaseModel):
     lint_report: Optional[LintReport] = None
     output_pdf_path: Optional[str] = None
     output_tex_path: Optional[str] = None
+    page_count: int = Field(default=1, description="Number of pages in the compiled PDF (drives the initial preview)")
     interview_warnings: List[str] = Field(default_factory=list)
     metric_placeholders: List[str] = Field(default_factory=list)
     error_message: Optional[str] = None

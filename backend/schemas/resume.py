@@ -27,7 +27,7 @@ class EducationEntry(BaseModel):
     institution: str = Field(..., description="University / College name")
     location: Optional[str] = Field(None, description="City, ST (omit if in school name)")
     degree: str = Field(..., description="Full degree, e.g. 'Bachelor of Science in Computer Science'")
-    grad_date: Optional[str] = Field("2024", description="Graduation date, e.g. 'May 2024' or 'Expected May 2026'")
+    grad_date: Optional[str] = Field(None, description="Graduation date, e.g. 'May 2024' or 'Expected May 2026'")
     gpa: Optional[str] = Field(None, description="GPA if >= 3.75, e.g. '3.85 / 4.00'")
     details: List[str] = Field(default_factory=list, description="Academic honors, thesis, minor, or achievements")
 

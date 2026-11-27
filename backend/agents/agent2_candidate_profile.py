@@ -210,14 +210,26 @@ def _build_deterministic_profile(raw_text: str, candidate_context: str = "") -> 
                 source="resume"
             ))
 
-    all_tech = {
-        "languages": [s.strip() for s in det_ast.skills.languages.split(",") if s.strip()],
-        "frameworks": [s.strip() for s in det_ast.skills.frameworks.split(",") if s.strip()],
-        "libraries": [],
-        "tools": [s.strip() for s in det_ast.skills.tools.split(",") if s.strip()],
-        "platforms": [],
-        "technologies": []
-    }
+    def _split(val) -> List[str]:
+        return [s.strip() for s in (val or "").split(",") if s.strip()]
+
+    if det_ast.skills.categories:
+        # Preserve the candidate's own skill categories verbatim (e.g.
+        # "Generative AI / Agents", "Machine Learning"). Mapping only to
+        # languages/frameworks/tools silently dropped every other category.
+        all_tech: Dict[str, List[str]] = {}
+        for cat in det_ast.skills.categories:
+            name = cat.category_name.strip() or "Skills"
+            all_tech.setdefault(name, []).extend(_split(cat.skills))
+    else:
+        all_tech = {
+            "languages": _split(det_ast.skills.languages),
+            "frameworks": _split(det_ast.skills.frameworks),
+            "libraries": [],
+            "tools": _split(det_ast.skills.tools),
+            "platforms": _split(det_ast.skills.cloud),
+            "technologies": []
+        }
 
     return Candidate360Profile(
         contact=det_ast.contact,
@@ -238,7 +250,8 @@ def _build_deterministic_profile(raw_text: str, candidate_context: str = "") -> 
         candidate_profile=det_ast.candidate_profile,
         yoe=det_ast.yoe,
         page_budget=det_ast.page_budget,
-        section_order=det_ast.section_order
+        section_order=det_ast.section_order,
+        coursework=det_ast.skills.coursework,
     )
 
 
@@ -264,7 +277,7 @@ def run_agent2_candidate_profile(
     parsed = llm_gateway.complete_json(
         system_prompt=SYSTEM_PROMPT,
         user_prompt=user_prompt,
-        model="DeepSeek-V4.1-Flash-1017",
+        model="fast",
         max_tokens=4000
     )
 
@@ -286,6 +299,19 @@ def run_agent2_candidate_profile(
                 profile.leadership = det_profile.leadership
             if not profile.custom_sections and det_profile.custom_sections:
                 profile.custom_sections = det_profile.custom_sections
+            # Education / certifications are credentials: never let the LLM
+            # silently drop them.
+            if len(profile.education) < len(det_profile.education):
+                logger.warning("Agent 2 LLM returned fewer education entries than ground truth. Preserving deterministic entries.")
+                profile.education = det_profile.education
+            if len(profile.certifications) < len(det_profile.certifications):
+                profile.certifications = det_profile.certifications
+            if not profile.summary and det_profile.summary:
+                profile.summary = det_profile.summary
+            if not profile.coursework and det_profile.coursework:
+                profile.coursework = det_profile.coursework
+            if not any(profile.technical_skills.values()) and any(det_profile.technical_skills.values()):
+                profile.technical_skills = det_profile.technical_skills
 
             logger.info(f"Agent 2 successfully constructed Candidate 360° Profile for '{profile.contact.name}'.")
             return profile

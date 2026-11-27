@@ -249,10 +249,9 @@ I have been studying AI Engineering intensely over the last 6 months. I complete
 
 ## 🚀 Step-by-Step Test Execution
 
-1. Verify your OpenRouter API Key is set in `.env`:
+1. Verify your DeepSeek API key is set in `.env` (check `GET /api/v1/health` reports `"llm": "deepseek"`):
    ```bash
-   OPENROUTER_API_KEY=sk-or-v1-...
-   OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
+   DEEPSEEK_API_KEY=sk-...
    ```
 2. In Terminal 1, run the backend:
    ```powershell

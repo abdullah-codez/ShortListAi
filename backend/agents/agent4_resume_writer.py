@@ -115,6 +115,103 @@ WRITING RULES:
 8. Strictly Grounded: Never invent false employers, degrees, or unperformed projects.
 """
 
+_STANDARD_SKILL_GROUPS = [
+    # (display name, technical_skills keys merged into it)
+    ("Languages", ["languages"]),
+    ("Frameworks & Libraries", ["frameworks", "libraries"]),
+    ("Developer Tools", ["tools", "technologies"]),
+    ("Cloud & Platforms", ["platforms", "cloud"]),
+]
+
+
+def _dedupe(items: List[str]) -> List[str]:
+    seen, out = set(), []
+    for it in items:
+        key = it.strip().lower()
+        if key and key not in seen:
+            seen.add(key)
+            out.append(it.strip())
+    return out
+
+
+def _skill_in(skill: str, skills_str: Optional[str]) -> bool:
+    """Whole-token membership test for a comma-separated skills string
+    (a plain substring test treats "Go" as present in "Google")."""
+    return skill.strip().lower() in {s.strip().lower() for s in (skills_str or "").split(",")}
+
+
+def _skills_from_profile(profile: Candidate360Profile) -> SkillsSection:
+    """Maps every technical_skills bucket into the SkillsSection. Previously
+    only languages/frameworks/tools(+technologies) were mapped, so libraries,
+    platforms and any candidate-specific category were silently dropped."""
+    tech = profile.technical_skills or {}
+    consumed = set()
+    cats: List[SkillCategory] = []
+    flat: Dict[str, str] = {}
+    for display, keys in _STANDARD_SKILL_GROUPS:
+        items = _dedupe([s for k in keys for s in tech.get(k, [])])
+        consumed.update(keys)
+        if items:
+            joined = ", ".join(items)
+            cats.append(SkillCategory(category_name=display, skills=joined))
+            flat[display] = joined
+    for key, items in tech.items():
+        if key in consumed:
+            continue
+        items = _dedupe(items)
+        if items:
+            name = key.replace("_", " ").title() if key.islower() else key
+            cats.append(SkillCategory(category_name=name, skills=", ".join(items)))
+    return SkillsSection(
+        languages=flat.get("Languages", ""),
+        frameworks=flat.get("Frameworks & Libraries", ""),
+        tools=flat.get("Developer Tools", ""),
+        cloud=flat.get("Cloud & Platforms") or None,
+        coursework=profile.coursework,
+        categories=cats,
+    )
+
+
+def _inject_skill(skills: SkillsSection, skill: str) -> None:
+    """Adds an (aggressive-mode) adjacent skill so that it is actually
+    rendered. The template renders `categories` whenever they exist, so
+    appending only to `tools` made the injected skill invisible."""
+    if not _skill_in(skill, skills.tools):
+        skills.tools = f"{skills.tools}, {skill}" if skills.tools else skill
+    if not skills.categories:
+        skills.categories = [SkillCategory(category_name="Developer Tools", skills=skill)]
+        return
+    if any(_skill_in(skill, c.skills) for c in skills.categories):
+        return
+    target = next(
+        (c for c in skills.categories
+         if any(k in c.category_name.lower() for k in ("tool", "devops", "platform", "cloud"))),
+        skills.categories[-1],
+    )
+    target.skills = f"{target.skills}, {skill}" if target.skills.strip() else skill
+
+
+def _remove_skill(skills: SkillsSection, skill: str) -> None:
+    target = skill.strip().lower()
+
+    def strip_from(val: Optional[str]) -> Optional[str]:
+        if not val:
+            return val
+        return ", ".join(s.strip() for s in val.split(",") if s.strip() and s.strip().lower() != target)
+
+    skills.languages = strip_from(skills.languages)
+    skills.frameworks = strip_from(skills.frameworks)
+    skills.tools = strip_from(skills.tools)
+    skills.cloud = strip_from(skills.cloud)
+    for c in skills.categories:
+        c.skills = strip_from(c.skills) or ""
+    skills.categories = [c for c in skills.categories if c.skills.strip()]
+
+
+def _norm(text: Optional[str]) -> str:
+    return re.sub(r'[^a-z0-9]', '', (text or "").lower())
+
+
 def _build_deterministic_ast_from_profile(
     profile: Candidate360Profile,
     strategy: GapAnalysisStrategy
@@ -125,7 +222,7 @@ def _build_deterministic_ast_from_profile(
         exp_entries.append(ExperienceEntry(
             company=e.company,
             location=e.location,
-            title=e.title,
+            title=e.title or "",
             date_range=e.date_range,
             bullets=[b.rstrip('.') for b in e.bullets]
         ))
@@ -140,35 +237,24 @@ def _build_deterministic_ast_from_profile(
             bullets=[b.rstrip('.') for b in p.bullets]
         ))
 
-    tech = profile.technical_skills
-    skills_sec = SkillsSection(
-        languages=", ".join(tech.get("languages", [])),
-        frameworks=", ".join(tech.get("frameworks", [])),
-        tools=", ".join(tech.get("tools", []) + tech.get("technologies", [])),
-        injected_skills=[adj.adjacent_skill for adj in strategy.adjacent_skills]
-    )
+    skills_sec = _skills_from_profile(profile)
+    skills_sec.injected_skills = [adj.adjacent_skill for adj in strategy.adjacent_skills]
 
-    # Inject adjacent skills into tools if aggressive
+    # Inject adjacent skills (aggressive mode only; strategy is empty otherwise)
     for adj in strategy.adjacent_skills:
-        if adj.adjacent_skill not in skills_sec.tools:
-            if skills_sec.tools:
-                skills_sec.tools += f", {adj.adjacent_skill}"
-            else:
-                skills_sec.tools = adj.adjacent_skill
-
-    # Always initialize structured categories so editor and renderer remain in perfect sync
-    cats = []
-    if skills_sec.languages:
-        cats.append(SkillCategory(category_name="Languages", skills=skills_sec.languages))
-    if skills_sec.frameworks:
-        cats.append(SkillCategory(category_name="Frameworks & Libraries", skills=skills_sec.frameworks))
-    if skills_sec.tools:
-        cats.append(SkillCategory(category_name="Developer Tools", skills=skills_sec.tools))
-    if skills_sec.cloud:
-        cats.append(SkillCategory(category_name="Cloud & Infrastructure", skills=skills_sec.cloud))
-    skills_sec.categories = cats
+        _inject_skill(skills_sec, adj.adjacent_skill)
 
     warnings = [adj.interview_warning for adj in strategy.adjacent_skills]
+
+    # A strategy built from defaults always carries the generic default
+    # section order; prefer the candidate's own detected order unless the
+    # strategy deliberately chose a different one.
+    default_order = GapAnalysisStrategy().prioritization.section_order
+    strat_order = strategy.prioritization.section_order
+    if strat_order and strat_order != default_order:
+        section_order = strat_order
+    else:
+        section_order = profile.section_order or strat_order
 
     return ResumeAST(
         contact=profile.contact,
@@ -185,7 +271,7 @@ def _build_deterministic_ast_from_profile(
         candidate_profile=profile.candidate_profile,
         yoe=profile.yoe,
         page_budget=profile.page_budget,
-        section_order=strategy.prioritization.section_order or profile.section_order,
+        section_order=list(section_order),
         metric_placeholders=[],
         interview_warnings=warnings
     )
@@ -213,60 +299,18 @@ def run_agent4_resume_writer(
     parsed = llm_gateway.complete_json(
         system_prompt=SYSTEM_PROMPT,
         user_prompt=user_prompt,
-        model="DeepSeek-V4.1-Flash-1017",
+        model="fast",
         max_tokens=4000
     )
 
     if parsed:
         try:
             ast = ResumeAST.model_validate(parsed)
+            det_fallback = _build_deterministic_ast_from_profile(profile, strategy)
 
-            # Ensure adjacent skills and warnings from strategy are synced
-            if strategy.adjacent_skills and not ast.interview_warnings:
-                ast.interview_warnings = [adj.interview_warning for adj in strategy.adjacent_skills]
-                for adj in strategy.adjacent_skills:
-                    if adj.adjacent_skill not in ast.skills.injected_skills:
-                        ast.skills.injected_skills.append(adj.adjacent_skill)
-                    if adj.adjacent_skill not in ast.skills.tools:
-                        ast.skills.tools = f"{ast.skills.tools}, {adj.adjacent_skill}".strip(", ")
-
-            # Collect metric placeholders if not populated by LLM
-            if not ast.metric_placeholders:
-                placeholders = []
-                for exp in ast.experience:
-                    for b in exp.bullets:
-                        if "[x%]" in b.lower() or "[x ms]" in b.lower() or "[x" in b.lower():
-                            placeholders.append(b)
-                for proj in ast.projects:
-                    for b in proj.bullets:
-                        if "[x%]" in b.lower() or "[x ms]" in b.lower() or "[x" in b.lower():
-                            placeholders.append(b)
-                ast.metric_placeholders = placeholders
-
-            # Guard against LLM dropping jobs or projects
-            if len(ast.experience) < len(profile.experience):
-                logger.warning("Agent 4 wrote fewer jobs than candidate profile. Preserving all experience entries.")
-                det_fallback = _build_deterministic_ast_from_profile(profile, strategy)
-                for i in range(len(ast.experience), len(det_fallback.experience)):
-                    ast.experience.append(det_fallback.experience[i])
-
-            if len(ast.projects) < len(profile.projects):
-                logger.warning("Agent 4 wrote fewer projects than candidate profile. Preserving all projects.")
-                det_fallback = _build_deterministic_ast_from_profile(profile, strategy)
-                for i in range(len(ast.projects), len(det_fallback.projects)):
-                    ast.projects.append(det_fallback.projects[i])
-
-            # Preserve extended sections if omitted by LLM
-            if not ast.publications and profile.publications:
-                ast.publications = profile.publications
-            if not ast.awards and profile.awards:
-                ast.awards = profile.awards
-            if not ast.leadership and profile.leadership:
-                ast.leadership = profile.leadership
-            if not ast.custom_sections and profile.custom_sections:
-                ast.custom_sections = profile.custom_sections
-
-            # Ensure categories is populated from skills fields if empty
+            # Ensure categories is populated from skills fields if empty. Done
+            # first so that adjacent-skill injection below lands in the
+            # structure the template actually renders.
             if not ast.skills.categories:
                 cats = []
                 if ast.skills.languages:
@@ -278,6 +322,96 @@ def run_agent4_resume_writer(
                 if ast.skills.cloud:
                     cats.append(SkillCategory(category_name="Cloud & Infrastructure", skills=ast.skills.cloud))
                 ast.skills.categories = cats
+            if not ast.skills.categories and det_fallback.skills.categories:
+                # The writer dropped the whole skills section: restore it.
+                restored = det_fallback.skills.model_copy(deep=True)
+                restored.injected_skills = []
+                ast.skills = restored
+
+            # Only the adjacent skills approved by the strategy (aggressive
+            # mode) may be added. Strip anything else the writer injected on
+            # its own so moderate/conservative output stays strictly grounded.
+            allowed = {adj.adjacent_skill.strip().lower() for adj in strategy.adjacent_skills}
+            for injected in list(ast.skills.injected_skills):
+                if injected.strip().lower() not in allowed:
+                    logger.warning(f"Agent 4 injected unapproved skill '{injected}'. Removing it.")
+                    _remove_skill(ast.skills, injected)
+                    ast.skills.injected_skills.remove(injected)
+            if not strategy.adjacent_skills:
+                ast.interview_warnings = []
+
+            # Ensure adjacent skills and warnings from the strategy are synced
+            for adj in strategy.adjacent_skills:
+                if adj.adjacent_skill not in ast.skills.injected_skills:
+                    ast.skills.injected_skills.append(adj.adjacent_skill)
+                _inject_skill(ast.skills, adj.adjacent_skill)
+                if not any(adj.adjacent_skill.lower() in w.lower() for w in ast.interview_warnings):
+                    ast.interview_warnings.append(adj.interview_warning)
+
+            # Collect metric placeholders if not populated by LLM
+            if not ast.metric_placeholders:
+                placeholders = []
+                for entry in list(ast.experience) + list(ast.projects):
+                    for b in entry.bullets:
+                        if re.search(r'\[x\b', b, re.IGNORECASE):
+                            placeholders.append(b)
+                ast.metric_placeholders = placeholders
+
+            # Guard against the LLM dropping jobs / projects / credentials.
+            # Match by identity rather than by position: the writer is told to
+            # reorder entries by relevance, so "append the missing tail"
+            # restored the wrong (duplicate) entries and still lost a dropped
+            # entry from the middle.
+            # (Only when the count is actually short, so an entry the writer
+            # merely renamed, e.g. "Acme Corp" -> "Acme Corporation", is not
+            # duplicated.)
+            present_companies = {_norm(e.company) for e in ast.experience}
+            for e in det_fallback.experience:
+                if len(ast.experience) >= len(det_fallback.experience):
+                    break
+                if _norm(e.company) not in present_companies:
+                    logger.warning(f"Agent 4 dropped experience '{e.company}'. Restoring it.")
+                    ast.experience.append(e)
+                    present_companies.add(_norm(e.company))
+
+            present_projects = {_norm(p.name) for p in ast.projects}
+            for p in det_fallback.projects:
+                if len(ast.projects) >= len(det_fallback.projects):
+                    break
+                if _norm(p.name) not in present_projects:
+                    logger.warning(f"Agent 4 dropped project '{p.name}'. Restoring it.")
+                    ast.projects.append(p)
+                    present_projects.add(_norm(p.name))
+
+            present_edu = {_norm(e.institution) for e in ast.education}
+            for e in profile.education:
+                if len(ast.education) >= len(profile.education):
+                    break
+                if _norm(e.institution) not in present_edu:
+                    logger.warning(f"Agent 4 dropped education '{e.institution}'. Restoring it.")
+                    ast.education.append(e)
+                    present_edu.add(_norm(e.institution))
+
+            present_certs = {_norm(c.name) for c in ast.certifications}
+            for c in profile.certifications:
+                if len(ast.certifications) >= len(profile.certifications):
+                    break
+                if _norm(c.name) not in present_certs:
+                    ast.certifications.append(c)
+                    present_certs.add(_norm(c.name))
+
+            # Preserve extended sections if omitted by LLM
+            if not ast.publications and profile.publications:
+                ast.publications = profile.publications
+            if not ast.awards and profile.awards:
+                ast.awards = profile.awards
+            if not ast.leadership and profile.leadership:
+                ast.leadership = profile.leadership
+            for key, items in profile.custom_sections.items():
+                if key not in ast.custom_sections and items:
+                    ast.custom_sections[key] = items
+            if not ast.skills.coursework and profile.coursework:
+                ast.skills.coursework = profile.coursework
 
             logger.info("Agent 4 successfully generated valid, production-ready ResumeAST.")
             return ast

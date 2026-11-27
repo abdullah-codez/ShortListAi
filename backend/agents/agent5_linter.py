@@ -1,6 +1,6 @@
 import re
 import logging
-from typing import Tuple, List, Dict
+from typing import Tuple, List, Dict, Optional
 from backend.schemas.resume import ResumeAST, SkillCategory
 from backend.schemas.job import LintReport
 
@@ -17,8 +17,17 @@ CANONICAL_SPELLINGS = [
     (r'\bPowerBI\b', 'Power BI'),
     (r'\bPostgreSql\b', 'PostgreSQL'),
     (r'\b3-?D\s*Printing\b', '3D Printing'),
-    (r'\bGit[Hh]ub\b', 'Git'), # As a skill, replace with Git
 ]
+
+# Rules that only make sense for a *standalone skill token* in the skills list
+# (never for free-form bullet text: "GitHub Actions" or "github.com/foo" must
+# not become "Git Actions" / "Git.com/foo").
+SKILL_ONLY_CANONICAL = [
+    (r'^Git[Hh]ub$', 'Git'),
+]
+
+# Month abbreviations that may carry a trailing period ("Jan." -> "Jan")
+_MONTH_ABBR = r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)'
 
 # Forbidden words in engineering skills
 FORBIDDEN_SKILLS = [
@@ -68,13 +77,20 @@ def lint_and_autofix_resume(ast: ResumeAST) -> Tuple[ResumeAST, LintReport]:
                 report.contact_violations_fixed.append(f"Cleaned {attr} URL protocol prefix")
 
     # 2. Date Range Normalization
-    def clean_dates(date_str: str) -> str:
+    def clean_dates(date_str: Optional[str]) -> Optional[str]:
+        if not date_str:
+            return date_str
         d = date_str
         d = re.sub(r'\b(current|now|ongoing)\b', 'Present', d, flags=re.IGNORECASE)
-        d = re.sub(r'\b(Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec)\.', r'\1', d)
+        d = re.sub(r'\b' + _MONTH_ABBR + r'\.', r'\1', d)
+        # Protect numeric single dates such as "06-2022" (MM-YYYY) and
+        # "2022-06" (YYYY-MM) so their hyphen is not mistaken for a range
+        # separator ("06 -- 2022").
+        d = re.sub(r'\b(0?[1-9]|1[0-2])-((?:19|20)\d\d)\b', '\\1\x00\\2', d)
+        d = re.sub(r'\b((?:19|20)\d\d)-(0?[1-9]|1[0-2])\b(?!\d)', '\\1\x00\\2', d)
         # Normalize any sequence of hyphens/dashes to LaTeX en-dash --
         d = re.sub(r'\s*[-–—]+\s*', ' -- ', d).strip()
-        return d
+        return d.replace('\x00', '-')
 
     for job in ast.experience:
         cleaned_d = clean_dates(job.date_range)
@@ -96,9 +112,11 @@ def lint_and_autofix_resume(ast: ResumeAST) -> Tuple[ResumeAST, LintReport]:
             else:
                 # Apply canonical spelling fix
                 fixed = s
-                for pat, rep in CANONICAL_SPELLINGS:
+                for pat, rep in CANONICAL_SPELLINGS + SKILL_ONLY_CANONICAL:
                     fixed = re.sub(pat, rep, fixed, flags=re.IGNORECASE)
-                cleaned.append(fixed)
+                # Avoid duplicates created by normalization (e.g. "Git, GitHub")
+                if fixed.lower() not in (c.lower() for c in cleaned):
+                    cleaned.append(fixed)
         return ", ".join(cleaned), removed
 
     for field in ["languages", "frameworks", "tools"]:
@@ -150,9 +168,11 @@ def lint_and_autofix_resume(ast: ResumeAST) -> Tuple[ResumeAST, LintReport]:
             report.trailing_periods_fixed += 1
             report.auto_fixed_items.append(f"Removed trailing period from bullet {i+1}")
 
-        # Check pronouns
-        if re.search(r'^(I|We|Our|My)\b', cleaned, re.IGNORECASE):
+        # Check pronouns. Require whitespace after the pronoun so tokens like
+        # "I/O" or "My-SQL" are not misreported as pronoun violations.
+        if re.search(r'^(I|We|Our|My)\s+', cleaned, re.IGNORECASE):
             cleaned = re.sub(r'^(I|We|Our|My)\s+', '', cleaned, flags=re.IGNORECASE)
+            cleaned = cleaned[:1].upper() + cleaned[1:]
             report.pronoun_violations_fixed += 1
             report.auto_fixed_items.append(f"Stripped personal pronoun from bullet {i+1}")
             deductions += 2.0
@@ -160,7 +180,8 @@ def lint_and_autofix_resume(ast: ResumeAST) -> Tuple[ResumeAST, LintReport]:
         # Remove banned adverbs
         for adv_pat in BANNED_ADVERBS:
             if re.search(adv_pat, cleaned, re.IGNORECASE):
-                cleaned = re.sub(adv_pat, '', cleaned, flags=re.IGNORECASE)
+                cleaned = re.sub(adv_pat, '', cleaned, flags=re.IGNORECASE).strip()
+                cleaned = cleaned[:1].upper() + cleaned[1:]
                 report.auto_fixed_items.append(f"Removed fluff adverb from bullet {i+1}")
 
         # Canonical spellings in bullet text

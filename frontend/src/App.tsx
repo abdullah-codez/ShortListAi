@@ -9,7 +9,7 @@ import {
   Check,
   ExternalLink
 } from 'lucide-react';
-import { StretchLevel, fetchSessionStatus, createJob, getJob, ResumeJob } from './lib/api';
+import { StretchLevel, fetchSessionStatus, createJob, getJob, ResumeJob, ApiError } from './lib/api';
 import { StepStretch } from './components/wizard/StepStretch';
 import { StepResult } from './components/wizard/StepResult';
 import { FeedbackGate } from './components/wizard/FeedbackGate';
@@ -42,9 +42,8 @@ export const App: React.FC = () => {
       setSessionToken(data.session_token);
       setGenCount(data.generation_count);
       setMaxGen(data.max_generations);
-      if (!data.can_generate) {
-        setIsLimitReached(true);
-      }
+      // Also clear the flag: the quota resets daily and failed runs are refunded.
+      setIsLimitReached(!data.can_generate);
     } catch (err) {
       console.warn('Backend session status unavailable, proceeding in standalone mode', err);
     }
@@ -116,129 +115,106 @@ export const App: React.FC = () => {
     try {
       const { job_id } = await createJob(file, jdText, candidateContext, stretchLevel);
 
+      // Single "settled" flag shared by the WebSocket, the watchdog and the
+      // poller. Previously onerror + onclose + the watchdog could each start
+      // their own polling interval, and completion could be handled twice.
+      let settled = false;
+      let pollInterval: ReturnType<typeof setInterval> | null = null;
+      let ws: WebSocket | null = null;
+
+      const finish = (job: ResumeJob | null, error?: string) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(watchdog);
+        if (pollInterval) clearInterval(pollInterval);
+        if (ws && ws.readyState <= WebSocket.OPEN) ws.close();
+        if (job) {
+          setDisplayPct(100);
+          setProgressMsg('Tailoring complete! Generating live preview...');
+          setTimeout(() => {
+            setCompletedJob(job);
+            setIsProcessing(false);
+            loadStatus();
+          }, 450);
+        } else {
+          setIsProcessing(false);
+          setDisplayPct(0);
+          setErrorMsg(error || 'Pipeline encountered an error.');
+          loadStatus(); // failed runs are refunded server-side
+        }
+      };
+
+      const checkOnce = async (): Promise<void> => {
+        const polled = await getJob(job_id);
+        if (polled.status === 'done') finish(polled);
+        else if (polled.status === 'failed') finish(null, polled.error_message || 'Pipeline failed.');
+      };
+
+      // Polling fallback. The pipeline makes up to 4 LLM calls with 90s
+      // timeouts each, so the old 90s polling cap declared "timed out" while
+      // the backend was still working. Allow ~8 minutes.
+      const startPolling = () => {
+        if (settled || pollInterval) return;
+        let pollCount = 0;
+        const MAX_POLLS = 320; // 320 * 1.5s = 8 min
+        pollInterval = setInterval(async () => {
+          if (settled) return;
+          pollCount++;
+          if (pollCount > MAX_POLLS) {
+            finish(null, 'Pipeline timed out. Please try again.');
+            return;
+          }
+          try {
+            await checkOnce();
+          } catch (_) {
+            /* network hiccup – keep polling */
+          }
+        }, 1500);
+      };
+
+      // Watchdog: fall back to polling if the WebSocket hasn't completed within 45s
+      const watchdog = setTimeout(() => {
+        if (!settled) startPolling();
+      }, 45000);
+
       // Connect to WebSocket stream
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const wsUrl = `${protocol}//${window.location.host}/api/v1/jobs/${job_id}/stream`;
-      const ws = new WebSocket(wsUrl);
+      ws = new WebSocket(wsUrl);
 
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          if (data.pct) {
+          if (typeof data.pct === 'number') {
             backendPctRef.current = data.pct;
           }
           if (data.message) setProgressMsg(data.message);
 
           if (data.stage === 'done') {
-            wsCleanlyDone = true;
-            clearTimeout(watchdog);
-            ws.close();
-            getJob(job_id).then((finalJob) => {
-              setDisplayPct(100);
-              setProgressMsg('Tailoring complete! Generating live preview...');
-              setTimeout(() => {
-                setCompletedJob(finalJob);
-                setIsProcessing(false);
-                loadStatus();
-              }, 450);
-            });
+            // Fetch the finished job; if that request fails, keep polling
+            // instead of leaving the spinner up forever.
+            getJob(job_id)
+              .then((finalJob) => finish(finalJob))
+              .catch(() => startPolling());
           } else if (data.stage === 'failed') {
-            wsCleanlyDone = true;
-            clearTimeout(watchdog);
-            ws.close();
-            setIsProcessing(false);
-            setDisplayPct(0);
-            setErrorMsg(data.message || 'Pipeline encountered an error.');
+            finish(null, data.message || 'Pipeline encountered an error.');
           }
         } catch (e) {
           console.error(e);
         }
       };
 
-      let wsCleanlyDone = false;
-
-      // Watchdog: Fall back to direct polling if WebSocket hasn't completed within 45s
-      const watchdog = setTimeout(async () => {
-        if (!wsCleanlyDone) {
-          try {
-            const polled = await getJob(job_id);
-            if (polled.status === 'done') {
-              wsCleanlyDone = true;
-              ws.close();
-              setDisplayPct(100);
-              setProgressMsg('Tailoring complete! Generating live preview...');
-              setTimeout(() => {
-                setCompletedJob(polled);
-                setIsProcessing(false);
-                loadStatus();
-              }, 450);
-              return;
-            } else if (polled.status === 'failed') {
-              wsCleanlyDone = true;
-              ws.close();
-              setIsProcessing(false);
-              setDisplayPct(0);
-              setErrorMsg(polled.error_message || 'Pipeline failed.');
-              return;
-            }
-          } catch (_) {}
-          startPolling();
-        }
-      }, 45000);
-
-      // --- Polling fallback (caps at 60 attempts = 90s max) ---
-      const startPolling = () => {
-        if (wsCleanlyDone) return;
-        let pollCount = 0;
-        const MAX_POLLS = 60;
-        const pollInterval = setInterval(async () => {
-          pollCount++;
-          if (pollCount > MAX_POLLS) {
-            clearInterval(pollInterval);
-            setIsProcessing(false);
-            setDisplayPct(0);
-            setErrorMsg('Pipeline timed out. Please try again.');
-            return;
-          }
-          try {
-            const polled = await getJob(job_id);
-            if (polled.status === 'done') {
-              clearInterval(pollInterval);
-              clearTimeout(watchdog);
-              setDisplayPct(100);
-              setProgressMsg('Tailoring complete! Generating live preview...');
-              setTimeout(() => {
-                setCompletedJob(polled);
-                setIsProcessing(false);
-                loadStatus();
-              }, 450);
-            } else if (polled.status === 'failed') {
-              clearInterval(pollInterval);
-              clearTimeout(watchdog);
-              setIsProcessing(false);
-              setDisplayPct(0);
-              setErrorMsg(polled.error_message || 'Pipeline failed.');
-            }
-          } catch (_) { /* network hiccup – keep polling */ }
-        }, 1500);
-      };
-
-      ws.onerror = () => {
-        // WebSocket failed to connect or dropped — start polling
-        startPolling();
-      };
-
+      // WebSocket failed to connect or dropped — poll instead (startPolling is idempotent)
+      ws.onerror = () => startPolling();
       ws.onclose = () => {
-        // If WS closed but we never marked done via ws.onmessage, start polling once
-        if (!wsCleanlyDone) {
-          startPolling();
-        }
+        if (!settled) startPolling();
       };
     } catch (err: any) {
       setIsProcessing(false);
       setDisplayPct(0);
-      if (err.message && err.message.includes('limit reached')) {
+      if (err instanceof ApiError && err.limitReached) {
         setIsLimitReached(true);
+        loadStatus();
       } else {
         setErrorMsg(err.message || 'An error occurred during submission.');
       }
@@ -299,7 +275,7 @@ Requirements:
             <div className="bg-[#21201d] border border-[#383632] px-3 py-1.5 rounded-lg flex items-center space-x-2 text-xs font-bold shadow-[0_2px_0_#1b1a17]">
               <Sparkles className="w-3.5 h-3.5 text-[#81b64c]" />
               <span className="text-[#c3c1be] uppercase tracking-wider text-[11px]">Free Builds:</span>
-              <span className="text-white font-extrabold">{maxGen - genCount} / {maxGen}</span>
+              <span className="text-white font-extrabold">{Math.max(0, maxGen - genCount)} / {maxGen}</span>
             </div>
             <a
               href="https://old.reddit.com/r/EngineeringResumes/wiki/index"

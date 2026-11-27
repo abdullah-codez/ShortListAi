@@ -113,6 +113,7 @@ class Candidate360Profile(BaseModel):
         return res
     custom_sections: Dict[str, List[str]] = Field(default_factory=dict)
     summary: Optional[str] = None
+    coursework: Optional[str] = Field(None, description="Relevant coursework line, if listed")
     candidate_profile: CandidateProfile = CandidateProfile.experienced
     yoe: int = Field(default=0, description="Estimated years of professional full-time experience")
     page_budget: int = Field(default=1, description="Target page budget: 1 for <10 YoE, 2 for 10+ YoE")

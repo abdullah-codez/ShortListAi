@@ -13,16 +13,6 @@ logger = logging.getLogger(__name__)
 # Timeout per LLM call (seconds)
 DEFAULT_TIMEOUT = 90.0
 
-MODEL_ALIASES = {
-    "deepseek-v4.1-flash-1017": "deepseek/deepseek-v4.1-flash-1017",
-    "deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
-    "deepseek-v4-pro-0813": "deepseek/deepseek-v4-pro-0813",
-    "deepseek-v4-pro": "deepseek/deepseek-v4-pro-0813",
-    "deepseek/deepseek-v4.1-flash-1017": "deepseek/deepseek-v4.1-flash-1017",
-    "deepseek/deepseek-v4-pro-0813": "deepseek/deepseek-v4-pro-0813",
-}
-
-
 def _extract_json(raw: str) -> Optional[Dict[str, Any]]:
     """Robustly extract and parse JSON from model output."""
     if not raw:
@@ -79,86 +69,73 @@ def _extract_json(raw: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-class ProviderConfig:
-    def __init__(self, name: str, client: OpenAI, default_model: str):
-        self.name = name
-        self.client = client
-        self.default_model = default_model
-        self.cooldown_until: float = 0.0
-
-
 class LLMGateway:
     """
-    LLM Gateway supporting exact model routing for DeepSeek models
-    via OpenRouter and direct DeepSeek endpoints.
+    DeepSeek-only LLM gateway (OpenAI-compatible API at api.deepseek.com).
+
+    Agents ask for a tier instead of a vendor model id:
+      - "fast" -> settings.DEEPSEEK_FAST_MODEL (default "deepseek-flash", DeepSeek-V4.1-Flash)
+      - "pro"  -> settings.DEEPSEEK_PRO_MODEL  (default "deepseek-v4-pro", DeepSeek-V4-Pro)
+    With no DEEPSEEK_API_KEY configured, complete_json returns None and every
+    agent falls back to its deterministic implementation.
     """
 
     def __init__(self):
-        self.providers: list[ProviderConfig] = []
+        self.client: Optional[OpenAI] = None
         self._lock = threading.Lock()
         self._last_call_time: float = 0.0
-        self._init_providers()
+        self._init_client()
 
-    def _init_providers(self):
-        self.providers = []
+    def _init_client(self):
+        self.client = None
+        if not settings.DEEPSEEK_API_KEY:
+            logger.warning("DEEPSEEK_API_KEY not set. LLM agents will run in deterministic mode.")
+            return
+        try:
+            self.client = OpenAI(
+                base_url=settings.DEEPSEEK_BASE_URL,
+                api_key=settings.DEEPSEEK_API_KEY,
+                timeout=DEFAULT_TIMEOUT,
+                max_retries=0,
+            )
+            logger.info(
+                f"Configured DeepSeek provider (fast={settings.DEEPSEEK_FAST_MODEL}, "
+                f"pro={settings.DEEPSEEK_PRO_MODEL})"
+            )
+        except Exception as e:
+            logger.warning(f"Failed to configure DeepSeek: {e}")
+            self.client = None
 
-        # 1. OpenRouter (Primary host for DeepSeek-V4.1-Flash-1017 and DeepSeek-V4-Pro-0813)
-        if settings.OPENROUTER_API_KEY:
-            try:
-                or_client = OpenAI(
-                    base_url="https://openrouter.ai/api/v1",
-                    api_key=settings.OPENROUTER_API_KEY,
-                    timeout=DEFAULT_TIMEOUT,
-                    max_retries=0,
-                )
-                self.providers.append(ProviderConfig("openrouter", or_client, "deepseek/deepseek-v4.1-flash-1017"))
-                logger.info("Configured OpenRouter provider for DeepSeek models")
-            except Exception as e:
-                logger.warning(f"Failed to configure OpenRouter: {e}")
+    @property
+    def enabled(self) -> bool:
+        return self.client is not None
 
-        # 2. DeepSeek Direct API (if configured)
-        if settings.DEEPSEEK_API_KEY:
-            try:
-                ds_client = OpenAI(
-                    base_url="https://api.deepseek.com/v1",
-                    api_key=settings.DEEPSEEK_API_KEY,
-                    timeout=DEFAULT_TIMEOUT,
-                    max_retries=0,
-                )
-                self.providers.append(ProviderConfig("deepseek-direct", ds_client, "deepseek-chat"))
-                logger.info("Configured direct DeepSeek provider")
-            except Exception as e:
-                logger.warning(f"Failed to configure DeepSeek direct: {e}")
+    @staticmethod
+    def resolve_model(model: Optional[str]) -> str:
+        """Maps a tier name (or a legacy model label such as
+        "DeepSeek-V4-Pro-0813") to the configured DeepSeek model id."""
+        if not model:
+            return settings.DEEPSEEK_FAST_MODEL
+        m = model.strip().lower()
+        if m in ("pro", "reasoning") or "pro" in m:
+            return settings.DEEPSEEK_PRO_MODEL
+        if m in ("fast", "flash") or "flash" in m:
+            return settings.DEEPSEEK_FAST_MODEL
+        # Already a concrete DeepSeek model id (e.g. "deepseek-flash").
+        return model
 
-        # 3. Groq (for general fallback)
-        if settings.GROQ_API_KEY:
-            try:
-                groq_client = OpenAI(
-                    base_url="https://api.groq.com/openai/v1",
-                    api_key=settings.GROQ_API_KEY,
-                    timeout=30.0,
-                    max_retries=0,
-                )
-                self.providers.append(ProviderConfig("groq", groq_client, "openai/gpt-oss-120b"))
-                logger.info("Configured Groq provider")
-            except Exception as e:
-                logger.warning(f"Failed to configure Groq: {e}")
-
-        # 4. OpenAI (if configured)
-        if settings.OPENAI_API_KEY:
-            try:
-                oa_client = OpenAI(
-                    api_key=settings.OPENAI_API_KEY,
-                    timeout=DEFAULT_TIMEOUT,
-                    max_retries=0,
-                )
-                self.providers.append(ProviderConfig("openai", oa_client, "gpt-4o-mini"))
-                logger.info("Configured OpenAI provider")
-            except Exception as e:
-                logger.warning(f"Failed to configure OpenAI: {e}")
-
-        if not self.providers:
-            logger.warning("No LLM API keys configured. LLM agents will run in deterministic mode.")
+    def _call(self, kwargs: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        response = self.client.chat.completions.create(**kwargs)
+        choice = response.choices[0]
+        raw = choice.message.content
+        parsed = _extract_json(raw)
+        if parsed is None:
+            logger.warning(
+                f"[deepseek:{kwargs['model']}] Output did not yield valid JSON. "
+                f"Finish: {choice.finish_reason}. Raw len: {len(raw or '')}. "
+                f"Preview: {repr(raw[:300] if raw else None)}"
+            )
+        return parsed
 
     def complete_json(
         self,
@@ -169,117 +146,59 @@ class LLMGateway:
         timeout: float = DEFAULT_TIMEOUT,
     ) -> Optional[Dict[str, Any]]:
         """
-        Executes a structured JSON completion targeting the exact model requested.
-        Enforces:
-        - Exact model routing for DeepSeek models
-        - Explicit max_tokens capping to prevent OpenRouter credit-reservation failures
-        - JSON format enforcement
-        - Single retry on brief rate-limits
+        Structured JSON completion against DeepSeek. Returns the parsed object,
+        or None (caller then uses its deterministic fallback). Transient
+        failures (rate limit, connection, timeout, unparseable output) are
+        retried once.
         """
-        if not self.providers:
-            self._init_providers()
-
-        if not self.providers:
+        if self.client is None:
             return None
 
-        # Enforce brief inter-call pacing
+        # Brief inter-call pacing
         with self._lock:
             elapsed = time.time() - self._last_call_time
             if elapsed < 0.2:
                 time.sleep(0.2 - elapsed)
             self._last_call_time = time.time()
 
-        # Resolve model name
-        target_model = None
-        if model:
-            target_model = MODEL_ALIASES.get(model.lower(), model)
+        active_model = self.resolve_model(model)
+        kwargs: Dict[str, Any] = {
+            "model": active_model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "temperature": 0.2,
+            "timeout": timeout,
+            "max_tokens": max_tokens,
+            # JSON mode: the prompts already instruct the model to emit JSON,
+            # which DeepSeek requires alongside this flag.
+            "response_format": {"type": "json_object"},
+        }
+        # DeepSeek V4 models think by default, and reasoning tokens count
+        # against max_tokens; for structured extraction we turn it off unless
+        # explicitly enabled.
+        if not settings.DEEPSEEK_THINKING:
+            kwargs["extra_body"] = {"thinking": {"type": "disabled"}}
 
-        # Find appropriate provider for target model
-        candidate_providers = []
-        if target_model and ("deepseek" in target_model.lower() or "/" in target_model):
-            # Target is a specific OpenRouter model
-            candidate_providers = [p for p in self.providers if p.name == "openrouter"]
-            if not candidate_providers and settings.DEEPSEEK_API_KEY:
-                candidate_providers = [p for p in self.providers if p.name == "deepseek-direct"]
-        else:
-            candidate_providers = self.providers
-
-        if not candidate_providers:
-            candidate_providers = self.providers
-
-        now = time.time()
-        for prov in candidate_providers:
-            if now < prov.cooldown_until:
-                continue
-
-            active_model = target_model or prov.default_model
-
-            # Allocate token budget respecting OpenRouter in-flight credit limits
-            safe_tokens = min(max_tokens, 2800) if "pro" in active_model.lower() else min(max_tokens, 3500)
-
-            kwargs: Dict[str, Any] = {
-                "model": active_model,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-                "temperature": 0.2,
-                "timeout": timeout,
-                "max_tokens": safe_tokens,
-                "response_format": {"type": "json_object"}
-            }
-
-            if prov.name == "openrouter":
-                # For high throughput structured extraction and strategy JSON, disable internal reasoning tokens
-                # so the entire context window is dedicated to the comprehensive structured output without token starvation.
-                kwargs["extra_body"] = {"reasoning": {"effort": "none"}}
-
+        for attempt in (1, 2):
             try:
-                logger.info(f"Invoking [{prov.name}] with model [{active_model}] (max_tokens={safe_tokens})...")
-                response = prov.client.chat.completions.create(**kwargs)
-                raw = response.choices[0].message.content
-                parsed = _extract_json(raw)
+                logger.info(f"Invoking [deepseek] model [{active_model}] (max_tokens={max_tokens}, attempt {attempt})...")
+                parsed = self._call(kwargs)
                 if parsed is not None:
                     return parsed
-                logger.warning(
-                    f"[{prov.name}:{active_model}] Output did not yield valid JSON. "
-                    f"Finish: {response.choices[0].finish_reason}. "
-                    f"Raw len: {len(raw or '')}. Preview: {repr(raw[:300] if raw else None)}"
-                )
             except RateLimitError as e:
-                err_str = str(e)
-                m = re.search(r'try again in (\d+(?:\.\d+)?)s', err_str)
-                if m:
-                    wait_sec = float(m.group(1))
-                    if wait_sec <= 8.0:
-                        sleep_dur = wait_sec + 1.0
-                        logger.info(f"Rate limit pause: waiting {sleep_dur:.1f}s...")
-                        time.sleep(sleep_dur)
-                        try:
-                            response = prov.client.chat.completions.create(**kwargs)
-                            raw = response.choices[0].message.content
-                            parsed = _extract_json(raw)
-                            if parsed is not None:
-                                return parsed
-                        except Exception as retry_err:
-                            logger.warning(f"Retry after wait failed: {retry_err}")
-                logger.warning(f"[{prov.name}:{active_model}] Rate limit: {e}")
+                logger.warning(f"[deepseek:{active_model}] Rate limited: {e}")
+                if attempt == 1:
+                    time.sleep(3.0)
+            except (APIConnectionError, APITimeoutError) as e:
+                logger.warning(f"[deepseek:{active_model}] Connection/timeout error: {e}")
+                if attempt == 1:
+                    time.sleep(1.0)
             except Exception as e:
-                err_str = str(e)
-                m_afford = re.search(r'can only afford (\d+)', err_str)
-                if m_afford:
-                    affordable = int(int(m_afford.group(1)) * 0.9)
-                    logger.info(f"Credit reservation adjustment: retrying with max_tokens={affordable}...")
-                    kwargs["max_tokens"] = affordable
-                    try:
-                        response = prov.client.chat.completions.create(**kwargs)
-                        raw = response.choices[0].message.content
-                        parsed = _extract_json(raw)
-                        if parsed is not None:
-                            return parsed
-                    except Exception as retry_err:
-                        logger.warning(f"Credit retry failed: {retry_err}")
-                logger.warning(f"[{prov.name}:{active_model}] Invocation error: {e}")
+                # Auth errors, invalid model id, bad request: retrying won't help.
+                logger.warning(f"[deepseek:{active_model}] Invocation error: {e}")
+                break
 
         logger.warning("LLM completion returned None. Calling agent fallback.")
         return None

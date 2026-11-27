@@ -87,12 +87,13 @@
 \begin{center}
     \textbf{\Huge {{ contact.name }}} \\ \vspace{3pt}
     \small 
-    {% if contact.location %}{{ contact.location }} $|$ {% endif %}
-    \href{mailto:{{ contact.email }}}{ {{ contact.email }} }
-    {% if contact.phone %} $|$ {{ contact.phone }}{% endif %}
-    {% if contact.github %} $|$ \href{https://{{ contact.github }}}{ {{ contact.github }} }{% endif %}
-    {% if contact.linkedin %} $|$ \href{https://{{ contact.linkedin }}}{ {{ contact.linkedin }} }{% endif %}
-    {% if contact.portfolio %} $|$ \href{https://{{ contact.portfolio }}}{ {{ contact.portfolio }} }{% endif %}
+    {% set sep = joiner(" $|$ ") %}
+    {% if contact.location %}{{ sep() }}{{ contact.location }}{% endif %}
+    {% if contact.email %}{{ sep() }}\href{mailto:{{ links.email }}}{ {{ contact.email }} }{% endif %}
+    {% if contact.phone %}{{ sep() }}{{ contact.phone }}{% endif %}
+    {% if contact.github %}{{ sep() }}\href{https://{{ links.github }}}{ {{ contact.github }} }{% endif %}
+    {% if contact.linkedin %}{{ sep() }}\href{https://{{ links.linkedin }}}{ {{ contact.linkedin }} }{% endif %}
+    {% if contact.portfolio %}{{ sep() }}\href{https://{{ links.portfolio }}}{ {{ contact.portfolio }} }{% endif %}
     {% if contact.work_auth or contact.clearance %}
     \\ \vspace{1pt} \textbf{
       {% if contact.work_auth %}{{ contact.work_auth }}{% endif %}
@@ -167,7 +168,7 @@
   \resumeSubHeadingListStart
     {% for project in projects %}
     \resumeProjectHeading
-      { {% if project.url and project.url.strip() %}\href{https://{{ project.url.strip() }}}{\textbf{ {{- project.name.strip() -}} }}{% else %}\textbf{ {{- project.name.strip() -}} }{% endif %} }{ \emph{\small {% if project.date_range %}{{- project.technologies.strip() -}} $|$ {{- project.date_range.strip() -}}{% else %}{{- project.technologies.strip() -}}{% endif %} } }
+      { {% if project.url and project.url.strip() and links.projects[loop.index0] %}\href{https://{{ links.projects[loop.index0] }}}{\textbf{ {{- project.name.strip() -}} }}{% else %}\textbf{ {{- project.name.strip() -}} }{% endif %} }{ \emph{\small {% if project.date_range and project.technologies.strip() %}{{- project.technologies.strip() -}} $|$ {{- project.date_range.strip() -}}{% elif project.date_range %}{{- project.date_range.strip() -}}{% else %}{{- project.technologies.strip() -}}{% endif %} } }
       {% if project.bullets %}
       \resumeItemListStart
         {% for bullet in project.bullets %}
@@ -225,7 +226,7 @@
 
 {% if section_name == "awards" and awards %}
 %-----------AWARDS-----------
-\section{ {{- section_titles.get('awards', 'AWARDS \& ACHIEVEMENTS') -}} }
+\section{ {{- section_titles.get('awards', 'AWARDS \\& ACHIEVEMENTS') -}} }
 \begin{itemize}[leftmargin=0.15in, label={\tiny$\bullet$}, itemsep=-2pt, topsep=-1pt, parsep=0pt, partopsep=0pt]
    \small{
      {% for aw in awards %}
@@ -237,7 +238,7 @@
 
 {% if section_name == "leadership" and leadership %}
 %-----------LEADERSHIP-----------
-\section{ {{- section_titles.get('leadership', 'LEADERSHIP \& VOLUNTEERING') -}} }
+\section{ {{- section_titles.get('leadership', 'LEADERSHIP \\& VOLUNTEERING') -}} }
 \begin{itemize}[leftmargin=0.15in, label={\tiny$\bullet$}, itemsep=-2pt, topsep=-1pt, parsep=0pt, partopsep=0pt]
    \small{
      {% for lead in leadership %}

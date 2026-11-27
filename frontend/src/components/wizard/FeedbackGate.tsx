@@ -13,15 +13,18 @@ export const FeedbackGate: React.FC<FeedbackGateProps> = ({ sessionToken, onRese
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     try {
       await submitFeedback(sessionToken, feedbackText, rating, email);
       setSubmitted(true);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setError(err?.message || 'Could not submit feedback. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -118,6 +121,10 @@ export const FeedbackGate: React.FC<FeedbackGateProps> = ({ sessionToken, onRese
             Zero spam. Used exclusively for full-release perks and credits.
           </span>
         </div>
+
+        {error && (
+          <p className="text-xs font-bold text-[#dc4542]" role="alert">{error}</p>
+        )}
 
         <button
           type="submit"

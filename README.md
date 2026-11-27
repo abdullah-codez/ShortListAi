@@ -38,7 +38,8 @@
   * Agent 4: Google XYZ & Action-Verb Bullet Rewriter
   * Agent 5: Deterministic ATS & `r/EngineeringResumes` Rule Linter
 * **Tectonic & Jinja2**: Deterministic LaTeX compilation
-* **Multi-Provider LLM Gateway**: Groq, OpenRouter, DeepSeek, OpenAI failover
+* **DeepSeek LLM Gateway**: DeepSeek-V4.1-Flash / V4-Pro with deterministic fallback
+* **Supabase persistence**: sessions, quota, jobs and feedback (`backend/db/schema.sql`)
 
 ---
 
@@ -66,7 +67,7 @@ pip install -r backend/requirements.txt
 
 # Configure environment variables
 cp .env.example .env
-# Edit .env and supply your LLM API key (Groq, OpenRouter, or OpenAI)
+# Edit .env: DEEPSEEK_API_KEY, plus SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY for persistence
 
 # Start backend server
 uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload

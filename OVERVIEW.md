@@ -94,10 +94,10 @@ The platform extracts candidate information, analyzes the target job description
          ▼                                   ▼
 ┌──────────────────┐               ┌──────────────────┐
 │  AI ORCHESTRATOR │               │ DETERMINISTIC    │
-│  Groq (Fast)     │               │ COMPILER         │
-│  OpenRouter      │               │ Jinja2 Templates │
-│  DeepSeek/OpenAI │               │ Standalone       │
-│  Auto-Failover   │               │ Tectonic Engine  │
+│  DeepSeek API    │               │ COMPILER         │
+│  V4.1-Flash      │               │ Jinja2 Templates │
+│  V4-Pro          │               │ Standalone       │
+│  + Det. Fallback │               │ Tectonic Engine  │
 └──────────────────┘               └──────────────────┘
 ```
 
@@ -118,20 +118,20 @@ The platform extracts candidate information, analyzes the target job description
 - **Templating**: [Jinja2](https://jinja.palletsprojects.com/)
 
 ### LLM Orchestration & Failover
-- **Priority Order**:
-  1. **Groq**: High-throughput sub-second inference (`qwen/qwen3.8-27b`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`)
-  2. **OpenRouter**: Secondary fallback (`nvidia/nemotron-3.5-lightning:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`)
-  3. **DeepSeek**: `deepseek-chat`
-  4. **OpenAI**: `gpt-4o-mini`
-  5. **Deterministic Fallback Engine**: Pure regex and rule-based fallback if remote APIs are exhausted
+- **Provider**: DeepSeek only (OpenAI-compatible API at `https://api.deepseek.com`, called via the `openai` SDK).
+  - **Fast tier** `deepseek-flash` (DeepSeek-V4.1-Flash): JD analysis, candidate profile, resume writing.
+  - **Pro tier** `deepseek-v4-pro` (DeepSeek-V4-Pro): gap analysis / tailoring strategy.
+  - Both overridable via `DEEPSEEK_FAST_MODEL` / `DEEPSEEK_PRO_MODEL`; thinking mode off unless `DEEPSEEK_THINKING=true`.
+- **Deterministic Fallback Engine**: regex and rule-based fallback when no key is set or a call fails.
 - **Safety Mechanisms**:
-  - Automatic retry window detection on HTTP 429 (`try again in Xs`).
-  - Output token capping (`max_tokens=900`) to prevent OTPM admission rejection on free tiers.
-  - Inter-call pacing delays (`0.3s`) to prevent burst rate-limits.
+  - JSON mode (`response_format: json_object`) plus tolerant JSON extraction.
+  - One retry on rate limits, timeouts, connection errors and unparseable output.
+  - Inter-call pacing delay (`0.2s`).
 
 ### Storage & Database
 - **Local Storage**: Job outputs, PDFs, `.tex` files, and rendered PNG page previews saved under `storage/outputs/<job_id>/`.
-- **Database**: Dual-mode database service with local in-memory storage and pluggable [Supabase](https://supabase.com/) client support for session tracking, generation limits, and feedback storage.
+- **Database**: Hosted [Supabase](https://supabase.com/) (Postgres) persists sessions, the daily quota (atomic `adjust_generation_count` RPC), resume jobs and feedback. Create the tables with `backend/db/schema.sql`. Without credentials the service falls back to in-memory storage (lost on restart).
+- **Output files** are a cache: if `storage/outputs/<job_id>/` is missing (e.g. a new container), the PDF is rebuilt from the job's stored `final_resume_ast` on download/preview.
 
 ---
 
@@ -302,19 +302,17 @@ ShortListAi/
 ### Prerequisites
 - **Python**: Version 3.10 or higher
 - **Node.js**: Version 18 or higher (with npm)
-- **API Keys**: At least one LLM key (Groq, OpenRouter, or OpenAI)
+- **API Keys**: A DeepSeek API key (optional Supabase project for persistence)
 
 ### 1. Environment Configuration
 Copy `.env.example` to `.env` in the project root:
 ```env
-# Primary LLM API Keys
-GROQ_API_KEY=your_groq_api_key_here
-OPENROUTER_API_KEY=your_openrouter_key_here
-OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
-
-# Optional failover keys
-OPENAI_API_KEY=your_openai_key_here
+# LLM (DeepSeek only)
 DEEPSEEK_API_KEY=your_deepseek_key_here
+
+# Persistence (hosted Supabase; run backend/db/schema.sql first)
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your_secret_key_here
 
 # Daily usage limit for beta users
 BETA_MAX_GENERATIONS=2

@@ -57,10 +57,13 @@ export const StepResult: React.FC<StepResultProps> = ({ job, onNewResume }) => {
   // Studio and Compilation State
   const [pdfUrl, setPdfUrl] = useState<string>(`/api/v1/jobs/${job.id}/download/pdf`);
   const [texUrl, setTexUrl] = useState<string>(`/api/v1/jobs/${job.id}/download/tex`);
-  const [previewImages, setPreviewImages] = useState<string[]>([
-    `/api/v1/jobs/${job.id}/preview/page/1`,
-  ]);
-  const [pageCount, setPageCount] = useState<number>(1);
+  // Show every page of the initial PDF (previously only page 1 was shown
+  // until the first edit, even for a 2-page resume).
+  const initialPages = Math.max(1, job.page_count || 1);
+  const [previewImages, setPreviewImages] = useState<string[]>(
+    Array.from({ length: initialPages }, (_, i) => `/api/v1/jobs/${job.id}/preview/page/${i + 1}`)
+  );
+  const [pageCount, setPageCount] = useState<number>(initialPages);
   const [isCompiling, setIsCompiling] = useState<boolean>(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   const [compileError, setCompileError] = useState<string | null>(null);
@@ -70,33 +73,43 @@ export const StepResult: React.FC<StepResultProps> = ({ job, onNewResume }) => {
 
   // Debounce compilation timer
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Monotonic ids so that an older, slower compile response can never
+  // overwrite the preview of a newer one, and "Edits Pending" is only
+  // cleared when the *latest* edit has been compiled.
+  const compileSeqRef = useRef(0);
+  const editSeqRef = useRef(0);
 
   // Compile AST helper
   const executeCompile = async (currentAst: ResumeAST) => {
+    const seq = ++compileSeqRef.current;
+    const editSeqAtStart = editSeqRef.current;
     setIsCompiling(true);
     setCompileError(null);
     try {
       const res = await updateJobAST(job.id, currentAst);
+      if (seq !== compileSeqRef.current) return; // superseded by a newer compile
       if (res.success) {
         setPdfUrl(res.pdf_url);
         setTexUrl(res.tex_url);
-        if (res.preview_images && res.preview_images.length > 0) {
-          setPreviewImages(res.preview_images);
-        }
+        // Always replace the list: an empty list means the compile produced
+        // no PDF, and keeping old page URLs would show a stale preview.
+        setPreviewImages(res.preview_images || []);
         setPageCount(res.page_count || 1);
         setCompileError(res.error || null);
-        setHasUnsavedChanges(false);
+        if (editSeqRef.current === editSeqAtStart) setHasUnsavedChanges(false);
       }
     } catch (err: any) {
+      if (seq !== compileSeqRef.current) return;
       console.error('Compilation failed', err);
       setCompileError(err.message || 'LaTeX compilation error');
     } finally {
-      setIsCompiling(false);
+      if (seq === compileSeqRef.current) setIsCompiling(false);
     }
   };
 
   // AST change handler
   const handleASTChange = (updatedAst: ResumeAST) => {
+    editSeqRef.current++;
     setAst(updatedAst);
     setHasUnsavedChanges(true);
 
@@ -127,7 +140,8 @@ export const StepResult: React.FC<StepResultProps> = ({ job, onNewResume }) => {
     };
   }, []);
 
-  const score = job.lint_report?.overall_score ?? 98;
+  // Match the backend default (LintReport.overall_score = 100).
+  const score = job.lint_report?.overall_score ?? 100;
 
   return (
     <div className="space-y-4 w-full">
@@ -330,7 +344,11 @@ export const StepResult: React.FC<StepResultProps> = ({ job, onNewResume }) => {
               pageCount={pageCount}
               onRecompile={handleManualRecompile}
               autoRender={autoRender}
-              onToggleAutoRender={setAutoRender}
+              onToggleAutoRender={(enabled) => {
+                setAutoRender(enabled);
+                // Re-enabling auto-render should flush edits made while it was off.
+                if (enabled && hasUnsavedChanges) handleManualRecompile();
+              }}
             />
           </div>
         )}

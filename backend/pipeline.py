@@ -18,10 +18,50 @@ from backend.schemas.gap_analysis import GapAnalysisStrategy
 
 # Downstream deterministic pipeline (Preserved exactly as required)
 from backend.agents.agent5_linter import lint_and_autofix_resume
-from backend.renderer.page_budget import enforce_page_budget
+from backend.renderer.page_budget import enforce_page_budget, estimate_total_lines
 from backend.renderer.latex_renderer import renderer
+from backend.schemas.resume import ResumeAST
 
 logger = logging.getLogger(__name__)
+
+# Page capacity used by enforce_page_budget (lines per page budget).
+_LINES_PER_PAGE_BUDGET = {1: 56, 2: 115}
+
+
+def reconcile_section_order(ast: ResumeAST) -> ResumeAST:
+    """Guarantees every populated section appears in section_order.
+
+    The LaTeX template renders *only* sections listed in section_order, so a
+    section the LLM/strategy order omitted (publications, awards, a custom
+    section, or anything restored by the zero-deletion guards) was silently
+    dropped from the PDF. Missing populated sections are appended; the
+    summary, if present, is placed first.
+    """
+    populated = {
+        "experience": bool(ast.experience),
+        "skills": bool(ast.skills.categories or ast.skills.languages or ast.skills.frameworks
+                       or ast.skills.tools or ast.skills.coursework),
+        "education": bool(ast.education),
+        "projects": bool(ast.projects),
+        "certifications": bool(ast.certifications),
+        "publications": bool(ast.publications),
+        "awards": bool(ast.awards),
+        "leadership": bool(ast.leadership),
+    }
+    order: list = []
+    for key in ast.section_order:
+        if key not in order:
+            order.append(key)
+    for key, has_content in populated.items():
+        if has_content and key not in order:
+            order.append(key)
+    for key, items in ast.custom_sections.items():
+        if items and key not in order:
+            order.append(key)
+    if ast.summary and "summary" not in order:
+        order.insert(0, "summary")
+    ast.section_order = order
+    return ast
 
 
 async def run_pipeline(
@@ -60,7 +100,7 @@ async def run_pipeline(
         db.save_job(job)
 
     try:
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
 
         # -------------------------------------------------------------
         # STAGE 1: Parallel Execution of Agent 1 and Agent 2
@@ -81,9 +121,9 @@ async def run_pipeline(
 
         # Store baseline extracted artifacts for UI / session reference
         job.jd_analysis = jd_intelligence_to_analysis(jd_intel)
-        job.original_resume_ast = _build_deterministic_ast_from_profile(
+        job.original_resume_ast = reconcile_section_order(_build_deterministic_ast_from_profile(
             candidate_profile, GapAnalysisStrategy()
-        )
+        ))
         db.save_job(job)
 
         # -------------------------------------------------------------
@@ -120,11 +160,16 @@ async def run_pipeline(
         notify("linting", 88, "Checking ATS compliance and formatting rules...")
         job.status = JobStatus.linting
         db.save_job(job)
+        ast = reconcile_section_order(ast)
         ast, lint_report = lint_and_autofix_resume(ast)
 
         # Enforce Page Layout Budget
         ast = enforce_page_budget(ast, target_pages=ast.page_budget)
-        lint_report.estimated_line_count = len(ast.experience) * 4
+        # Report the real estimate (previously overwritten with a meaningless
+        # len(experience) * 4) and whether it fits the chosen page budget.
+        lint_report.estimated_line_count = estimate_total_lines(ast)
+        capacity = _LINES_PER_PAGE_BUDGET.get(ast.page_budget)
+        lint_report.page_budget_ok = capacity is None or lint_report.estimated_line_count <= capacity
         job.final_resume_ast = ast
         job.lint_report = lint_report
         job.interview_warnings = ast.interview_warnings
@@ -147,10 +192,14 @@ async def run_pipeline(
             try:
                 import pypdfium2 as pdfium
                 doc = pdfium.PdfDocument(pdf_path)
-                job_dir = settings.OUTPUT_DIR / job_id
-                for i in range(len(doc)):
-                    img_path = job_dir / f"page_{i+1}.png"
-                    doc[i].render(scale=2.0).to_pil().save(str(img_path))
+                try:
+                    job_dir = settings.OUTPUT_DIR / job_id
+                    job.page_count = len(doc)
+                    for i in range(len(doc)):
+                        img_path = job_dir / f"page_{i+1}.png"
+                        doc[i].render(scale=2.0).to_pil().save(str(img_path))
+                finally:
+                    doc.close()
             except Exception as e:
                 logger.warning(f"Initial preview page generation warning: {e}")
 

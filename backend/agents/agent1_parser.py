@@ -112,24 +112,57 @@ KNOWN_SECTIONS = {
     'experience': [
         'experience', 'experiences', 'work experience', 'work experiences', 'employment history',
         'work history', 'professional experience', 'professional experiences', 'volunteering experience',
-        'volunteer experience', 'relevant experience', 'career history', 'professional background'
+        'volunteer experience', 'relevant experience', 'career history', 'professional background',
+        'research experience', 'internships', 'internship experience', 'industry experience'
     ],
     'projects': ['projects', 'personal projects', 'technical projects', 'key projects', 'academic projects', 'selected projects'],
     'education': ['education', 'academic background', 'education & training', 'academic qualifications', 'qualifications', 'educational background'],
     'certifications': ['certifications', 'licenses & certifications', 'certificates', 'accreditations', 'courses & certifications'],
     'publications': ['publications', 'selected publications', 'papers', 'research papers', 'conference proceedings', 'journal publications', 'patents', 'patents & publications'],
     'awards': ['awards', 'honors', 'honors & awards', 'awards & achievements', 'selected achievements', 'achievements', 'accolades', 'scholarships', 'awards and achievements', 'awards and honors'],
-    'leadership': ['leadership', 'volunteering', 'leadership & volunteering', 'leadership and volunteering', 'volunteering & leadership', 'extracurricular', 'extracurricular activities', 'leadership & interpersonal skills', 'community involvement', 'activities'],
+    'leadership': ['leadership', 'volunteering', 'volunteer work', 'volunteer', 'leadership & volunteering', 'leadership and volunteering', 'volunteering & leadership', 'extracurricular', 'extracurricular activities', 'leadership & interpersonal skills', 'community involvement', 'activities'],
     'coursework': ['relevant coursework', 'coursework', 'relevant courses', 'courses', 'academic coursework']
+}
+
+# Common resume headings that have no dedicated AST field. They are preserved
+# verbatim as custom sections instead of being merged into the previous
+# section (which silently corrupted e.g. the last experience bullet).
+CUSTOM_SECTION_HEADINGS = {
+    'interests', 'hobbies', 'hobbies & interests', 'interests & hobbies', 'hobbies and interests',
+    'languages spoken', 'spoken languages', 'additional information', 'references',
+    'research', 'research interests', 'talks', 'speaking', 'presentations', 'conferences',
+    'memberships', 'professional memberships', 'affiliations', 'professional affiliations',
+    'open source', 'open source contributions', 'teaching', 'teaching experience',
+    'military service', 'training', 'workshops',
 }
 
 DEGREE_KEYWORDS = r'\b(Bachelor\s+of|Master\s+of|Masters\s+in|Bachelors\s+in|PhD|Doctor\s+of|B\.?S\.?|M\.?S\.?|B\.?Tech|B\.?E\.?|B\.?A\.?|M\.?A\.?|Associate\s+of|Diploma\s+in|Undergraduate|Graduate)\b'
 INSTITUTION_KEYWORDS = r'\b(University|College|Institute|School|Academy|Polytechnic|PIEAS|Sciences|Faculty|EPFL|IIT|ITB)\b'
 
 
+# Short standalone words that legitimately follow a single capital letter
+# ("Plan B for growth", "Vitamin C and", "Type T is") and must never be glued.
+_LIGATURE_STOPWORDS = {
+    'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from', 'has', 'in',
+    'into', 'is', 'it', 'of', 'on', 'or', 'over', 'the', 'to', 'via', 'was',
+    'were', 'with', 'vs', 'plus', 'then', 'than', 'that', 'this', 'using',
+}
+
+
 def fix_broken_ligatures(text: str) -> str:
-    """Repairs words broken by PDF font kerning (e.g. 'V oice' -> 'Voice', 'T ools' -> 'Tools')."""
-    return re.sub(r'\b([B-HJ-Z])\s+([a-zA-Z]{2,})\b', r'\1\2', text)
+    """Repairs words broken by PDF font kerning (e.g. 'V oice' -> 'Voice', 'T ools' -> 'Tools').
+
+    Kerning splits happen after capitals with large overhangs (T, V, W, Y, P, F, L)
+    and the continuation is always lowercase. Restricting to those letters, to a
+    lowercase continuation, and skipping common stop-words avoids corrupting real
+    text such as "C Python", "John F Kennedy", "R programming" or "Plan B for".
+    """
+    def _join(m: re.Match) -> str:
+        if m.group(2).lower() in _LIGATURE_STOPWORDS:
+            return m.group(0)
+        return m.group(1) + m.group(2)
+
+    return re.sub(r'(?<![\w.])([FLPTVWY]) ([a-z]{2,})\b', _join, text)
 
 
 def clean_header_line(line: str) -> str:
@@ -195,6 +228,10 @@ def split_sections(text: str) -> tuple[Dict[str, List[str]], List[str], List[str
             if cl in syns or cl_norm in [s.replace('&', 'and') for s in syns]:
                 matched_sec = sec_key
                 break
+        if not matched_sec and (cl in CUSTOM_SECTION_HEADINGS or cl_norm in {h.replace('&', 'and') for h in CUSTOM_SECTION_HEADINGS}):
+            # Custom section key = the heading as written (title-cased), so the
+            # renderer's default title reads naturally.
+            matched_sec = clean_header_line(raw_l).strip().title()
         if matched_sec:
             section_bounds.append((idx, matched_sec, raw_l.strip()))
 
@@ -213,30 +250,80 @@ def split_sections(text: str) -> tuple[Dict[str, List[str]], List[str], List[str
     return sections, header_lines, detected_order
 
 
-def calculate_yoe(experience: List[ExperienceEntry]) -> int:
-    """Computes total years of experience from date strings."""
-    total_months = 0
-    current_year = datetime.now().year
+_MONTH_INDEX = {
+    'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
+    'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
+}
+_YOE_DATE_TOKEN = re.compile(
+    r'(?:(?P<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(?:\d{1,2},?\s*)?'
+    r'|(?P<num>\b(?:0?[1-9]|1[0-2]))\s*[/.\-]\s*)?'
+    r'(?P<year>\b(?:19|20)\d\d\b)',
+    re.IGNORECASE,
+)
 
-    for job in experience:
-        dates = job.date_range.lower()
-        years = re.findall(r'\b(20\d\d|19\d\d)\b', dates)
-        if len(years) >= 2:
-            start_y, end_y = int(years[0]), int(years[1])
-            total_months += max(12, (end_y - start_y) * 12)
-        elif len(years) == 1 and any(pw.lower() in dates for pw in ["present", "current", "currently", "now"]):
-            start_y = int(years[0])
-            total_months += max(6, (current_year - start_y) * 12)
+
+def _job_interval(date_range: str) -> Optional[tuple]:
+    """Parses a date range into an inclusive (start, end) month index, or None."""
+    dates = (date_range or "").lower()
+    tokens = []
+    for m in _YOE_DATE_TOKEN.finditer(dates):
+        month = None
+        if m.group('mon'):
+            month = _MONTH_INDEX[m.group('mon')[:3].lower()]
+        elif m.group('num'):
+            month = int(m.group('num'))
+        tokens.append((int(m.group('year')), month))
+    if not tokens:
+        return None
+
+    now = datetime.now()
+    is_present = any(pw in dates for pw in ["present", "current", "now", "ongoing", "till date", "to date"])
+
+    start_y, start_m = tokens[0]
+    start = start_y * 12 + ((start_m or 1) - 1)
+    if len(tokens) >= 2:
+        end_y, end_m = tokens[1]
+        # Year-only end date: assume the role ran through that year's end
+        end = end_y * 12 + ((end_m or 12) - 1)
+    elif is_present:
+        end = now.year * 12 + (now.month - 1)
+    else:
+        # Single date: a role that started and ended in that month / year
+        end = start if start_m else start_y * 12 + 11
+    if end < start:
+        return None
+    return (start, end)
+
+
+def calculate_yoe(experience: List[ExperienceEntry]) -> int:
+    """Computes total years of experience from date strings.
+
+    Uses month precision when months are given (a 3-month internship is
+    3 months, not a full year) and merges overlapping roles so concurrent
+    jobs are not double-counted. Unparseable date ranges contribute nothing
+    rather than an invented year.
+    """
+    intervals = sorted(iv for iv in (_job_interval(j.date_range) for j in experience) if iv)
+    total_months = 0
+    cur_start = cur_end = None
+    for start, end in intervals:
+        if cur_end is None or start > cur_end + 1:
+            if cur_end is not None:
+                total_months += cur_end - cur_start + 1
+            cur_start, cur_end = start, end
         else:
-            total_months += 12
+            cur_end = max(cur_end, end)
+    if cur_end is not None:
+        total_months += cur_end - cur_start + 1
 
     return max(0, total_months // 12)
 
 
 def _extract_contact_info(top_lines: List[str], full_text: str) -> ContactInfo:
     """Robust extraction of candidate contact header."""
-    email_m = re.search(r'[\w\.-]+@[\w\.-]+\.\w+', full_text)
-    email = email_m.group(0) if email_m else "candidate@example.com"
+    email_m = re.search(r'[\w\.\+-]+@[\w\.-]+\.\w+', full_text)
+    # Never invent a contact address; leave blank when none is present.
+    email = email_m.group(0) if email_m else ""
 
     phone_m = re.search(r'(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4,8}', full_text)
     phone = phone_m.group(0).strip() if phone_m else None
@@ -280,12 +367,21 @@ def _extract_contact_info(top_lines: List[str], full_text: str) -> ContactInfo:
 
     github_m = re.search(r'github\.com/[\w\-]+', full_text, re.IGNORECASE)
     linkedin_m = re.search(r'linkedin\.com/in/[\w\-]+', full_text, re.IGNORECASE)
-    port_m = re.search(r'(?:https?:\/\/)?([a-zA-Z0-9\-\.]+\.(?:dev|io|me|com|org))', full_text)
+    # Portfolio: only look in the header block, never take the domain of an
+    # email address (jane@hotmail.com -> "hotmail.com"), and skip well-known
+    # non-portfolio hosts.
     portfolio = None
-    if port_m:
-        cand = port_m.group(1)
-        if 'github' not in cand and 'linkedin' not in cand and 'gmail' not in cand:
+    excluded_hosts = ('github', 'linkedin', 'gmail', 'hotmail', 'outlook', 'yahoo',
+                      'icloud', 'proton', 'live.com', 'aol.com', 'mail.')
+    header_text = "\n".join(top_lines)
+    for port_m in re.finditer(
+        r'(?<![@\w.\-])(?:https?:\/\/)?((?:[a-zA-Z0-9\-]+\.)+(?:dev|io|me|com|org|net|ai|app|tech|site)\b(?:/[\w\-./~%]*)?)',
+        header_text,
+    ):
+        cand = port_m.group(1).rstrip('/.')
+        if not any(h in cand.lower() for h in excluded_hosts):
             portfolio = cand
+            break
 
     return ContactInfo(
         name=name,
@@ -305,7 +401,8 @@ def _extract_education_deterministic(lines: List[str]) -> List[EducationEntry]:
         if l.strip() and not any(cl in clean_header_line(l).lower() for cl in KNOWN_SECTIONS['education'])
     ]
     if not clean_lines:
-        return [EducationEntry(institution="University", degree="Bachelor of Science", grad_date="2024")]
+        # Do NOT fabricate a degree/institution the candidate never listed.
+        return []
 
     entries: List[EducationEntry] = []
     curr_entry: Optional[EducationEntry] = None
@@ -335,8 +432,10 @@ def _extract_education_deterministic(lines: List[str]) -> List[EducationEntry]:
 
             clean_l = re.sub(r'[\s_—–\-=~\*#:,]+$', '', clean_l).strip()
 
-            inst = "University"
-            deg = "Bachelor of Science"
+            # Only record what is actually written; never substitute a
+            # placeholder institution, degree or graduation year.
+            inst = ""
+            deg = ""
 
             parts = [p.strip() for p in clean_l.split(',') if p.strip()]
             for p in parts:
@@ -344,13 +443,13 @@ def _extract_education_deterministic(lines: List[str]) -> List[EducationEntry]:
                     inst = p
                 elif re.search(DEGREE_KEYWORDS, p, re.IGNORECASE):
                     deg = p
-                elif inst == "University":
+                elif not inst:
                     inst = p
 
             curr_entry = EducationEntry(
-                institution=inst[:80] if inst else "University",
-                degree=deg[:100] if deg else "Bachelor of Science",
-                grad_date=date_m.group(0).strip() if date_m else "2024",
+                institution=inst[:80],
+                degree=deg[:100],
+                grad_date=date_m.group(0).strip() if date_m else None,
                 gpa=gpa,
                 details=[]
             )
@@ -361,7 +460,8 @@ def _extract_education_deterministic(lines: List[str]) -> List[EducationEntry]:
             elif entries:
                 entries[-1].details.append(line)
 
-    return entries if entries else [EducationEntry(institution="University", degree="Bachelor of Science", grad_date="2024")]
+    # Return only what was actually parsed; never invent a placeholder degree.
+    return entries
 
 
 TITLE_KEYWORDS_STRONG = r'\b(Engineer|Developer|Scientist|Intern|Specialist|Lead|Tech\s+Lead|Manager|Analyst|Assistant|Architect|Consultant|Director|Officer|Mentor|Founder|Co-Founder|CTO|CEO|VP|Head\s+of)\b'
@@ -425,7 +525,7 @@ def _extract_experience_deterministic(lines: List[str]) -> List[ExperienceEntry]
         if is_new_job_start:
             if current_job and (current_job['bullets'] or current_job['headers']):
                 jobs.append(_build_experience_entry(current_job))
-            current_job = {'headers': [], 'bullets': [], 'date': '2022 -- Present'}
+            current_job = {'headers': [], 'bullets': [], 'date': ''}
 
             block_end = i + date_offset + 1
             for j in range(i, block_end):
@@ -444,7 +544,7 @@ def _extract_experience_deterministic(lines: List[str]) -> List[ExperienceEntry]
             continue
         elif is_bullet:
             if not current_job:
-                current_job = {'headers': ['Company'], 'bullets': [], 'date': '2022 -- Present'}
+                current_job = {'headers': [], 'bullets': [], 'date': ''}
             if clean_l:
                 current_job['bullets'].append(clean_l)
         else:
@@ -457,7 +557,7 @@ def _extract_experience_deterministic(lines: List[str]) -> List[ExperienceEntry]
             elif current_job:
                 current_job['headers'].append(clean_l)
             else:
-                current_job = {'headers': [clean_l], 'bullets': [], 'date': '2022 -- Present'}
+                current_job = {'headers': [clean_l], 'bullets': [], 'date': ''}
         i += 1
 
     if current_job and (current_job['bullets'] or current_job['headers']):
@@ -469,10 +569,10 @@ def _extract_experience_deterministic(lines: List[str]) -> List[ExperienceEntry]
 def _build_experience_entry(job_dict: Dict[str, Any]) -> ExperienceEntry:
     headers = job_dict.get("headers", [])
     bullets = job_dict.get("bullets", [])
-    date_range = job_dict.get("date", "2022 -- Present")
+    date_range = job_dict.get("date", "")  # never invent employment dates
 
     company = "Company"
-    title = "Engineer"
+    title = ""  # never invent a job title
     location = None
 
     clean_hdrs = [
@@ -578,11 +678,14 @@ def _build_experience_entry(job_dict: Dict[str, Any]) -> ExperienceEntry:
             expanded_bullets.append(b)
 
     return ExperienceEntry(
-        company=company[:80] if company else "Company",
-        title=title[:80] if title else "Engineer",
+        # "Company" is only an internal "not found yet" sentinel; emit blank
+        # rather than a made-up label so the user sees what needs filling in.
+        company=company[:80] if company and company != "Company" else "",
+        title=title[:80] if title else "",
         location=location[:50] if location else None,
         date_range=date_range[:40],
-        bullets=expanded_bullets if expanded_bullets else ["Contributed to core engineering projects."]
+        # Preserve whatever bullets were parsed; do not fabricate placeholder achievements.
+        bullets=expanded_bullets
     )
 
 
@@ -619,7 +722,7 @@ def _extract_projects_deterministic(lines: List[str]) -> List[ProjectEntry]:
                     ))
                 pname = m.group(1).strip()
                 desc = m.group(2).strip()
-                tech = "Python, Git"
+                tech = ""  # never invent a tech stack
                 p_m = re.search(r'\(([^)]+)\)', pname)
                 if p_m:
                     tech = p_m.group(1).strip()
@@ -675,7 +778,7 @@ def _build_project_entry(proj_dict: Dict[str, Any]) -> ProjectEntry:
     header = proj_dict.get("header", "Project")
     bullets = proj_dict.get("bullets", [])
     name = "Project"
-    tech = "Python, Git"
+    tech = ""  # never invent a tech stack the candidate did not list
     date_range = None
 
     clean_hdr = re.sub(r'/[a-zA-Z\-_◎⌢]+', ' ', header).strip()
@@ -696,9 +799,10 @@ def _build_project_entry(proj_dict: Dict[str, Any]) -> ProjectEntry:
 
     return ProjectEntry(
         name=name[:60] if name else "Project",
-        technologies=tech[:120] if tech else "Python, Git",
+        technologies=tech[:120] if tech else "",
         date_range=date_range,
-        bullets=bullets if bullets else ["Designed and implemented application features."],
+        # Do not fabricate placeholder project bullets.
+        bullets=bullets,
     )
 
 
@@ -762,9 +866,10 @@ def _extract_skills_deterministic(lines: List[str], coursework_lines: List[str] 
             coursework = " ".join(cw_clean).strip()
 
     return SkillsSection(
-        languages=languages or "Python, SQL",
-        frameworks=frameworks or "FastAPI, Docker",
-        tools=tools or "Git, Linux",
+        # Never invent skills the candidate did not list; leave blank if absent.
+        languages=languages,
+        frameworks=frameworks,
+        tools=tools,
         cloud=cloud if cloud else None,
         coursework=coursework,
         categories=categories
@@ -859,7 +964,9 @@ def _extract_list_section(lines: List[str], section_key: str) -> List[str]:
     if curr_item:
         items.append(curr_item.strip())
 
-    return [it for it in items if len(it) > 5 and 'for a full list' not in it.lower()]
+    # Keep short but real entries ("Chess", "Dutch", "IEEE"); only drop
+    # single-character debris. The old `len > 5` cutoff silently deleted them.
+    return [it for it in items if len(it.strip()) >= 2 and 'for a full list' not in it.lower()]
 
 
 def parse_resume_deterministic(raw_text: str, candidate_context: str = "") -> ResumeAST:
@@ -899,7 +1006,7 @@ def parse_resume_deterministic(raw_text: str, candidate_context: str = "") -> Re
     current_year = datetime.now().year
     is_student = False
     for edu in education:
-        years = re.findall(r'\b(20\d\d)\b', edu.grad_date)
+        years = re.findall(r'\b(20\d\d)\b', edu.grad_date or "")
         if years and max(int(y) for y in years) >= current_year:
             is_student = True
             break

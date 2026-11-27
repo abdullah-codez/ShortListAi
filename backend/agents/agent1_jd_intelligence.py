@@ -86,11 +86,17 @@ def analyze_jd_intelligence_deterministic(jd_text: str) -> JDIntelligence:
     """Fallback deterministic JD parser if LLM is unavailable."""
     lower_jd = jd_text.lower()
     
+    def has_term(term: str) -> bool:
+        # Word-boundary match that also works for terms ending in symbols
+        # ("C++", "CI/CD") and does not fire inside longer words
+        # ("intern" in "internal", "lead" in "leadership").
+        return re.search(r'(?<![\w+#])' + re.escape(term.lower()) + r'(?![\w+#])', lower_jd) is not None
+
     # Infer seniority
-    if any(k in lower_jd for k in ["senior", "lead", "staff", "principal", "10+ years", "8+ years"]):
+    if any(has_term(k) for k in ["senior", "lead", "staff", "principal", "10+ years", "8+ years"]):
         seniority = "senior"
         page_budget = 2
-    elif any(k in lower_jd for k in ["junior", "entry level", "new grad", "intern", "0-2 years"]):
+    elif any(has_term(k) for k in ["junior", "entry level", "entry-level", "new grad", "intern", "internship", "0-2 years"]):
         seniority = "junior"
         page_budget = 1
     else:
@@ -105,7 +111,7 @@ def analyze_jd_intelligence_deterministic(jd_text: str) -> JDIntelligence:
         "FastAPI", "React", "PyTorch", "Docker", "Kubernetes", "AWS", "GCP", "PostgreSQL",
         "Qdrant", "Redis", "LangChain", "LangGraph", "RAG", "CI/CD", "Git"
     ]
-    found_tech = [t for t in known_tech if re.search(r'\b' + re.escape(t.lower()) + r'\b', lower_jd)]
+    found_tech = [t for t in known_tech if has_term(t)]
     
     reqs = []
     for t in found_tech:
@@ -153,7 +159,8 @@ def analyze_jd_intelligence_deterministic(jd_text: str) -> JDIntelligence:
             leadership_expectations="Individual contributor",
             complexity="Medium to high"
         ),
-        ats_keywords=found_tech if found_tech else ["Python", "Docker", "Git"],
+        # Never invent keywords the JD does not contain.
+        ats_keywords=found_tech,
         page_budget=page_budget
     )
 
@@ -170,7 +177,7 @@ def run_agent1_jd_intelligence(jd_text: str) -> JDIntelligence:
     parsed = llm_gateway.complete_json(
         system_prompt=SYSTEM_PROMPT,
         user_prompt=user_prompt,
-        model="DeepSeek-V4.1-Flash-1017",
+        model="fast",
         max_tokens=4000
     )
 

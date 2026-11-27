@@ -221,16 +221,21 @@ def run_agent3_gap_analysis(
     parsed = llm_gateway.complete_json(
         system_prompt=SYSTEM_PROMPT,
         user_prompt=user_prompt,
-        model="DeepSeek-V4-Pro-0813",
+        model="pro",
         max_tokens=4000
     )
 
     if parsed:
         try:
             strategy = GapAnalysisStrategy.model_validate(parsed)
-            # Enforce Moderate rule: no adjacent skills in moderate mode
-            if stretch_level == StretchLevel.moderate:
+            # Only aggressive mode may inject adjacent skills. Conservative is
+            # the strictest "facts only" mode, so it must be stripped too
+            # (previously only moderate was).
+            if stretch_level != StretchLevel.aggressive:
                 strategy.adjacent_skills = []
+            else:
+                # The prompt allows at most 2 adjacent technologies.
+                strategy.adjacent_skills = strategy.adjacent_skills[:2]
 
             logger.info("Agent 3 successfully formulated Gap Analysis & Strategy plan.")
             return strategy

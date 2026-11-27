@@ -42,11 +42,9 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({
   const handleZoomOut = () => setZoom((prev) => Math.max(60, prev - 15));
   const handleZoomReset = () => setZoom(100);
 
-  // Fallback to page 1 image if array is empty
-  const pages =
-    previewImages && previewImages.length > 0
-      ? previewImages
-      : [`/api/v1/jobs/${jobId}/preview/page/1`];
+  // An empty list means the last compile produced no PDF; show a notice
+  // instead of requesting a page image that does not exist.
+  const pages = previewImages || [];
 
   return (
     <div className="flex flex-col h-full min-h-0 space-y-3">
@@ -164,6 +162,11 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({
 
       {/* Main Preview Container with Independent Scrollbar */}
       <div className="flex-1 min-h-0 bg-[#141311] rounded-xl border border-[#383632] overflow-y-auto preview-scrollbar p-4 flex flex-col items-center space-y-6 shadow-inner">
+        {pages.length === 0 && (
+          <div className="text-xs text-[#9e9c97] font-bold py-16 text-center" data-job-id={jobId}>
+            No preview available. Fix the compilation issue above, or download the .tex source.
+          </div>
+        )}
         {pages.map((imgUrl, idx) => (
           <div
             key={idx}

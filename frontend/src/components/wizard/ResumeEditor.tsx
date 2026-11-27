@@ -55,8 +55,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
     publications: 'PUBLICATIONS',
     awards: 'AWARDS & ACHIEVEMENTS',
     leadership: 'LEADERSHIP & VOLUNTEERING',
-    summary: 'PROFESSIONAL SUMMARY',
+    summary: 'SUMMARY',
   };
+
+  const STANDARD_SECTION_KEYS = [
+    'experience', 'education', 'projects', 'skills', 'certifications',
+    'publications', 'awards', 'leadership', 'summary', 'coursework',
+  ];
 
   const sectionOrder = ast.section_order || [
     'experience',
@@ -94,16 +99,30 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
   const removeSection = (key: string) => {
     const newOrder = sectionOrder.filter((s) => s !== key);
+    // The renderer prints a summary at the top whenever "summary" is NOT in
+    // section_order, so removing the section must also clear its text or it
+    // stays in the PDF.
+    if (key === 'summary') {
+      onChange({ ...ast, section_order: newOrder, summary: null });
+      return;
+    }
     onChange({ ...ast, section_order: newOrder });
   };
 
   const addSection = (key: string) => {
     if (key === 'custom') {
       if (!newCustomSecName.trim()) return;
-      const cleanKey = newCustomSecName.trim().toLowerCase().replace(/\s+/g, '_');
+      const baseKey = newCustomSecName.trim().toLowerCase().replace(/\s+/g, '_');
+      // Never reuse a standard section key (a custom "Projects" would render
+      // twice) or overwrite an existing custom section's items.
+      let cleanKey = STANDARD_SECTION_KEYS.includes(baseKey) ? `custom_${baseKey}` : baseKey;
+      let suffix = 2;
+      while ((ast.custom_sections || {})[cleanKey] !== undefined) {
+        cleanKey = `${baseKey}_${suffix++}`;
+      }
       const updatedCustom = {
         ...(ast.custom_sections || {}),
-        [cleanKey]: ['Contributed key initiatives and milestones.'],
+        [cleanKey]: ['Describe an item for this section'],
       };
       const updatedTitles = {
         ...(ast.section_titles || {}),
@@ -124,26 +143,26 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
     // Standard section
     let newAst = { ...ast };
     if (key === 'summary' && !newAst.summary) {
-      newAst.summary = 'Results-driven software engineer with expertise in building scalable architectures and distributed systems.';
+      newAst.summary = 'Write a 1-2 sentence summary of your background';
     } else if (key === 'publications' && (!newAst.publications || newAst.publications.length === 0)) {
-      newAst.publications = ['Paper Title, IEEE / ACM Conference (2024)'];
+      newAst.publications = ['Paper Title, Venue (Year)'];
     } else if (key === 'awards' && (!newAst.awards || newAst.awards.length === 0)) {
-      newAst.awards = ['1st Place Hackathon Winner / Merit Scholar (2024)'];
+      newAst.awards = ['Award Title - Organization (Year)'];
     } else if (key === 'leadership' && (!newAst.leadership || newAst.leadership.length === 0)) {
-      newAst.leadership = ['Technical Lead / Mentor - Guided student engineering teams (2023–2024)'];
+      newAst.leadership = ['Role - Organization (Years)'];
     } else if (key === 'projects' && (!newAst.projects || newAst.projects.length === 0)) {
       newAst.projects = [
         {
-          name: 'Distributed Platform',
-          technologies: 'Python, Docker, PostgreSQL',
-          date_range: '2024',
-          url: 'github.com/user/project',
-          bullets: ['Engineered high-throughput service handling 5,000+ daily queries.'],
+          name: 'Project Name',
+          technologies: 'Technologies used',
+          date_range: '',
+          url: '',
+          bullets: ['Describe what you built and its impact'],
         },
       ];
     } else if (key === 'certifications' && (!newAst.certifications || newAst.certifications.length === 0)) {
       newAst.certifications = [
-        { name: 'AWS Certified Solutions Architect', issuer: 'AWS', date: '2024' },
+        { name: 'Certification Name', issuer: 'Issuing Organization', date: '' },
       ];
     }
 
@@ -169,10 +188,10 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
   const handleAddExperience = () => {
     const newEntry: ExperienceEntry = {
       company: 'Company Name',
-      title: 'Software Engineer',
-      location: 'City, ST',
-      date_range: '2024 – Present',
-      bullets: ['Developed core backend systems using modern distributed frameworks.'],
+      title: 'Job Title',
+      location: '',
+      date_range: 'Start -- End',
+      bullets: ['Describe an accomplishment'],
     };
     onChange({
       ...ast,
@@ -203,7 +222,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
   const handleAddExpBullet = (expIdx: number) => {
     const list = [...ast.experience];
-    list[expIdx].bullets = [...list[expIdx].bullets, 'Collaborated with cross-functional teams to improve system performance.'];
+    list[expIdx] = { ...list[expIdx], bullets: [...list[expIdx].bullets, 'Describe an accomplishment'] };
     onChange({ ...ast, experience: list });
   };
 
@@ -211,13 +230,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
     const list = [...ast.experience];
     const bList = [...list[expIdx].bullets];
     bList[bIdx] = val;
-    list[expIdx].bullets = bList;
+    list[expIdx] = { ...list[expIdx], bullets: bList };
     onChange({ ...ast, experience: list });
   };
 
   const handleDeleteExpBullet = (expIdx: number, bIdx: number) => {
     const list = [...ast.experience];
-    list[expIdx].bullets = list[expIdx].bullets.filter((_, i) => i !== bIdx);
+    list[expIdx] = { ...list[expIdx], bullets: list[expIdx].bullets.filter((_, i) => i !== bIdx) };
     onChange({ ...ast, experience: list });
   };
 
@@ -229,7 +248,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
     const temp = bList[bIdx];
     bList[bIdx] = bList[target];
     bList[target] = temp;
-    list[expIdx].bullets = bList;
+    list[expIdx] = { ...list[expIdx], bullets: bList };
     onChange({ ...ast, experience: list });
   };
 
@@ -237,9 +256,9 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
   const handleAddEducation = () => {
     const newEntry: EducationEntry = {
       institution: 'University / Institute',
-      degree: 'Bachelor of Science in Computer Science',
-      location: 'City, ST',
-      grad_date: '2024',
+      degree: 'Degree',
+      location: '',
+      grad_date: '',
       gpa: '',
       details: [],
     };
@@ -272,7 +291,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
   const handleAddEduDetail = (eduIdx: number) => {
     const list = [...ast.education];
-    list[eduIdx].details = [...(list[eduIdx].details || []), 'Minor in Mathematics / Dean’s Honors List'];
+    list[eduIdx] = { ...list[eduIdx], details: [...(list[eduIdx].details || []), 'Honors, minor, thesis, or other detail'] };
     onChange({ ...ast, education: list });
   };
 
@@ -280,13 +299,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
     const list = [...ast.education];
     const dList = [...(list[eduIdx].details || [])];
     dList[dIdx] = val;
-    list[eduIdx].details = dList;
+    list[eduIdx] = { ...list[eduIdx], details: dList };
     onChange({ ...ast, education: list });
   };
 
   const handleDeleteEduDetail = (eduIdx: number, dIdx: number) => {
     const list = [...ast.education];
-    list[eduIdx].details = (list[eduIdx].details || []).filter((_, i) => i !== dIdx);
+    list[eduIdx] = { ...list[eduIdx], details: (list[eduIdx].details || []).filter((_, i) => i !== dIdx) };
     onChange({ ...ast, education: list });
   };
 
@@ -294,10 +313,10 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
   const handleAddProject = () => {
     const newEntry: ProjectEntry = {
       name: 'Project Name',
-      technologies: 'Python, FastAPI, Docker',
-      date_range: '2024',
-      url: 'github.com/username/project',
-      bullets: ['Implemented end-to-end functionality with high test coverage.'],
+      technologies: 'Technologies used',
+      date_range: '',
+      url: '',
+      bullets: ['Describe what you built and its impact'],
     };
     onChange({
       ...ast,
@@ -328,7 +347,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
   const handleAddProjBullet = (projIdx: number) => {
     const list = [...ast.projects];
-    list[projIdx].bullets = [...list[projIdx].bullets, 'Optimized query latency and reduced cold start overhead.'];
+    list[projIdx] = { ...list[projIdx], bullets: [...list[projIdx].bullets, 'Describe what you built and its impact'] };
     onChange({ ...ast, projects: list });
   };
 
@@ -336,13 +355,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
     const list = [...ast.projects];
     const bList = [...list[projIdx].bullets];
     bList[bIdx] = val;
-    list[projIdx].bullets = bList;
+    list[projIdx] = { ...list[projIdx], bullets: bList };
     onChange({ ...ast, projects: list });
   };
 
   const handleDeleteProjBullet = (projIdx: number, bIdx: number) => {
     const list = [...ast.projects];
-    list[projIdx].bullets = list[projIdx].bullets.filter((_, i) => i !== bIdx);
+    list[projIdx] = { ...list[projIdx], bullets: list[projIdx].bullets.filter((_, i) => i !== bIdx) };
     onChange({ ...ast, projects: list });
   };
 
@@ -354,7 +373,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
     const temp = bList[bIdx];
     bList[bIdx] = bList[target];
     bList[target] = temp;
-    list[projIdx].bullets = bList;
+    list[projIdx] = { ...list[projIdx], bullets: bList };
     onChange({ ...ast, projects: list });
   };
 
@@ -399,13 +418,17 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
       }
     }
 
+    // Flat fields are derived from the current categories only. Falling back
+    // to the previous values meant that deleting the last category brought
+    // the deleted skills back (both in this editor, which re-synthesizes
+    // categories from the flat fields, and in the rendered PDF).
     return {
       ...ast.skills,
       categories: cats,
-      languages: languages || ast.skills?.languages || '',
-      frameworks: frameworks || ast.skills?.frameworks || '',
-      tools: tools || ast.skills?.tools || '',
-      cloud: cloud || ast.skills?.cloud || null,
+      languages,
+      frameworks,
+      tools,
+      cloud: cloud || null,
       coursework: extraCoursework !== undefined ? extraCoursework : (ast.skills?.coursework || null),
     };
   };
@@ -413,8 +436,8 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
   const handleAddSkillCategory = () => {
     const currentCats = getEffectiveCategories(ast.skills);
     const newCat: SkillCategory = {
-      category_name: 'Specialized Skills',
-      skills: 'Python, Docker, SQL',
+      category_name: 'Category',
+      skills: '',
     };
     const cats = [...currentCats, newCat];
     onChange({
@@ -460,7 +483,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
     const newCert: CertificationEntry = {
       name: 'Certification Name',
       issuer: 'Issuing Organization',
-      date: '2024',
+      date: '',
     };
     onChange({
       ...ast,

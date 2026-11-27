@@ -6,13 +6,15 @@ import logging
 import urllib.request
 import tarfile
 import io
+import threading
+from collections import defaultdict
 from pathlib import Path
 from typing import Tuple, Optional
 from jinja2 import Environment, FileSystemLoader
 
 from backend.config import settings
 from backend.schemas.resume import ResumeAST
-from backend.renderer.latex_escaper import escape_ast
+from backend.renderer.latex_escaper import escape_ast, build_link_targets
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +76,14 @@ class LatexRenderer:
             comment_end_string='##}'
         )
         self.template_name = "resume.tex.j2"
+        # Serialize compiles per job: concurrent recompiles of the same job
+        # write the same resume.tex/resume.pdf and would corrupt each other.
+        self._job_locks: dict = defaultdict(threading.Lock)
+        self._locks_guard = threading.Lock()
+
+    def _lock_for(self, job_id: str) -> threading.Lock:
+        with self._locks_guard:
+            return self._job_locks[job_id]
 
     def render_tex(self, ast: ResumeAST) -> str:
         """Renders escaped ResumeAST into clean LaTeX code."""
@@ -92,7 +102,8 @@ class LatexRenderer:
             custom_sections=escaped_ast.custom_sections,
             summary=escaped_ast.summary,
             section_order=escaped_ast.section_order,
-            section_titles=escaped_ast.section_titles
+            section_titles=escaped_ast.section_titles,
+            links=build_link_targets(ast),
         )
 
     def compile_pdf(self, job_id: str, ast: ResumeAST) -> Tuple[str, Optional[str], Optional[str]]:
@@ -103,6 +114,10 @@ class LatexRenderer:
         Returns:
             (tex_file_path, pdf_file_path, error_message)
         """
+        with self._lock_for(job_id):
+            return self._compile_pdf_locked(job_id, ast)
+
+    def _compile_pdf_locked(self, job_id: str, ast: ResumeAST) -> Tuple[str, Optional[str], Optional[str]]:
         tex_content = self.render_tex(ast)
 
         job_dir = settings.OUTPUT_DIR / job_id
@@ -116,14 +131,17 @@ class LatexRenderer:
             f.write(tex_content)
         logger.info(f"Generated LaTeX at {tex_path}")
 
-        # Clean up any pre-existing PDF to guarantee we never return a stale artifact on failure
-        if pdf_path.exists():
+        # Clean up any pre-existing PDF and page previews to guarantee we never
+        # return a stale artifact (e.g. an old page_2.png after the resume
+        # shrinks to one page, or the previous PDF after a failed compile).
+        for stale in [pdf_path, *job_dir.glob("page_*.png")]:
             try:
-                pdf_path.unlink()
+                stale.unlink()
             except Exception:
                 pass
 
         # Strategy 1: Check for Tectonic standalone compiler
+        tectonic_err: Optional[str] = None
         tectonic_bin = _ensure_tectonic_binary()
         if tectonic_bin and tectonic_bin.exists():
             try:
@@ -144,8 +162,10 @@ class LatexRenderer:
                     return str(tex_path), str(pdf_path), None
                 else:
                     err_msg = result.stderr.decode("utf-8", errors="ignore")
+                    tectonic_err = err_msg or "Tectonic produced no PDF"
                     logger.warning(f"Tectonic compile issue: {err_msg[:300]}. Falling back to pdflatex...")
             except Exception as e:
+                tectonic_err = str(e)
                 logger.warning(f"Tectonic execution failed: {e}. Falling back to pdflatex...")
 
         # Strategy 2: Check for system pdflatex
@@ -179,6 +199,11 @@ class LatexRenderer:
                 logger.error(f"Exception during pdflatex compilation: {e}")
                 return str(tex_path), None, str(e)
 
+        if tectonic_err:
+            # Tectonic exists but failed and there is no pdflatex to fall back
+            # to: report the real compile error instead of claiming that no
+            # compiler is installed.
+            return str(tex_path), None, f"LaTeX compilation error: {tectonic_err[-300:]}"
         logger.warning("No LaTeX compiler found. Returning .tex source only.")
         return str(tex_path), None, "No local LaTeX compiler found. Download .tex to compile."
 
