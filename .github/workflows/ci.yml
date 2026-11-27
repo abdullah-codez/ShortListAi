@@ -1,0 +1,163 @@
+# Every PR: lint, typecheck, generated-types drift, unit + integration tests (docs/TESTING.md).
+# Steps call the Makefile targets, so CI and local runs check the same things.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Never cancel a run on main: every merged commit keeps its result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash # explicit, so GitHub runs bash with -eo pipefail
+
+env:
+  UV_VERSION: "0.13.9"
+  NODE_VERSION: "24"
+  TECTONIC_VERSION: "0.16.9"
+  # sha256 of tectonic-0.16.9-x86_64-unknown-linux-musl.tar.gz, from the release's asset digests.
+  TECTONIC_SHA256: 60b13a0826ae7ad9ce34b4a2df06bff2cfcfa6dda8a915477c0cbb84e1a4a902
+
+jobs:
+  static:
+    name: lint, typecheck, types drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies (lockfiles must be current)
+        run: |
+          (cd backend && uv sync --locked)
+          (cd web && npm ci)
+
+      - run: make lint
+      - run: make typecheck
+
+      - name: make types leaves no diff
+        run: |
+          make types
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            git --no-pager diff
+            echo "::error::Generated files are stale. Run 'make types' and commit the result."
+            exit 1
+          fi
+
+  test:
+    name: unit + integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shortlist
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shortlist"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Integration tests fail instead of skipping when Postgres or Tectonic is missing.
+      SHORTLIST_REQUIRE_SERVICES: "1"
+      SHORTLIST_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/shortlist?connect_timeout=5
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/shortlist
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies (lockfiles must be current)
+        run: |
+          (cd backend && uv sync --locked)
+          (cd web && npm ci)
+
+      - name: Install Tectonic ${{ env.TECTONIC_VERSION }}
+        run: |
+          asset="tectonic-${TECTONIC_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          url="https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40${TECTONIC_VERSION}/${asset}"
+          dir="$RUNNER_TEMP/tectonic"
+          mkdir -p "$dir"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$dir/$asset" "$url"
+          echo "${TECTONIC_SHA256}  $dir/$asset" | sha256sum -c -
+          tar -xzf "$dir/$asset" -C "$dir"
+          rm "$dir/$asset"
+          echo "$dir" >> "$GITHUB_PATH"
+
+      # Files Tectonic fetches on demand. The key is unique per run, so files fetched later
+      # (new templates or fonts) are saved too; restore-keys picks the newest earlier cache.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/Tectonic
+          key: tectonic-bundle-${{ env.TECTONIC_VERSION }}-${{ github.run_id }}
+          restore-keys: tectonic-bundle-${{ env.TECTONIC_VERSION }}-
+
+      - name: Check Tectonic is on PATH
+        run: tectonic --version
+
+      # Fetch the bundle here, so a download failure is reported as setup, not as a test failure
+      # (tests must not need the network beyond the Postgres service).
+      - name: Warm up Tectonic (make setup does the same)
+        run: |
+          cd backend && uv run --no-sync python -m shortlist.compile.warmup
+          if [ ! -d ~/.cache/Tectonic ]; then
+            echo "::warning::~/.cache/Tectonic not found after warm-up; the bundle cache path is wrong."
+          fi
+
+      - name: Apply the dev auth shim to the service database (D-35)
+        working-directory: backend
+        run: |
+          uv run --no-sync python - <<'PY'
+          import os
+          from pathlib import Path
+
+          import psycopg
+
+          shim = Path("../infra/postgres/init/00_supabase_auth_shim.sql").read_bytes()
+          with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conn:
+              conn.execute(shim)
+          print("auth shim applied")
+          PY
+
+      - run: make db-migrate
+      - run: make test

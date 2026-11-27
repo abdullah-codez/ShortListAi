@@ -129,5 +129,13 @@ expect:
 ## Baselines and CI
 
 - Baselines live in `backend/evals/baselines/*.json`. They are updated only with `--update-baseline`, in a PR that shows the before/after diff.
-- **CI on every PR:** lint, typecheck, unit, and integration (a Postgres service container and Tectonic in the image).
-- **CI on PRs touching** `replica/`, `adapters/`, `prompts/`, `tailor/`, `llm/` or `rules/`: the evals on synthetic and committed cases. Private-corpus evals run locally or in a protected nightly job that has the corpus secret.
+- **CI on every PR** (`.github/workflows/ci.yml`):
+  - The `static` job runs `make lint`, `make typecheck`, and `make types`. It fails if `make types` leaves any diff.
+  - The `test` job runs `make db-migrate` and `make test`. It uses a Postgres 16 service container with the auth shim applied (D-35), and Tectonic pinned by version and sha256 on `PATH`. It sets `SHORTLIST_REQUIRE_SERVICES=1`.
+  - Both jobs install from the lockfiles (`uv sync --locked`, `npm ci`).
+  - Tectonic is fetched and warmed up before the tests run, so tests don't need the network.
+  - The uv, Node and Tectonic versions are pinned in the workflow `env:` blocks. When the compile-worker image lands (M1-T4), it must use the same Tectonic version as CI.
+- **CI on PRs touching output-affecting code** (`.github/workflows/eval.yml`) runs the evals on synthetic and committed cases. Output-affecting code means `replica/`, `adapters/`, `docmodel/`, `compile/`, `prompts/`, `tailor/`, `llm/`, `rules/`, `evals/`, `corpus/`, `uv.lock`, the `Makefile` and the eval workflow itself. Private-corpus evals run locally or in a protected nightly job that has the corpus secret.
+  - A stub runner prints the sentinel line `eval-<suite>: NOT IMPLEMENTED (...)`. That run is reported as **not run**, through a warning and the job summary, and the `gate` job is skipped (grey), never green.
+  - Once a runner produces metrics, `gate` runs, and it fails until the baseline comparison is implemented (M2-T9 / M3-T11).
+  - **Don't make `gate` a required status check before then.** GitHub counts a skipped job as passing for required checks.

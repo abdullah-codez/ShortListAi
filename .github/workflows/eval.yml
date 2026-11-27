@@ -1,0 +1,82 @@
+# Evals on PRs that touch output-affecting code (docs/TESTING.md, "Baselines and CI").
+#
+# The runners are stubs until M2-T9 (replica) and M3-T11 (tailor). A stub prints
+# "NOT IMPLEMENTED" and computes no metrics. This workflow reports that as NOT RUN:
+# the `gate` job is skipped (grey in the PR checks), never green. Once a runner is real,
+# `gate` runs and fails until the baseline comparison is written, so a gate can't pass by omission.
+name: Eval
+
+on:
+  pull_request:
+    paths:
+      - backend/src/shortlist/replica/**
+      - backend/src/shortlist/adapters/**
+      - backend/src/shortlist/tailor/**
+      - backend/src/shortlist/llm/**
+      - backend/src/shortlist/rules/**
+      - backend/prompts/**
+      - backend/src/shortlist/docmodel/**
+      - backend/src/shortlist/compile/**
+      - backend/uv.lock
+      - backend/evals/**
+      - corpus/**
+      - Makefile
+      - .github/workflows/eval.yml
+      - .github/scripts/run-eval.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.9"
+
+concurrency:
+  group: eval-${{ github.ref }}
+  # Never cancel a run on main: every merged commit keeps its result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  run:
+    name: run evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      replica: ${{ steps.replica.outputs.status }}
+      tailor: ${{ steps.tailor.outputs.status }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - run: cd backend && uv sync --locked
+
+      - name: Replica eval
+        id: replica
+        run: .github/scripts/run-eval.sh replica make eval-replica
+
+      - name: Tailoring eval
+        id: tailor
+        run: .github/scripts/run-eval.sh tailor make eval-tailor
+
+  gate:
+    name: eval gate (baseline comparison)
+    needs: run
+    if: needs.run.outputs.replica == 'ran' || needs.run.outputs.tailor == 'ran'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Compare with backend/evals/baselines/
+        run: |
+          echo "::error title=Eval gate not implemented::An eval produced metrics, but the baseline comparison isn't written yet (M2-T9 / M3-T11)."
+          exit 1
