@@ -39,7 +39,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
   *Done when:* every node in 20 synthetic docs has boxes within 2 pt of the PDF text bbox.
 - [x] **M1-T6 `pdfread`.** `PageModel` from pdfplumber (`REPLICA_ENGINE.md` §1), including links, wiring in the `fix_broken_ligatures` kerning fix and heading synonyms ported in M0-T3. Includes the v1 F9 test: short items such as "Chess" survive (D-42). Gate the kerning join on the glyph x-gap (`REPLICA_ENGINE.md` §1) and turn the known-limit `xfail` cases in `test_pdfread_port.py` into passing tests. Extend the corpus validator's absent-term check to manifest-id case resumes (D-46). Repair mis-decoded cp1252 text before it reaches `escape_latex` (U+0080-U+009F would otherwise fail the compile, and U+0085 would become a space instead of an ellipsis). Widen heading normalisation: letter-spaced ("E X P E R I E N C E"), roman numerals, "(cont.)", leading bullets or dashes.
   *Done when:* unit tests on synthetic PDFs pass.
-- [ ] **M1-T7 Jake's extract + fingerprint.** `PageModel` → tree + style for Jake's-family PDFs.
+- [x] **M1-T7 Jake's extract + fingerprint.** `PageModel` → tree + style for Jake's-family PDFs.
   *Done when:* on synthetic Jake's PDFs, the tree equals the ground truth and the style is within tolerance.
 - [ ] **M1-T8 Jake's parse.** Code-pane parser with raw-node fallback and parse-error rejection. Normalise CRLF to LF before building nodes: raw LaTeX may hold only newline line breaks (D-53). Drop comments before building raw nodes, which can't hold them (D-55).
   *Done when:* stability holds for 100% of synthetic docs, and raw/rejection tests pass.

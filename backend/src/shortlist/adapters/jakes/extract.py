@@ -239,12 +239,13 @@ def _header(
         for group in groups:
             if not group:
                 continue
-            pieces = [_join(group)] if len(groups) > 1 else _split_contacts(_join(group))
-            for text in pieces:
-                if ", " in _join(group) and len(groups) == 1 and len(pieces) > 1:
-                    separator = ", "
-                url = _link_for(ctx, cpage, group[0]) if len(pieces) == 1 else None
-                fields: dict[str, Any] = {"type": _contact_type(text, url), "text": text}
+            text = _join(group)
+            pieces, inline_sep = _split_contacts(text) if len(groups) == 1 else ([text], None)
+            if inline_sep:
+                separator = inline_sep
+            for piece, (x0, x1) in zip(pieces, _piece_ranges(group, text, pieces), strict=True):
+                url = _link_in(ctx, cpage, x0, x1, group[0])
+                fields: dict[str, Any] = {"type": _contact_type(piece, url), "text": piece}
                 if url:
                     fields["url"] = url
                 contacts.append(
@@ -263,13 +264,37 @@ def _header(
     return node, style
 
 
-def _split_contacts(text: str) -> list[str]:
-    for sep in (" | ", " / ", " · ", " • "):
+def _split_contacts(text: str) -> tuple[list[str], str | None]:
+    """Contacts written with a text separator in one span, and that separator."""
+    for sep in (" | ", " / ", " \u00b7 ", " \u2022 "):
         if sep in text:
-            return [t.strip() for t in text.split(sep) if t.strip()]
+            return [t.strip() for t in text.split(sep) if t.strip()], sep
     if ", " in text and "@" in text:  # comma-separated contacts (a location keeps its comma)
-        return [t.strip() for t in text.split(", ") if t.strip()]
-    return [text]
+        return [t.strip() for t in text.split(", ") if t.strip()], ", "
+    return [text], None
+
+
+def _piece_ranges(group: list[Span], text: str, pieces: list[str]) -> list[tuple[float, float]]:
+    """Each piece's x-range, estimated from its share of the text (one span holds them all)."""
+    if len(pieces) == 1:
+        return [(group[0].x0, group[-1].x1)]
+    x0, x1 = group[0].x0, group[-1].x1
+    per_char = (x1 - x0) / max(len(text), 1)
+    out, at = [], 0
+    for piece in pieces:
+        start = text.index(piece, at)
+        out.append((x0 + start * per_char, x0 + (start + len(piece)) * per_char))
+        at = start + len(piece)
+    return out
+
+
+def _link_in(ctx: _Ctx, page: int, x0: float, x1: float, span: Span) -> str | None:
+    middle_y = (span.top + span.bottom) / 2
+    for p, link in ctx.links:
+        overlap = min(x1, link.x1) - max(x0, link.x0)
+        if p == page and overlap > 0.5 * (x1 - x0) and link.top - 2 <= middle_y <= link.bottom + 2:
+            return str(link.uri)
+    return None
 
 
 def _section_type(title: str) -> SectionType:
@@ -327,12 +352,12 @@ def _skills(ctx: _Ctx, n: int, body: list[int], bits: dict[str, Any]) -> list[di
         if spans[0].bold and len(spans) > 1:
             rows.append({"label": spans[0].text, "rest": _join(spans[1:])})
             bits.setdefault("label_bold", True)
-        elif rows and not (": " in line.text and not spans[0].bold and _starts_row(line)):
-            rows[-1]["rest"] += " " + line.text  # a wrapped row continues
-        elif ": " in line.text:
-            label, _, rest = line.text.partition(": ")
-            rows.append({"label": label, "rest": ": " + rest})
+        elif (labelled := _plain_label(line)) is not None:
+            label, suffix, rest = labelled
+            rows.append({"label": label, "rest": suffix + " " + rest})
             bits.setdefault("label_bold", False)
+        elif rows:
+            rows[-1]["rest"] += " " + line.text  # a wrapped row continues
         else:
             rows.append({"label": "", "rest": line.text})
     out: list[dict[str, Any]] = []
@@ -340,6 +365,8 @@ def _skills(ctx: _Ctx, n: int, body: list[int], bits: dict[str, Any]) -> list[di
         rest = row["rest"]
         stripped = rest.lstrip()
         suffix = ":" if stripped.startswith(":") else (" -" if stripped.startswith("-") else "")
+        if suffix == "" and rest.startswith(" -"):
+            suffix = " -"
         bits.setdefault("label_suffix", suffix)
         items_text = stripped[len(suffix.strip()) :].strip() if suffix else stripped
         sep = next((x for x in (" | ", " \u00b7 ") if x in items_text), ", ")
@@ -353,10 +380,15 @@ def _skills(ctx: _Ctx, n: int, body: list[int], bits: dict[str, Any]) -> list[di
     return out
 
 
-def _starts_row(line: Line) -> bool:
-    """An unbolded skills row starts with a short label and ": "."""
-    label = line.text.partition(": ")[0]
-    return 0 < len(label) <= 40 and "," not in label
+def _plain_label(line: Line) -> tuple[str, str, str] | None:
+    """(label, suffix, items) for a skills row whose label isn't bold: a short label before ": "
+    or " - " at the start of the line. None for a wrapped continuation."""
+    text = line.text
+    for suffix in (": ", " - "):
+        label, found, rest = text.partition(suffix)
+        if found and 0 < len(label) <= 40 and not any(ch in label for ch in ",|"):
+            return label, suffix.rstrip(), rest
+    return None
 
 
 def _paragraphs(ctx: _Ctx, n: int, body: list[int]) -> list[dict[str, Any]]:

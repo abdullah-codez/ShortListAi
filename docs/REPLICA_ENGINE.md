@@ -60,7 +60,7 @@ Rules are evaluated in order. Thresholds live in `replica/tiering.py` and are ca
 
 **Multi-column test:** cluster the left x of text lines. The page is multi-column if two or more clusters each hold at least 20% of the lines and overlap vertically over at least 30% of the page height. Right-aligned date and location spans are excluded before clustering.
 
-**Jake's fingerprint features** (weights are tuned in M2):
+**Jake's fingerprint features** (weights are tuned in M2; the M1-T7 weights favour structure over fonts, so Jake's template in another bundled font still scores ≥ 0.80, D-58):
 
 - TeX producer (pdfTeX, XeTeX, LuaTeX, xdvipdfmx)
 - Computer Modern or Latin Modern fonts
@@ -71,7 +71,7 @@ Rules are evaluated in order. Thresholds live in `replica/tiering.py` and are ca
 
 ## 3. Content extraction
 
-**Tier A:** `adapter.extract(page)` uses the template's known geometry.
+**Tier A:** `adapter.extract(page)` uses the template's known geometry. For Jake's (`adapters/jakes/extract.py`): the first line is the name and the lines before the first heading are contacts; a heading starts at the text's left edge (the body is indented by the list margin); a line led by a bold span starts an entry, a bullet glyph starts a bullet and lines aligned with its text continue it; rows map to fields by the adapter's default `entry_rows`. Every line must land in a node, or extraction raises `NotJakes` and the caller falls back to Tier B.
 
 **Tier B: generic role labelling.**
 
