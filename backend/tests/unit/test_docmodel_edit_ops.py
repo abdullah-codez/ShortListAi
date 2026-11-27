@@ -35,78 +35,78 @@ def run(*ops: EditOp, **kw: Any) -> Any:
 
 
 # (rule, allowed ops, rejected ops). Each row is one allow and one reject case for that rule.
+ORDER = ["s1", "s2", "s3", "s4", "s5"]  # every section of the fixture
+
+
+def add(parent: str = "s2.e1", cite: str = "F2", **kw: Any) -> EditOp:
+    return op(op="add_bullet", parent_id=parent, text="New", cites={"text": [cite]}, **kw)
+
+
+def move(node: str, parent: str, after: str | None = None, **kw: Any) -> EditOp:
+    return op(op="move", node_id=node, parent_id=parent, after_id=after, **kw)
+
+
+# (rule, allowed ops, rejected ops). Each row is one allow and one reject case for that rule.
 CASES: list[tuple[Rule, list[EditOp], list[EditOp]]] = [
     (
         Rule.DUPLICATE_OP_ID,
-        [rewrite(), rewrite("s2.e2.b1", op_id="o2", cites={"text": ["F2"]})],
-        [rewrite(), rewrite("s2.e2.b1", cites={"text": ["F2"]})],
+        [rewrite(), rewrite("s2.e1.b3", op_id="o2", cites={"text": ["F4"]})],
+        [rewrite(), rewrite("s2.e1.b3", cites={"text": ["F4"]})],
+    ),
+    # One op per node and aspect: a second rewrite of the same bullet is refused (D-50).
+    (
+        Rule.DUPLICATE_TARGET,
+        [rewrite(), move("s2.e1.b1", "s2.e1", "s2.e1.b3", op_id="o2")],
+        [rewrite(), rewrite(op_id="o2", text="Built 13 REST APIs")],
     ),
     (Rule.UNKNOWN_NODE, [rewrite()], [rewrite("nope")]),
     (Rule.WRONG_ARGS, [rewrite()], [rewrite(items=["x"])]),
     (
         Rule.WRONG_ARGS,
-        [op(op="suggest", suggestion={"type": "other"})],
-        [op(op="suggest", suggestion={"type": "other"}, cites={"text": ["F1"]})],
+        [op(op="suggest", suggestion={"type": "other", "note": "Add a link"})],
+        [op(op="suggest", suggestion={"type": "other", "note": "x"}, cites={"text": ["F1"]})],
     ),
     (Rule.NO_REASON, [rewrite()], [rewrite(reason="   ")]),
     (Rule.PINNED, [rewrite()], [rewrite("s2.e1.b2")]),
-    (Rule.CITES_TEXT, [rewrite()], [rewrite(cites={})]),
-    (Rule.CITES_UNKNOWN, [rewrite()], [rewrite(cites={"text": ["F99"]})]),
-    (Rule.TEXT_LENGTH, [rewrite(text="x" * 300)], [rewrite(text="x" * 301)]),
-    (Rule.TEXT_LENGTH, [rewrite()], [rewrite(text="   ")]),
-    (Rule.REWRITE_TARGET, [rewrite()], [rewrite("s1.p1")]),
-    (
-        Rule.ADD_PARENT,
-        [op(op="add_bullet", parent_id="s2.e1", text="New", cites={"text": ["F2"]})],
-        [op(op="add_bullet", parent_id="s2", text="New", cites={"text": ["F2"]})],
-    ),
-    # F4 only backs a hidden bullet, so it's free; F1 backs the visible "Built REST APIs".
-    (
-        Rule.ADD_DUPLICATE_BASIS,
-        [op(op="add_bullet", parent_id="s2.e1", text="New", cites={"text": ["F4"]})],
-        [op(op="add_bullet", parent_id="s2.e1", text="New", cites={"text": ["F1"]})],
-    ),
-    (
-        Rule.AFTER_NOT_SIBLING,
-        [
-            op(
-                op="add_bullet",
-                parent_id="s2.e1",
-                after_id="s2.e1.b1",
-                text="New",
-                cites={"text": ["F2"]},
-            )
-        ],
-        [
-            op(
-                op="add_bullet",
-                parent_id="s2.e1",
-                after_id="s2.e2.b1",
-                text="New",
-                cites={"text": ["F2"]},
-            )
-        ],
-    ),
-    (
-        Rule.MOVE_TARGET,
-        [op(op="move", node_id="s2.e1.b1", parent_id="s2.e1", after_id="s2.e1.b3")],
-        [op(op="move", node_id="s3", parent_id="doc", after_id="header")],
-    ),
-    (
-        Rule.MOVE_SCOPE,
-        [op(op="move", node_id="s2.e2.b1", parent_id="s2.e1")],
-        [op(op="move", node_id="s2.e1.b1", parent_id="s3.e1")],
-    ),
-    (
-        Rule.MOVE_SCOPE,
-        [op(op="move", node_id="s2.e2", parent_id="s2")],
-        [op(op="move", node_id="s2.e2", parent_id="s5")],
-    ),  # sections stay put: no cross-section entries
+    (Rule.PINNED, [move("s2.e1.b1", "s2.e1", "s2.e1.b3")], [move("s2.e1.b2", "s2.e1")]),
     (
         Rule.PINNED,
-        [op(op="move", node_id="s2.e1.b1", parent_id="s2.e2")],
-        [op(op="move", node_id="s2.e1.b2", parent_id="s2.e2")],
+        [op(op="hide", node_id="s2.e2")],
+        [op(op="hide", node_id="s2.e1")],
+    ),  # holds a pin
+    (Rule.PINNED, [move("s2.e2", "s2")], [move("s2.e1", "s2", "s2.e2")]),  # entry holding a pin
+    (Rule.CITES_TEXT, [rewrite()], [rewrite(cites={})]),
+    (Rule.CITES_UNKNOWN, [rewrite()], [rewrite(cites={"text": ["F99"]})]),
+    (Rule.CITES_UNKNOWN, [rewrite()], [rewrite(cites={"text": ["F9"]})]),  # quotes a missing node
+    # A claim is built only from its own job's facts (or context facts) (D-50).
+    (Rule.CITES_OTHER_ENTRY, [add("s2.e2", "F2")], [add("s2.e2", "F1")]),
+    (
+        Rule.CITES_OTHER_ENTRY,
+        [rewrite("s2.e2.b1", cites={"text": ["F3"]})],
+        [rewrite("s2.e2.b1", cites={"text": ["F1"]})],
     ),
+    (Rule.TEXT_LENGTH, [rewrite(text="x" * 300)], [rewrite(text="x" * 301)]),
+    (Rule.TEXT_LENGTH, [rewrite()], [rewrite(text="   ")]),
+    (Rule.TEXT_LENGTH, [rewrite(text="**Built** APIs")], [rewrite(text="**  **")]),
+    (
+        Rule.TEXT_LENGTH,
+        [op(op="rewrite_summary", node_id="s1.p1", text="x" * 600, cites={"text": ["F2"]})],
+        [op(op="rewrite_summary", node_id="s1.p1", text="x" * 601, cites={"text": ["F2"]})],
+    ),
+    (Rule.REWRITE_TARGET, [rewrite()], [rewrite("s1.p1")]),
+    (Rule.ADD_PARENT, [add("s2.e1")], [add("s2")]),
+    # F4 only backs a hidden bullet, so it's free; F1 backs the visible "Built REST APIs".
+    (Rule.ADD_DUPLICATE_BASIS, [add("s2.e1", "F4")], [add("s2.e1", "F1")]),
+    (
+        Rule.AFTER_NOT_SIBLING,
+        [add("s2.e1", after_id="s2.e1.b1")],
+        [add("s2.e1", after_id="s2.e2.b1")],
+    ),
+    (Rule.MOVE_TARGET, [move("s2.e1.b1", "s2.e1", "s2.e1.b3")], [move("s3", "doc", "header")]),
+    # Tailoring only reorders: a bullet within its entry, an entry within its section (D-50).
+    (Rule.MOVE_SCOPE, [move("s2.e1.b1", "s2.e1", "s2.e1.b3")], [move("s2.e2.b1", "s2.e1")]),
+    (Rule.MOVE_SCOPE, [move("s2.e2", "s2")], [move("s2.e2", "s5")]),
+    (Rule.MOVE_SCOPE, [move("s3.e1.b1", "s3.e1")], [move("s2.e2.b1", "s2")]),
     (Rule.HIDE_TARGET, [op(op="hide", node_id="s2.e2")], [op(op="hide", node_id="s2")]),
     (Rule.HIDE_TARGET, [op(op="hide", node_id="s2.e1.b1")], [op(op="hide", node_id="c1")]),
     (Rule.HIDE_TARGET, [op(op="hide", node_id="s2.e1.b1")], [op(op="hide", node_id="header")]),
@@ -121,6 +121,11 @@ CASES: list[tuple[Rule, list[EditOp], list[EditOp]]] = [
         [op(op="rewrite_tech", node_id="s4.r1", items=["Python"])],
     ),
     (
+        Rule.TECH_TARGET,
+        [op(op="rewrite_tech", node_id="s2.e1", items=["Python"])],
+        [op(op="rewrite_tech", node_id="s2.e2", items=["Python"], cites={"Python": ["F2"]})],
+    ),  # no list
+    (
         Rule.ITEMS_CITED,
         [
             op(
@@ -134,8 +139,23 @@ CASES: list[tuple[Rule, list[EditOp], list[EditOp]]] = [
     ),
     (
         Rule.ITEMS_CITED,
-        [op(op="rewrite_tech", node_id="s2.e1", items=[])],  # removal needs no cite
+        [op(op="rewrite_tech", node_id="s2.e1", items=[" python "])],  # same item
         [op(op="rewrite_tech", node_id="s2.e1", items=["Python", "Rust"])],
+    ),
+    (
+        Rule.ITEMS_SHAPE,
+        [op(op="rewrite_skills_row", node_id="s4.r1", items=["SQL"])],
+        [op(op="rewrite_skills_row", node_id="s4.r1", items=[])],
+    ),
+    (
+        Rule.ITEMS_SHAPE,
+        [op(op="rewrite_skills_row", node_id="s4.r1", items=["SQL", "Python"])],
+        [op(op="rewrite_skills_row", node_id="s4.r1", items=["SQL", "sql"])],
+    ),
+    (
+        Rule.ITEMS_SHAPE,
+        [op(op="rewrite_skills_row", node_id="s4.r1", items=["SQL"])],
+        [op(op="rewrite_skills_row", node_id="s4.r1", items=["x" * 61], cites={"x" * 61: ["F2"]})],
     ),
     (
         Rule.SUMMARY_TARGET,
@@ -156,7 +176,32 @@ CASES: list[tuple[Rule, list[EditOp], list[EditOp]]] = [
     ),
     (
         Rule.SUGGEST_SHAPE,
+        [op(op="suggest", suggestion={"type": "section_order", "order": ORDER[::-1]})],
         [op(op="suggest", suggestion={"type": "section_order", "order": ["s3", "s2"]})],
+    ),
+    (
+        Rule.SUGGEST_SHAPE,
+        [
+            op(
+                op="suggest",
+                suggestion={"type": "add_section", "section_type": "awards", "title": "Awards"},
+            )
+        ],
+        [
+            op(
+                op="suggest",
+                suggestion={
+                    "type": "add_section",
+                    "section_type": "awards",
+                    "title": "Awards",
+                    "body": "Won the Turing Award",
+                },
+            )
+        ],
+    ),
+    (
+        Rule.SUGGEST_SHAPE,
+        [op(op="suggest", suggestion={"type": "other", "note": "Add a portfolio link"})],
         [op(op="suggest", suggestion={"type": "reorder_everything"})],
     ),
 ]
@@ -190,8 +235,8 @@ def test_tailoring_never_deletes() -> None:
     ops = [
         rewrite(),
         op(op_id="o2", op="hide", node_id="s2.e2"),
-        op(op_id="o3", op="move", node_id="s2.e2.b1", parent_id="s2.e1"),
-        op(op_id="o4", op="rewrite_skills_row", node_id="s4.r1", items=[]),
+        move("s2.e1.b1", "s2.e1", "s2.e1.b3", op_id="o3"),
+        op(op_id="o4", op="rewrite_skills_row", node_id="s4.r1", items=["SQL"]),
         op(op_id="o5", op="add_bullet", parent_id="s3.e1", text="New", cites={"text": ["F3"]}),
     ]
     before = {n.id for n in walk(version().tree.root)}
@@ -210,7 +255,7 @@ def test_applied_version_and_change_records() -> None:
             text="Shipped X",
             cites={"text": ["F2"]},
         ),
-        op(op_id="o3", op="suggest", suggestion={"type": "section_order", "order": ["s3", "s2"]}),
+        op(op_id="o3", op="suggest", suggestion={"type": "section_order", "order": ORDER[::-1]}),
     )
     assert (v.version, v.parent_version, v.created_by, v.run_id) == (1, 0, "tailor", RUN)
     ix = index(v.tree)
@@ -245,9 +290,24 @@ def test_bold_markers_follow_the_document_convention() -> None:
 
 
 def test_hidden_bullet_rewrite_and_ops_against_earlier_ops_in_the_batch() -> None:
-    # Ops are checked against the tree as earlier ops left it: a moved bullet can be rewritten.
-    v = run(
-        op(op="move", node_id="s2.e2.b1", parent_id="s2.e1"),
-        rewrite("s2.e2.b1", op_id="o2", cites={"text": ["F2"]}),
-    )
-    assert index(v.tree).parent["s2.e2.b1"] == "s2.e1"
+    # Ops are checked against the tree as earlier ops left it: a moved bullet can be rewritten,
+    # since position and text are different aspects.
+    v = run(move("s2.e1.b1", "s2.e1", "s2.e1.b3"), rewrite(op_id="o2"))
+    assert [c.id for c in index(v.tree).nodes["s2.e1"].children] == [
+        "s2.e1.b2",
+        "s2.e1.b3",
+        "s2.e1.b1",
+    ]
+
+
+def test_pending_changes_from_an_earlier_run_block_a_second_change() -> None:
+    first = run(rewrite())
+    with pytest.raises(InvalidOp) as excinfo:
+        apply_edit_ops(first, [rewrite(op_id="o2", text="Again")], facts=FACTS, run_id=RUN)
+    assert excinfo.value.rule is Rule.DUPLICATE_TARGET
+
+
+def test_text_never_holds_control_characters() -> None:
+    with pytest.raises(InvalidOp) as excinfo:
+        run(rewrite(text="Built" + chr(0) + "APIs"))
+    assert excinfo.value.rule is Rule.INVALID_RESULT

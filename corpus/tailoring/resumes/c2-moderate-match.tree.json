@@ -121,8 +121,7 @@
               "Scikit-learn",
               "Pandas",
               "NumPy",
-              "NLP basics (TF-IDF",
-              "NLTK)",
+              "NLP basics (TF-IDF, NLTK)",
               "OpenAI API"
             ]
           },
@@ -135,9 +134,7 @@
             "items": [
               "Docker",
               "Docker Compose",
-              "AWS (S3",
-              "RDS",
-              "CloudWatch)",
+              "AWS (S3, RDS, CloudWatch)",
               "Linux",
               "Git"
             ]

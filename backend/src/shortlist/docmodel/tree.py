@@ -57,12 +57,25 @@ def subtree_ids(node: Node) -> set[str]:
     return {n.id for n in walk(node)}
 
 
+class MissingNode(ValueError):
+    """An edit named a node that isn't in the tree. Edits never silently do nothing."""
+
+
 def _rebuild(node: Node, fn: Callable[[Node], Node]) -> Node:
     children = [_rebuild(c, fn) for c in node.children]
     return fn(node.model_copy(update={"children": children}))
 
 
+def _require_ids(tree: ContentTree, *ids: str) -> None:
+    present = {n.id for n in walk(tree.root)}
+    missing = [i for i in ids if i not in present]
+    if missing:
+        raise MissingNode(f"not in the tree: {missing}")
+
+
 def replace(tree: ContentTree, node_id: str, update: Callable[[Node], Node]) -> ContentTree:
+    _require_ids(tree, node_id)
+
     def fn(n: Node) -> Node:
         return update(n) if n.id == node_id else n
 
@@ -70,6 +83,10 @@ def replace(tree: ContentTree, node_id: str, update: Callable[[Node], Node]) -> 
 
 
 def remove(tree: ContentTree, node_id: str) -> ContentTree:
+    _require_ids(tree, node_id)
+    if node_id == tree.root.id:
+        raise MissingNode("the root can't be removed")
+
     def fn(n: Node) -> Node:
         if any(c.id == node_id for c in n.children):
             return n.model_copy(update={"children": [c for c in n.children if c.id != node_id]})
@@ -80,6 +97,10 @@ def remove(tree: ContentTree, node_id: str) -> ContentTree:
 
 def insert(tree: ContentTree, parent_id: str, after_id: str | None, node: Node) -> ContentTree:
     """Insert `node` under `parent_id`, right after `after_id` (None = first child)."""
+    _require_ids(tree, parent_id)
+    parent = index(tree).nodes[parent_id]
+    if after_id is not None and after_id not in {c.id for c in parent.children}:
+        raise MissingNode(f"{after_id!r} isn't a child of {parent_id!r}")
 
     def fn(n: Node) -> Node:
         if n.id != parent_id:

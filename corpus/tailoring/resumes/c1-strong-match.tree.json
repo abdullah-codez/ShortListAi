@@ -135,9 +135,7 @@
             "items": [
               "Docker",
               "Kubernetes",
-              "AWS (ECS",
-              "S3",
-              "EC2)",
+              "AWS (ECS, S3, EC2)",
               "PostgreSQL",
               "Git",
               "CI/CD GitHub Actions"

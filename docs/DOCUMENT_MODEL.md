@@ -183,16 +183,16 @@ class EditOp(BaseModel):
 
 | Op | Allowed target | Rules |
 | --- | --- | --- |
-| `rewrite_bullet` | `bullet`, not pinned | `cites["text"]` is non-empty; text is 1–300 chars |
-| `add_bullet` | parent is an `entry` | `cites["text"]` is non-empty; the cited facts are not already the basis of a visible bullet in that entry |
-| `move` | a `bullet` (within or across entries of the same section) or an `entry` (within its section) | No section moves. Pinned nodes don't move |
+| `rewrite_bullet` | `bullet`, not pinned | `cites["text"]` is non-empty; text is 1–300 chars; cited facts come from the bullet's own entry or from no entry (D-50) |
+| `add_bullet` | parent is an `entry` | `cites["text"]` is non-empty; the cited facts are not already the basis of a visible bullet in that entry, and come from that entry or from no entry (D-50) |
+| `move` | a `bullet` (within its own entry) or an `entry` (within its section) (D-50) | Reorder only. No section moves. Pinned nodes, and entries holding pinned bullets, don't move |
 | `hide` | `bullet` or `entry` | Never `header`, `contact` or `section` |
 | `rewrite_skills_row` | `skills_row` | Every **added** item cites a fact. Removed items are allowed and shown in the diff |
 | `rewrite_tech` | `entry.items` | Same as skills |
 | `rewrite_summary` | `paragraph` in a section of type `summary` | Only if the user's resume has a summary; never creates one |
 | `suggest` | — | Never applied. Shown to the user as a one-click suggestion |
 
-Inline formatting: writers return plain text. `**term**` marks are converted to bold runs only when `style.bullets.bold_keywords` is true. Otherwise they are stripped.
+Across every op: a pinned node and everything inside it is untouched, and each (node, aspect) changes at most once per batch (D-50). Inline formatting: writers return plain text. `**term**` marks are converted to bold runs only when `style.bullets.bold_keywords` is true. Otherwise they are stripped.
 
 ## Studio operations (user)
 

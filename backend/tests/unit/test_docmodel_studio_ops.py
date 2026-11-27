@@ -61,7 +61,7 @@ def tailored() -> DocumentVersion:
         e(op_id="mv", op="move", node_id="s2.e2", parent_id="s2"),
         e(op_id="hd", op="hide", node_id="s3.e1.b1"),
         e(op_id="sk", op="rewrite_skills_row", node_id="s4.r1", items=["SQL"]),
-        e(op_id="sg", op="suggest", suggestion={"type": "section_order"}),
+        e(op_id="sg", op="suggest", suggestion={"type": "other", "note": "Add a link"}),
     ]
     return apply_edit_ops(version(), ops, facts=FACTS, run_id=RUN, new_id=id_factory())
 
@@ -245,7 +245,7 @@ def test_every_rule_has_a_reject_test() -> None:
     from tests.unit import test_docmodel_edit_ops as edit_tests
 
     tested = {c[0] for c in CASES} | {c[0] for c in edit_tests.CASES}
-    tested |= {Rule.NO_TEX_PARSER, Rule.CHANGE_NOT_PENDING}  # tested above
+    tested |= {Rule.NO_TEX_PARSER, Rule.CHANGE_NOT_PENDING, Rule.CHANGE_STALE}  # tested below
     assert set(validate.Rule) == tested
 
 
@@ -368,3 +368,105 @@ def test_diff_reports_every_kind_of_change() -> None:
     gone = studio(s(op="delete", node_id="s5"))
     assert diff_trees(version().tree, gone.tree) == [NodeDiff("s5", "removed")]
     assert diff_trees(t.tree, t.tree) == []
+
+
+def test_reject_of_a_change_whose_node_is_gone_is_stale() -> None:
+    t = tailored()
+    stale = t.model_copy(
+        update={
+            "changes": [
+                c.model_copy(update={"node_id": "s9.gone"}) if c.op_id == "rw" else c
+                for c in t.changes
+            ]
+        }
+    )
+    studio(s(op="reject_change", op_id="hd"), base=t)
+    with pytest.raises(InvalidOp) as excinfo:
+        studio(s(op="reject_change", op_id="rw"), base=stale)
+    assert excinfo.value.rule is Rule.CHANGE_STALE
+
+
+def test_reject_of_a_move_whose_original_parent_is_gone_is_stale() -> None:
+    t = tailored()
+    moved = next(c for c in t.changes if c.op_id == "mv")
+    stale = t.model_copy(
+        update={
+            "changes": [
+                moved.model_copy(update={"before": {"parent_id": "s9", "after_id": None}})
+                if c.op_id == "mv"
+                else c
+                for c in t.changes
+            ]
+        }
+    )
+    with pytest.raises(InvalidOp) as excinfo:
+        studio(s(op="reject_change", op_id="mv"), base=stale)
+    assert excinfo.value.rule is Rule.CHANGE_STALE
+
+
+def test_unhiding_a_tailoring_hide_rejects_it() -> None:
+    v = studio(s(op="unhide", node_id="s3.e1.b1"), base=tailored())
+    assert {c.op_id: c.status for c in v.changes}["hd"] == "rejected"
+    assert index(v.tree).nodes["s3.e1.b1"].hidden is False
+
+
+@pytest.mark.parametrize(
+    ("op", "rule"),
+    [
+        ({"op": "move", "node_id": "s1.p1", "parent_id": "s2"}, Rule.DROP_NOT_ALLOWED),
+        ({"op": "insert", "parent_id": "s2", "node": {"kind": "paragraph"}}, Rule.INSERT_PARENT),
+        (
+            {
+                "op": "insert",
+                "parent_id": "doc",
+                "after_id": "s5",
+                "node": {"kind": "section", "fields": {"title": "No type"}},
+            },
+            Rule.INVALID_RESULT,
+        ),
+        ({"op": "edit_runs", "node_id": "s1.p1", "runs": [{"text": "a" + chr(7)}]}, None),
+    ],
+)
+def test_paragraph_placement_and_invalid_new_nodes(op: dict[str, Any], rule: Rule | None) -> None:
+    if rule is None:  # rejected while parsing the op itself: Run refuses the control character
+        with pytest.raises(ValueError, match="control character"):
+            s(**op)
+        return
+    with pytest.raises(InvalidOp) as excinfo:
+        studio(s(**op))
+    assert excinfo.value.rule is rule
+    studio(s(op="insert", parent_id="s1", after_id="s1.p1", node={"kind": "paragraph"}))
+
+
+def test_studio_moves_of_contacts_paragraphs_and_raw_nodes() -> None:
+    v = studio(
+        s(op="insert", parent_id="s2.e1", node={"kind": "raw", "latex": "%"}),
+        s(op="move", node_id="n_u1", parent_id="s3"),
+        s(
+            op="insert",
+            parent_id="header",
+            after_id="c1",
+            node={"kind": "contact", "fields": {"type": "phone", "text": "555-0100"}},
+        ),
+        s(op="move", node_id="n_u2", parent_id="header"),
+    )
+    ix = index(v.tree)
+    assert ix.parent["n_u1"] == "s3"
+    assert [c.id for c in ix.nodes["header"].children] == ["n_u2", "c1"]
+
+
+def test_move_within_the_same_parent_keeps_order_exact() -> None:
+    v = studio(s(op="move", node_id="s2.e1.b1", parent_id="s2.e1", after_id="s2.e1.b2"))
+    assert [c.id for c in index(v.tree).nodes["s2.e1"].children] == [
+        "s2.e1.b2",
+        "s2.e1.b1",
+        "s2.e1.b3",
+    ]
+
+
+def test_diff_doesnt_report_neighbours_of_an_insert_or_delete_as_moved() -> None:
+    v = studio(
+        s(op="delete", node_id="s2.e1.b1"), s(op="insert", parent_id="s2.e1", node=NEW_BULLET)
+    )
+    kinds = {(d.node_id, d.kind) for d in diff_trees(version().tree, v.tree)}
+    assert kinds == {("s2.e1.b1", "removed"), ("n_u1", "added")}

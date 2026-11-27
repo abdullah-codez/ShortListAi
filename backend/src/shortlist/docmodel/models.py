@@ -6,6 +6,7 @@ tree; `apply.py` builds new trees through these models and can't produce an inva
 Bounds and the shapes the spec leaves open are recorded in D-49.
 """
 
+import re
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -54,6 +55,38 @@ CHILDREN_ALLOWED: dict[str, frozenset[str]] = {
 TEXT_KINDS = frozenset({"bullet", "paragraph"})  # kinds that carry `runs`
 ITEM_KINDS = frozenset({"skills_row", "entry"})  # kinds that carry `items`
 CONTACT_TYPES = frozenset({"email", "phone", "location", "link", "text"})
+PARAGRAPH_SECTIONS = frozenset({"summary", "custom"})  # DOCUMENT_MODEL.md: paragraph parents
+
+# Characters no stored text may contain (D-50): C0 controls and DEL, C1 controls and lone
+# surrogates. LaTeX can't typeset them (adapters/escape.py refuses them too). Line breaks,
+# tabs and NEL are allowed; the adapter turns them into spaces.
+TEXT_MAX = 2000  # one run
+FIELD_MAX = 300  # one field value
+ITEM_MAX = 100  # one skills/tech item
+LATEX_MAX = 20000  # one raw node
+
+
+def _range(lo: int, hi: int) -> str:
+    return re.escape(chr(lo)) + "-" + re.escape(chr(hi))
+
+
+_UNSAFE = re.compile(
+    "["
+    + _range(0x00, 0x08)
+    + _range(0x0E, 0x1F)
+    + _range(0x7F, 0x84)
+    + _range(0x86, 0x9F)
+    + _range(0xD800, 0xDFFF)
+    + "]"
+)
+
+
+def check_text(value: str, where: str, limit: int) -> None:
+    """Raise ValueError if `value` is too long or holds a character LaTeX can't typeset."""
+    if len(value) > limit:
+        raise ValueError(f"{where}: longer than {limit} characters")
+    if bad := _UNSAFE.search(value):
+        raise ValueError(f"{where}: control character U+{ord(bad.group()):04X}")
 
 
 class Run(BaseModel):
@@ -65,6 +98,13 @@ class Run(BaseModel):
     bold: bool = False
     italic: bool = False
     url: str | None = None
+
+    @model_validator(mode="after")
+    def _safe(self) -> "Run":
+        check_text(self.text, "run text", TEXT_MAX)
+        if self.url is not None:
+            check_text(self.url, "run url", FIELD_MAX)
+        return self
 
 
 class Node(BaseModel):
@@ -104,6 +144,12 @@ class Node(BaseModel):
         bad = {child.kind for child in self.children} - CHILDREN_ALLOWED[self.kind]
         if bad:
             raise ValueError(f"{self.kind} {self.id}: can't contain {sorted(bad)}")
+        for key, value in self.fields.items():
+            check_text(value, f"{self.id}.{key}", FIELD_MAX)
+        for item in self.items:
+            check_text(item, f"{self.id} item", ITEM_MAX)
+        if self.latex is not None:
+            check_text(self.latex, f"{self.id} latex", LATEX_MAX)
         return self
 
 
@@ -130,6 +176,10 @@ class ContentTree(BaseModel):
                 parent is None or parent.fields.get("type") != "skills"
             ):
                 raise ValueError(f"skills_row {node.id} must be in a skills section")
+            if node.kind == "paragraph" and (
+                parent is None or parent.fields.get("type") not in PARAGRAPH_SECTIONS
+            ):
+                raise ValueError(f"paragraph {node.id} must be in a summary or custom section")
             stack.extend((child, node) for child in reversed(node.children))
         return self
 
@@ -431,7 +481,7 @@ class SetAdapterOp(BaseModel):
 class ReplaceTexOp(BaseModel):
     model_config = _MODEL
     op: Literal["replace_tex"]
-    tex: str
+    tex: Annotated[str, StringConstraints(max_length=200_000)]
 
 
 class ChangeDecisionOp(BaseModel):

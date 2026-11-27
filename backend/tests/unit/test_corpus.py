@@ -275,7 +275,7 @@ def test_stray_files_and_missing_folders_are_not_silently_ok(tmp_path: Path) -> 
         load_cases(root / "tailoring" / "cases")  # the wrong folder level
 
 
-def test_resume_forms_that_cant_be_checked_yet_fail_closed(tmp_path: Path) -> None:
+def test_resume_forms_are_validated_or_fail_closed(tmp_path: Path) -> None:
     root = _corpus(tmp_path, items=[SYNTH_ITEM])
     tree = root / "tailoring" / "resumes" / "c9-sample.tree.json"
     tree.write_text("{}", encoding="utf-8")
