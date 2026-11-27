@@ -38,6 +38,12 @@ BYPASSES = [
     r"\edef\mm{\meaning\xx}",
     r"\edef\cmd{\Uchar92 input{../s.txt}}\addtocontents{toc}{\cmd}\tableofcontents",
     r"\section{x\Uchar125\Uchar125\Uchar92 input{../s}\Uchar123\Uchar123}",
+    # fourth re-review: ^^ after a control symbol, and non-letters that end a name in TeX
+    r"\^^69nput{../secret.txt}",
+    r"\^^5c",
+    r"\^^^^0069nput{../secret.txt}",
+    "\\ExplSyntaxOn² \\file_input:n {../s.txt} \\ExplSyntaxOff²",
+    "\\input²/../secret.txt ",
 ]
 # Harmless to TeX on their own, so only the allow-list (the real gate) has to refuse them: they
 # would switch it off or let a real command pass as the user's own.
@@ -149,5 +155,8 @@ def test_a_line_break_then_the_word_input_is_not_input() -> None:
     assert scan(r"first line\\input data") == []
 
 
-def test_unicode_letters_extend_a_control_word() -> None:
-    assert scan("\\inputé{x}") == []  # one control word, \inputé, not \input
+def test_names_are_read_as_ascii_letters_the_safe_way() -> None:
+    # XeTeX would read \inputé as one (undefined) name; reading it as \input over-refuses, which
+    # is the safe mistake. \input² really is \input followed by ², and must be caught.
+    assert [v.what for v in scan("\\inputé{x}")] == ["\\input"]
+    assert [v.what for v in scan("\\input²x")] == ["\\input"]

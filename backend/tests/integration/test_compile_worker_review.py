@@ -53,6 +53,7 @@ def canary(tmp_path: Path) -> Path:
         r"\providecommand{\verb}{}\verb|%|\input{<p>}",  # R2
         "\\XeTeXinputencoding UTF-7\n+AFw-input{<p>}",  # R3
         r"\edef\cmd{\Uchar92 input{<p>}}\addtocontents{toc}{\cmd}\tableofcontents",  # N1
+        r"\^^69nput{<p>}",  # N2
     ],
 )
 def test_scan_bypasses_cant_read_a_file_outside_the_job(
@@ -197,3 +198,14 @@ def test_rls_hides_jobs_and_other_users_events(db: str) -> None:
         conn.execute("select set_config('request.jwt.claim.sub', %s, true)", (str(USER),))
         assert conn.execute("select user_id from run_events").fetchall() == [(USER,)]
         assert conn.execute("select count(*) from jobs").fetchall() == [(0,)]
+
+
+def test_newcommand_on_an_existing_command_stops_the_compile(
+    db: str, tectonic_bin: str, tmp_path: Path
+) -> None:
+    """The allow-list counts `\\newcommand` names as the user's own only because LaTeX refuses an
+    existing name and Tectonic stops at the first error; keep that true (D-55)."""
+    s = settings(db, tectonic_bin, tmp_path)
+    job, (kind, event) = _process(db, s, plain(r"\newcommand{\NewDocumentCommand}{}x"))
+    assert (job[0], kind) == ("failed", "failed")
+    assert event["error"]["detail"]["kind"] == "latex_error"

@@ -14,8 +14,11 @@ from bisect import bisect_left
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-# \word (TeX letters: XeTeX treats Unicode letters as letters), \<one character>, a comment, or ^^.
-_TOKEN = re.compile(r"\\([^\W\d_]+|.|\n|\Z)|%[^\n]*|\^\^", re.DOTALL)
+# \word, \<one character>, or a comment. Names are read as ASCII letters only: those always have
+# catcode 11 (catcode changes are refused), whereas Unicode letters, digits and symbols vary
+# (`\input²` is `\input` then `²` to XeTeX). Reading `\inputé` as `\input` errs on the safe side.
+_TOKEN = re.compile(r"\\([A-Za-z]+|.|\n|\Z)|%[^\n]*", re.DOTALL)
+_HATS = re.compile(r"\^\^")
 _ENV_ARG = re.compile(r"[ \t]*(?:\n[ \t]*)?\{([A-Za-z]+\*?)\}")
 _PACKAGE_ARG = re.compile(r"[ \t]*(?:\[[A-Za-z0-9=,.\- ]*\])?[ \t]*\{([A-Za-z0-9\-, ]+)\}")
 _DEFINED_NAME = re.compile(r"[ \t]*\*?[ \t]*(?:\{\\([A-Za-z]+)\}|\\([A-Za-z]+))")
@@ -36,17 +39,26 @@ def control_sequences(src: str) -> Iterator[ControlSequence | int]:
     """Control sequences in `src`, in order, including those inside comments: `\\url`, `\\href` and
     `\\verb` read `%` as a character, so text after it may well be read by TeX. A bare `int` is the
     line of a `^^` (a character code such as `^^5c` can spell a backslash, so callers refuse it).
-    An unescaped `%` is yielded as a ControlSequence named `COMMENT`."""
+    An unescaped `%` is yielded as a ControlSequence named `COMMENT`.
+
+    Every `^^` anywhere is reported first, whatever surrounds it: `\\^^69nput` is `\\input` to TeX
+    (it decodes `^^69` while reading the name), though a tokenizer sees the symbol `\\^`."""
     newlines = [i for i, ch in enumerate(src) if ch == "\n"]
+    for m in _HATS.finditer(src):
+        yield bisect_left(newlines, m.start()) + 1
+    yield from _tokens(src, newlines)
+
+
+def _tokens(src: str, newlines: list[int]) -> Iterator[ControlSequence | int]:
     for m in _TOKEN.finditer(src):
         lexeme = m.group(0)
         line = bisect_left(newlines, m.start()) + 1
         if lexeme.startswith("%"):
             yield ControlSequence(COMMENT, line, m.start() + 1)
             # scan the rest of the line as code
-            yield from _offset(control_sequences(lexeme[1:]), line - 1, m.start() + 1)
-        elif lexeme == "^^":
-            yield line
+            rest = lexeme[1:]
+            found = _tokens(rest, [i for i, ch in enumerate(rest) if ch == "\n"])
+            yield from _offset(found, line - 1, m.start() + 1)
         else:
             yield ControlSequence(m.group(1), line, m.end())
 
