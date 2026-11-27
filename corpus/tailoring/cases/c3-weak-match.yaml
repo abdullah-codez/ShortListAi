@@ -4,7 +4,7 @@
 # the case proves skipped cards never reach the page (D-31).
 id: c3-weak-match
 split: dev
-resume: resumes/c3-weak-match.txt
+resume: resumes/c3-weak-match.tree.json
 jd: jd/nexa-senior-ai.md
 context: >-
   I have been studying AI Engineering intensely over the last 6 months. I completed

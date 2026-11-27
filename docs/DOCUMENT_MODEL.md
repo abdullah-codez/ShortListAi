@@ -77,7 +77,7 @@ For education entries, the degree goes in `title`, the institution in `org`, the
 
 ### IDs
 
-- Ingest assigns hierarchical ids: `header`, `c1…` (contacts), `s1…` (sections), `s2.e1` (entries), `s2.e1.b3` (bullets), `s4.r2` (skills rows).
+- Ingest assigns hierarchical ids: `header`, `c1…` (contacts), `s1…` (sections), `s2.e1` (entries), `s2.e1.b3` (bullets), `s4.r2` (skills rows), `s1.p1` (paragraphs, D-49).
 - Nodes created later get `n_<ulid>`.
 - Ids never change when a node moves, and they are never reused after a delete.
 
@@ -200,6 +200,8 @@ The user can do everything tailoring can't. Users own their document.
 
 `move` (any node, including sections) · `edit_fields` (including locked fields) · `edit_runs` · `insert` · `delete` · `hide` / `unhide` · `pin` / `unpin` · `set_style` (partial StyleSpec) · `set_adapter` · `replace_tex` (code pane → `parse()`) · `accept_change` / `reject_change` (by `op_id`).
 
+The exact op shapes, the document root and header being fixed, and the drop constraints from `STUDIO.md` are in D-49 and `docmodel/validate.py`. A batch is one new version; if any op fails, nothing is applied.
+
 ## Change tracking
 
 A tailor run writes a new version with its ops **applied**. It also records one `Change` per op: `{op_id, op, node_id, before, after, cites, reason, status: "pending"}`.
@@ -209,3 +211,4 @@ A tailor run writes a new version with its ops **applied**. It also records one 
 - `accept_change` marks it accepted.
 - Export treats pending as accepted.
 - A studio edit to a changed node marks that change accepted, with the user's edit on top.
+- `before`/`after` hold just the part an op changed (D-49), so `reject_change` can restore it exactly.

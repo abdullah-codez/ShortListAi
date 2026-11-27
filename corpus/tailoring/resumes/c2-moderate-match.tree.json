@@ -1,0 +1,350 @@
+{
+  "root": {
+    "id": "doc",
+    "kind": "document",
+    "children": [
+      {
+        "id": "header",
+        "kind": "header",
+        "fields": {
+          "name": "JORDAN PATEL"
+        },
+        "children": [
+          {
+            "id": "c1",
+            "kind": "contact",
+            "fields": {
+              "type": "location",
+              "text": "Austin, TX"
+            }
+          },
+          {
+            "id": "c2",
+            "kind": "contact",
+            "fields": {
+              "type": "phone",
+              "text": "(555) 876-5432"
+            }
+          },
+          {
+            "id": "c3",
+            "kind": "contact",
+            "fields": {
+              "type": "email",
+              "text": "jordan.patel@email.com",
+              "url": "mailto:jordan.patel@email.com"
+            }
+          },
+          {
+            "id": "c4",
+            "kind": "contact",
+            "fields": {
+              "type": "link",
+              "text": "github.com/jordanpatel-dev",
+              "url": "https://github.com/jordanpatel-dev"
+            }
+          },
+          {
+            "id": "c5",
+            "kind": "contact",
+            "fields": {
+              "type": "link",
+              "text": "linkedin.com/in/jordanpatel-dev",
+              "url": "https://linkedin.com/in/jordanpatel-dev"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s1",
+        "kind": "section",
+        "fields": {
+          "title": "SUMMARY",
+          "type": "summary"
+        },
+        "children": [
+          {
+            "id": "s1.p1",
+            "kind": "paragraph",
+            "runs": [
+              {
+                "text": "Backend Software Engineer with 3.5 years of experience developing high-performance REST APIs, event-driven data pipelines, and search indexing services using Python, Docker, and PostgreSQL."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "kind": "section",
+        "fields": {
+          "title": "TECHNICAL SKILLS",
+          "type": "skills"
+        },
+        "children": [
+          {
+            "id": "s2.r1",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Languages"
+            },
+            "items": [
+              "Python",
+              "Go",
+              "SQL",
+              "JavaScript"
+            ]
+          },
+          {
+            "id": "s2.r2",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Backend & Tools"
+            },
+            "items": [
+              "FastAPI",
+              "Flask",
+              "Redis",
+              "PostgreSQL",
+              "Celery",
+              "SQLAlchemy",
+              "Elasticsearch"
+            ]
+          },
+          {
+            "id": "s2.r3",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Data & ML"
+            },
+            "items": [
+              "Scikit-learn",
+              "Pandas",
+              "NumPy",
+              "NLP basics (TF-IDF",
+              "NLTK)",
+              "OpenAI API"
+            ]
+          },
+          {
+            "id": "s2.r4",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Cloud & DevOps"
+            },
+            "items": [
+              "Docker",
+              "Docker Compose",
+              "AWS (S3",
+              "RDS",
+              "CloudWatch)",
+              "Linux",
+              "Git"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "kind": "section",
+        "fields": {
+          "title": "WORK EXPERIENCE",
+          "type": "experience"
+        },
+        "children": [
+          {
+            "id": "s3.e1",
+            "kind": "entry",
+            "fields": {
+              "org": "Apex Digital Solutions",
+              "location": "Austin, TX",
+              "title": "Backend Engineer",
+              "dates": "August 2022 – Present"
+            },
+            "children": [
+              {
+                "id": "s3.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built and maintained core REST APIs in Python and FastAPI for a B2B SaaS platform serving 500 enterprise clients."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Implemented search feature with Elasticsearch and Redis caching to improve search speed across millions of enterprise documents."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b3",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Integrated OpenAI API for automatic email summarization and customer support ticket classification."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b4",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Collaborated with DevOps to deploy containerized services using Docker Compose and AWS ECS."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b5",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Created data processing workers with Celery to handle async document parsing and metadata extraction."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s3.e2",
+            "kind": "entry",
+            "fields": {
+              "org": "Vanguard Systems",
+              "location": "Dallas, TX",
+              "title": "Junior Software Developer",
+              "dates": "January 2021 – July 2022"
+            },
+            "children": [
+              {
+                "id": "s3.e2.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Developed Python scripts to clean and normalize large tabular datasets from client legacy databases."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e2.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built internal web dashboards for monitoring API health and tracking system error rates."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e2.b3",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Wrote SQL queries and optimized PostgreSQL database indexes to speed up slow reporting queries."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e2.b4",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Automated weekly database backup routines and integrated Slack webhook notifications."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s4",
+        "kind": "section",
+        "fields": {
+          "title": "PROJECTS",
+          "type": "projects"
+        },
+        "children": [
+          {
+            "id": "s4.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Smart Document QA Bot"
+            },
+            "items": [
+              "Python",
+              "FastAPI",
+              "ChromaDB",
+              "OpenAI"
+            ],
+            "children": [
+              {
+                "id": "s4.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built a proof-of-concept question-answering tool that lets users upload PDFs and query them in natural language."
+                  }
+                ]
+              },
+              {
+                "id": "s4.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Used text chunking, OpenAI embeddings, and ChromaDB to fetch relevant context snippets."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s4.e2",
+            "kind": "entry",
+            "fields": {
+              "title": "Real-Time Data Pipeline"
+            },
+            "items": [
+              "Python",
+              "Redis",
+              "Docker"
+            ],
+            "children": [
+              {
+                "id": "s4.e2.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Created an asynchronous streaming pipeline to ingest Twitter/X sentiment data and compute rolling metrics."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s5",
+        "kind": "section",
+        "fields": {
+          "title": "EDUCATION",
+          "type": "education"
+        },
+        "children": [
+          {
+            "id": "s5.e1",
+            "kind": "entry",
+            "fields": {
+              "org": "University of Texas at Austin",
+              "location": "Austin, TX",
+              "title": "Bachelor of Science in Electrical and Computer Engineering",
+              "dates": "December 2020"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

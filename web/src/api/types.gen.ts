@@ -5,6 +5,185 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
+export type BoldKeywords = boolean;
+export type Glyph = "•" | "–" | "◦" | "▪" | "none";
+export type IndentPt = number;
+export type ItemSepPt = number;
+export type SizePt = number | null;
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "JsonValue".
+ */
+export type JsonValue = unknown;
+export type NodeId = string | null;
+export type Op =
+  | "rewrite_bullet"
+  | "add_bullet"
+  | "move"
+  | "hide"
+  | "rewrite_skills_row"
+  | "rewrite_tech"
+  | "rewrite_summary"
+  | "suggest";
+export type OpId = string;
+export type Reason = string;
+export type Status = "pending" | "accepted" | "rejected";
+export type Op1 = "accept_change" | "reject_change";
+export type OpId1 = string;
+export type Heading = string;
+export type Link = string;
+export type Rule = string;
+export type Text = string;
+export type Children = Node[];
+export type Evidence = string[];
+export type Hidden = boolean;
+export type Id = string;
+export type Items = string[];
+export type Kind =
+  "document" | "header" | "contact" | "section" | "entry" | "bullet" | "paragraph" | "skills_row" | "raw";
+export type Latex = string | null;
+export type Origin = "upload" | "tailor" | "user";
+export type Pinned = boolean;
+export type Bold = boolean;
+export type Italic = boolean;
+export type Text1 = string;
+export type Url = string | null;
+export type Runs = Run[];
+export type NodeId1 = string;
+export type Op2 = "delete";
+export type BaseVersion = number;
+/**
+ * @minItems 1
+ */
+export type Ops = [
+  (
+    | MoveOp
+    | EditFieldsOp
+    | EditRunsOp
+    | InsertOp
+    | DeleteOp
+    | FlagOp
+    | SetStyleOp
+    | SetAdapterOp
+    | ReplaceTexOp
+    | ChangeDecisionOp
+  ),
+  ...(
+    | MoveOp
+    | EditFieldsOp
+    | EditRunsOp
+    | InsertOp
+    | DeleteOp
+    | FlagOp
+    | SetStyleOp
+    | SetAdapterOp
+    | ReplaceTexOp
+    | ChangeDecisionOp
+  )[]
+];
+export type AfterId = string | null;
+export type NodeId2 = string;
+export type Op3 = "move";
+export type ParentId = string;
+export type Items1 = string[] | null;
+export type NodeId3 = string;
+export type Op4 = "edit_fields";
+export type NodeId4 = string;
+export type Op5 = "edit_runs";
+export type Runs1 = Run[];
+export type AfterId1 = string | null;
+export type Children1 = NewNode[];
+export type Items2 = string[];
+export type Kind1 =
+  "document" | "header" | "contact" | "section" | "entry" | "bullet" | "paragraph" | "skills_row" | "raw";
+export type Latex1 = string | null;
+export type Runs2 = Run[];
+export type Op6 = "insert";
+export type ParentId1 = string;
+export type NodeId5 = string;
+export type Op7 = "hide" | "unhide" | "pin" | "unpin";
+export type Op8 = "set_style";
+export type Adapter = string;
+export type Op9 = "set_adapter";
+export type Op10 = "replace_tex";
+export type Tex = string;
+export type Changes = Change[];
+export type CreatedBy = "ingest" | "tailor" | "studio";
+export type DocumentId = string;
+export type Kind2 = "base" | "tailored";
+export type ParentVersion = number | null;
+export type ResumeId = string;
+export type RunId = string | null;
+export type SchemaVersion = 1;
+export type Adapter1 = string;
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type EntryRows = [EntryRow] | [EntryRow, EntryRow] | [EntryRow, EntryRow, EntryRow];
+export type Bold1 = boolean;
+/**
+ * @minItems 1
+ */
+export type Fields3 = [
+  "title" | "org" | "location" | "dates" | "subtitle" | "items",
+  ...("title" | "org" | "location" | "dates" | "subtitle" | "items")[]
+];
+export type Italic1 = boolean;
+export type Separator = string;
+export type SizePt1 = number | null;
+export type Smallcaps = boolean;
+export type BaseSizePt = number;
+export type Family = string;
+export type Match = "exact" | "metric" | "closest" | "chosen";
+export type OriginalName = string | null;
+export type HeadingSizePt = number;
+export type NameSizePt = number;
+export type Align = "center" | "left";
+export type ContactLines = 1 | 2;
+export type ContactSeparator = string;
+export type NameBold = boolean;
+export type NameSmallcaps = boolean;
+export type Bold2 = boolean;
+export type Case = "upper" | "title" | "smallcaps" | "as_is";
+export type Rule1 = "none" | "below" | "above";
+export type RuleWeightPt = number;
+export type SpaceAfterPt = number;
+export type SpaceBeforePt = number;
+export type ShowProtocol = boolean;
+export type Style1 = "plain" | "underline" | "colored";
+export type Bottom = number;
+export type Left = number;
+export type Right = number;
+export type Top = number;
+export type Size = "letter" | "a4";
+export type RawPreamble = string | null;
+export type LabelBold = boolean;
+export type LabelSuffix = string;
+export type Separator1 = ", " | " | " | " · ";
+export type EntryGapPt = number;
+export type LineSpread = number;
+export type SectionGapPt = number;
+export type Version = number;
+export type AfterId2 = string | null;
+export type Items3 = string[] | null;
+export type NodeId6 = string | null;
+export type Op11 =
+  | "rewrite_bullet"
+  | "add_bullet"
+  | "move"
+  | "hide"
+  | "rewrite_skills_row"
+  | "rewrite_tech"
+  | "rewrite_summary"
+  | "suggest";
+export type OpId2 = string;
+export type ParentId2 = string | null;
+export type Reason1 = string;
+export type Suggestion = {
+  [k: string]: JsonValue;
+} | null;
+export type Text2 = string | null;
 export type ErrorCode =
   | "invalid_input"
   | "latex_parse_error"
@@ -23,15 +202,376 @@ export type ErrorCode =
   | "model_unavailable"
   | "budget_exceeded"
   | "compile_failed";
-/**
- * This interface was referenced by `ShortlistApi`'s JSON-Schema
- * via the `definition` "JsonValue".
- */
-export type JsonValue = unknown;
 export type Message = string;
 
 export interface ShortlistApi {
   [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "BulletSpec".
+ */
+export interface BulletSpec {
+  bold_keywords?: BoldKeywords;
+  glyph?: Glyph;
+  indent_pt?: IndentPt;
+  item_sep_pt?: ItemSepPt;
+  size_pt?: SizePt;
+}
+/**
+ * One AI change carried by a version (DOCUMENT_MODEL.md → Change tracking). See D-49.
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "Change".
+ */
+export interface Change {
+  after: JsonValue;
+  before: JsonValue;
+  cites?: Cites;
+  node_id: NodeId;
+  op: Op;
+  op_id: OpId;
+  reason: Reason;
+  status?: Status;
+}
+export interface Cites {
+  [k: string]: string[];
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "ChangeDecisionOp".
+ */
+export interface ChangeDecisionOp {
+  op: Op1;
+  op_id: OpId1;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "ColorSpec".
+ */
+export interface ColorSpec {
+  heading?: Heading;
+  link?: Link;
+  rule?: Rule;
+  text?: Text;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "ContentTree".
+ */
+export interface ContentTree {
+  root: Node;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "Node".
+ */
+export interface Node {
+  children?: Children;
+  evidence?: Evidence;
+  fields?: Fields;
+  hidden?: Hidden;
+  id: Id;
+  items?: Items;
+  kind: Kind;
+  latex?: Latex;
+  origin?: Origin;
+  pinned?: Pinned;
+  runs?: Runs;
+}
+export interface Fields {
+  [k: string]: string;
+}
+/**
+ * An inline text run.
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "Run".
+ */
+export interface Run {
+  bold?: Bold;
+  italic?: Italic;
+  text: Text1;
+  url?: Url;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "DeleteOp".
+ */
+export interface DeleteOp {
+  node_id: NodeId1;
+  op: Op2;
+}
+/**
+ * `PATCH /documents/{id}`: studio ops applied on top of `base_version`.
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "DocumentPatch".
+ */
+export interface DocumentPatch {
+  base_version: BaseVersion;
+  ops: Ops;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "MoveOp".
+ */
+export interface MoveOp {
+  after_id?: AfterId;
+  node_id: NodeId2;
+  op: Op3;
+  parent_id: ParentId;
+}
+/**
+ * Set fields (locked ones included: the user owns the document) and/or replace items.
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "EditFieldsOp".
+ */
+export interface EditFieldsOp {
+  fields?: Fields1;
+  items?: Items1;
+  node_id: NodeId3;
+  op: Op4;
+}
+export interface Fields1 {
+  [k: string]: string;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "EditRunsOp".
+ */
+export interface EditRunsOp {
+  node_id: NodeId4;
+  op: Op5;
+  runs: Runs1;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "InsertOp".
+ */
+export interface InsertOp {
+  after_id?: AfterId1;
+  node: NewNode;
+  op: Op6;
+  parent_id: ParentId1;
+}
+/**
+ * A node to insert. The server assigns ids (`n_<ulid>`) to it and its children.
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "NewNode".
+ */
+export interface NewNode {
+  children?: Children1;
+  fields?: Fields2;
+  items?: Items2;
+  kind: Kind1;
+  latex?: Latex1;
+  runs?: Runs2;
+}
+export interface Fields2 {
+  [k: string]: string;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "FlagOp".
+ */
+export interface FlagOp {
+  node_id: NodeId5;
+  op: Op7;
+}
+/**
+ * A partial StyleSpec, deep-merged into the current one and then validated.
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "SetStyleOp".
+ */
+export interface SetStyleOp {
+  op: Op8;
+  style: Style;
+}
+export interface Style {
+  [k: string]: JsonValue;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "SetAdapterOp".
+ */
+export interface SetAdapterOp {
+  adapter: Adapter;
+  op: Op9;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "ReplaceTexOp".
+ */
+export interface ReplaceTexOp {
+  op: Op10;
+  tex: Tex;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "DocumentVersion".
+ */
+export interface DocumentVersion {
+  changes?: Changes;
+  created_by: CreatedBy;
+  document_id: DocumentId;
+  kind: Kind2;
+  parent_version: ParentVersion;
+  resume_id: ResumeId;
+  run_id?: RunId;
+  schema_version?: SchemaVersion;
+  style: StyleSpec;
+  tree: ContentTree;
+  version: Version;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "StyleSpec".
+ */
+export interface StyleSpec {
+  adapter: Adapter1;
+  adapter_params?: AdapterParams;
+  bullets?: BulletSpec1;
+  colors?: ColorSpec1;
+  entry_rows: EntryRows;
+  fonts: FontSpec;
+  header?: HeaderSpec;
+  heading?: HeadingSpec;
+  links?: LinkSpec;
+  page: PageSpec;
+  raw_preamble?: RawPreamble;
+  skills?: SkillsSpec;
+  spacing?: SpacingSpec;
+}
+export interface AdapterParams {
+  [k: string]: JsonValue;
+}
+export interface BulletSpec1 {
+  bold_keywords?: BoldKeywords;
+  glyph?: Glyph;
+  indent_pt?: IndentPt;
+  item_sep_pt?: ItemSepPt;
+  size_pt?: SizePt;
+}
+export interface ColorSpec1 {
+  heading?: Heading;
+  link?: Link;
+  rule?: Rule;
+  text?: Text;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "EntryRow".
+ */
+export interface EntryRow {
+  left: Slot;
+  right?: Slot | null;
+}
+/**
+ * One side of one entry row.
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "Slot".
+ */
+export interface Slot {
+  bold?: Bold1;
+  fields: Fields3;
+  italic?: Italic1;
+  separator?: Separator;
+  size_pt?: SizePt1;
+  smallcaps?: Smallcaps;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "FontSpec".
+ */
+export interface FontSpec {
+  base_size_pt: BaseSizePt;
+  body: FontRef;
+  heading: FontRef;
+  heading_size_pt: HeadingSizePt;
+  name: FontRef;
+  name_size_pt: NameSizePt;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "FontRef".
+ */
+export interface FontRef {
+  family: Family;
+  match: Match;
+  original_name?: OriginalName;
+}
+export interface HeaderSpec {
+  align?: Align;
+  contact_lines?: ContactLines;
+  contact_separator?: ContactSeparator;
+  name_bold?: NameBold;
+  name_smallcaps?: NameSmallcaps;
+}
+export interface HeadingSpec {
+  bold?: Bold2;
+  case?: Case;
+  rule?: Rule1;
+  rule_weight_pt?: RuleWeightPt;
+  space_after_pt?: SpaceAfterPt;
+  space_before_pt?: SpaceBeforePt;
+}
+export interface LinkSpec {
+  show_protocol?: ShowProtocol;
+  style?: Style1;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "PageSpec".
+ */
+export interface PageSpec {
+  margins_pt: Margins;
+  size: Size;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "Margins".
+ */
+export interface Margins {
+  bottom: Bottom;
+  left: Left;
+  right: Right;
+  top: Top;
+}
+export interface SkillsSpec {
+  label_bold?: LabelBold;
+  label_suffix?: LabelSuffix;
+  separator?: Separator1;
+}
+export interface SpacingSpec {
+  entry_gap_pt?: EntryGapPt;
+  line_spread?: LineSpread;
+  section_gap_pt?: SectionGapPt;
+}
+/**
+ * An edit from the tailoring writer. No op can write a locked field (invariant 2).
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "EditOp".
+ */
+export interface EditOp {
+  after_id?: AfterId2;
+  cites?: Cites1;
+  items?: Items3;
+  node_id?: NodeId6;
+  op: Op11;
+  op_id: OpId2;
+  parent_id?: ParentId2;
+  reason: Reason1;
+  suggestion?: Suggestion;
+  text?: Text2;
+}
+export interface Cites1 {
+  [k: string]: string[];
 }
 /**
  * This interface was referenced by `ShortlistApi`'s JSON-Schema
@@ -51,4 +591,53 @@ export interface Detail {
  */
 export interface ErrorEnvelope {
   error: ErrorBody;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "HeaderSpec".
+ */
+export interface HeaderSpec1 {
+  align?: Align;
+  contact_lines?: ContactLines;
+  contact_separator?: ContactSeparator;
+  name_bold?: NameBold;
+  name_smallcaps?: NameSmallcaps;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "HeadingSpec".
+ */
+export interface HeadingSpec1 {
+  bold?: Bold2;
+  case?: Case;
+  rule?: Rule1;
+  rule_weight_pt?: RuleWeightPt;
+  space_after_pt?: SpaceAfterPt;
+  space_before_pt?: SpaceBeforePt;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "LinkSpec".
+ */
+export interface LinkSpec1 {
+  show_protocol?: ShowProtocol;
+  style?: Style1;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "SkillsSpec".
+ */
+export interface SkillsSpec1 {
+  label_bold?: LabelBold;
+  label_suffix?: LabelSuffix;
+  separator?: Separator1;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "SpacingSpec".
+ */
+export interface SpacingSpec1 {
+  entry_gap_pt?: EntryGapPt;
+  line_spread?: LineSpread;
+  section_gap_pt?: SectionGapPt;
 }
