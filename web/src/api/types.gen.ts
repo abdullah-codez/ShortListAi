@@ -5,6 +5,50 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
+export type ErrorCode =
+  | "invalid_input"
+  | "latex_parse_error"
+  | "invalid_op"
+  | "unauthenticated"
+  | "not_found"
+  | "version_conflict"
+  | "file_too_large"
+  | "text_too_long"
+  | "unsupported_file_type"
+  | "replica_unsupported"
+  | "not_ready"
+  | "quota_exceeded"
+  | "rate_limited"
+  | "internal"
+  | "model_unavailable"
+  | "budget_exceeded"
+  | "compile_failed";
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "JsonValue".
+ */
+export type JsonValue = unknown;
+export type Message = string;
+
 export interface ShortlistApi {
   [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "ErrorBody".
+ */
+export interface ErrorBody {
+  code: ErrorCode;
+  detail: Detail;
+  message: Message;
+}
+export interface Detail {
+  [k: string]: JsonValue;
+}
+/**
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "ErrorEnvelope".
+ */
+export interface ErrorEnvelope {
+  error: ErrorBody;
 }

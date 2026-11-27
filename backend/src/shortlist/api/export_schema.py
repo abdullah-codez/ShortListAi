@@ -1,7 +1,8 @@
 """Export the JSON Schema of every API-facing Pydantic model (`make types`).
 
 `web` turns the output into `web/src/api/types.gen.ts` with json-schema-to-typescript (D-37).
-Models are registered in `EXPORTED_MODELS` as they land (M1-T1 onwards). Output is
+Models are registered in `EXPORTED_MODELS` as they land (the error envelope first, then
+M1-T1 onwards). Output is
 deterministic (sorted keys) so regenerating without model changes yields no diff.
 """
 
@@ -14,10 +15,12 @@ from typing import Any
 from pydantic import BaseModel
 from pydantic.json_schema import models_json_schema
 
+from shortlist.api.errors import ErrorEnvelope
+
 SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 SCHEMA_TITLE = "ShortlistApi"
 
-EXPORTED_MODELS: tuple[type[BaseModel], ...] = ()
+EXPORTED_MODELS: tuple[type[BaseModel], ...] = (ErrorEnvelope,)
 
 
 def build_schema(models: Sequence[type[BaseModel]]) -> dict[str, Any]:

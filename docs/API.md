@@ -22,6 +22,8 @@ Change this file **before** changing routes (`/contract-change`).
 | 429 | `quota_exceeded` (detail: resets_at), `rate_limited` |
 | 5xx | `internal`, `model_unavailable`, `budget_exceeded`, `compile_failed` |
 
+The envelope is `ErrorEnvelope` in `backend/src/shortlist/api/errors.py`, exported to the web client by `make types`. A unit test keeps its codes equal to this table.
+
 ## Resumes
 
 | Method + path | Body | Returns |

@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from shortlist.compile.tectonic import tectonic_command
 from shortlist.config import get_settings
 from shortlist.logs import configure_logging, get_logger
 
@@ -19,11 +20,6 @@ ShortListAI warm-up.
 """
 
 WARMUP_TIMEOUT_S = 600  # first run downloads the bundle
-
-
-def warmup_command(tectonic: str, tex_path: Path, outdir: Path) -> list[str]:
-    # --untrusted even for our own file: every invocation in this codebase uses it.
-    return [tectonic, "--untrusted", "--outdir", str(outdir), str(tex_path)]
 
 
 def main() -> int:
@@ -39,7 +35,7 @@ def main() -> int:
         tex = tmp_path / "warmup.tex"
         tex.write_text(WARMUP_TEX, encoding="utf-8")
         result = subprocess.run(  # noqa: S603 - fixed argv, our own document
-            warmup_command(tectonic, tex, tmp_path),
+            tectonic_command(tectonic, tex, tmp_path),
             capture_output=True,
             text=True,
             timeout=WARMUP_TIMEOUT_S,
