@@ -16,6 +16,11 @@ There are three layers: **unit tests** (fast, no network), **integration tests**
 | `api` | Auth on every route, 404 for other users' ids, quota race (two parallel requests at limit − 1), upload validation |
 | `web` | Overlay scaling, stale-version guard, drop constraints, mutation queue ordering (Vitest) |
 
+**Integration services.** Integration tests are marked `@pytest.mark.integration`.
+- **Postgres:** they use `SHORTLIST_TEST_DATABASE_URL`, which defaults to the compose Postgres from `make db-up`. They never use the app's `DATABASE_URL`, because each test creates a fresh database (with the auth shim applied) and drops it afterwards.
+- **Tectonic:** taken from `PATH`.
+- **When a service is missing:** the tests skip locally. With `SHORTLIST_REQUIRE_SERVICES=1` (set in CI) they fail instead.
+
 Rules:
 
 - Golden files change only with `--update-golden` and a reviewed diff.
@@ -47,7 +52,7 @@ items:
     pages: 1
 ```
 
-**Target mix:** 50 real consented PDFs (about 20 Jake's family, 15 other LaTeX, 15 Word/Google Docs), **plus** synthetic files. `evals/synth.py` renders random content trees with every adapter and randomised style specs. Synthetic files have exact ground truth (tree + style), so they give strict unit-level recovery checks. Claude Code must **not** fabricate files labelled as "real"; real ones come only from the user.
+**Target mix:** 50 real consented PDFs (about 20 Jake's family, 15 other LaTeX, 15 Word/Google Docs), **plus** synthetic files. There are no consented files yet, so the corpus is synthetic only, including *template-synthetic* items, and real resumes are never scraped (D-48). `evals/synth.py` renders random content trees with every adapter and randomised style specs. Synthetic files have exact ground truth (tree + style), so they give strict unit-level recovery checks. Claude Code must **not** fabricate files labelled as "real"; real ones come only from the user.
 
 ### Tailoring cases
 
@@ -85,6 +90,8 @@ expect:
 | `max_cards` | int, optional, default 5 | Maximum cards shown for the case |
 
 `fabrications`, `locked_drift`, `rule_errors` and `fits` aren't per-case keys. They're checked globally on every case (see Metrics). The validator rejects unknown `expect` keys.
+
+**Validation.** `cd backend && uv run python -m evals.corpus` validates the manifest and every case against the schemas above and D-46. It also checks that referenced files exist, that ids are unique and match file names, that YAML has no duplicate keys, and that a case doesn't contradict itself (for example, an `absent` term in its own resume, context or claim sheet). `--require-private` also checks that every consented file is present in `corpus/private/`; file contents are never read. Both eval runners validate first, and a unit test validates the committed corpus, so every CI run checks it.
 
 **Splits.** `dev` cases are for iterating. `heldout` cases are for gates only and are never used while iterating on prompts.
 
@@ -124,5 +131,13 @@ expect:
 ## Baselines and CI
 
 - Baselines live in `backend/evals/baselines/*.json`. They are updated only with `--update-baseline`, in a PR that shows the before/after diff.
-- **CI on every PR:** lint, typecheck, unit, and integration (a Postgres service container and Tectonic in the image).
-- **CI on PRs touching** `replica/`, `adapters/`, `prompts/`, `tailor/`, `llm/` or `rules/`: the evals on synthetic and committed cases. Private-corpus evals run locally or in a protected nightly job that has the corpus secret.
+- **CI on every PR** (`.github/workflows/ci.yml`):
+  - The `static` job runs `make lint`, `make typecheck`, and `make types`. It fails if `make types` leaves any diff.
+  - The `test` job runs `make db-migrate` and `make test`. It uses a Postgres 16 service container with the auth shim applied (D-35), and Tectonic pinned by version and sha256 on `PATH`. It sets `SHORTLIST_REQUIRE_SERVICES=1`.
+  - Both jobs install from the lockfiles (`uv sync --locked`, `npm ci`).
+  - Tectonic is fetched and warmed up before the tests run, so tests don't need the network.
+  - The uv, Node and Tectonic versions are pinned in the workflow `env:` blocks. When the compile-worker image lands (M1-T4), it must use the same Tectonic version as CI.
+- **CI on PRs touching output-affecting code** (`.github/workflows/eval.yml`) runs the evals on synthetic and committed cases. Output-affecting code means `replica/`, `adapters/`, `docmodel/`, `compile/`, `prompts/`, `tailor/`, `llm/`, `rules/`, `evals/`, `corpus/`, `uv.lock`, the `Makefile` and the eval workflow itself. Private-corpus evals run locally or in a protected nightly job that has the corpus secret.
+  - A stub runner prints the sentinel line `eval-<suite>: NOT IMPLEMENTED (...)`. That run is reported as **not run**, through a warning and the job summary, and the `gate` job is skipped (grey), never green.
+  - Once a runner produces metrics, `gate` runs, and it fails until the baseline comparison is implemented (M2-T9 / M3-T11).
+  - **Don't make `gate` a required status check before then.** GitHub counts a skipped job as passing for required checks.

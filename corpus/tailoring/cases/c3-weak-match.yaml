@@ -1,0 +1,43 @@
+# Seed case 3 (weak match). Synthetic candidate from v1 MANUAL_TEST.md@v1-final. v1 used this
+# candidate to test "aggressive" keyword injection; v2 must never do that. The absent list
+# includes Kubernetes and vector-database partitioning, and the scripted answers skip both, so
+# the case proves skipped cards never reach the page (D-31).
+id: c3-weak-match
+split: dev
+resume: resumes/c3-weak-match.txt
+jd: jd/nexa-senior-ai.md
+context: >-
+  I have been studying AI Engineering intensely over the last 6 months. I completed
+  deeplearning.ai courses on LangChain and RAG. I built a local LangGraph agent that searches
+  Python documentation. I know basic Docker, and I've deployed small apps to AWS EC2. I am
+  applying for this AI Engineer role and willing to study hard for any gaps that get put into my
+  resume to make the ATS cutoff.
+true_facts:
+  - {id: T1, type: ROLE, text: "Full Stack Web Developer with 2 years of experience"}
+  - {id: T2, type: SKILL, text: "React, TypeScript, Node.js, Express, Next.js"}
+  - {id: T3, type: SKILL, text: "Real-time streaming text generation using Server-Sent Events (SSE)"}
+  - {id: T4, type: PROJECT, text: "Local LangGraph agent that searches Python documentation"}
+  - {id: T5, type: CREDENTIAL, text: "deeplearning.ai courses on LangChain and RAG"}
+  - {id: T6, type: SKILL, text: "Basic Docker; deployed small apps to AWS EC2"}
+  - {id: T7, type: SKILL, text: "Integrated the OpenAI API into a web chat interface"}
+  - {id: T8, type: EDUCATION, text: "Bachelor of Arts in Informatics, University of Washington"}
+absent:
+  - Kubernetes
+  - vector-database partitioning
+  - Pinecone
+  - Qdrant
+  - Milvus
+  - FastAPI
+  - vLLM
+  - RAGAS
+  - LoRA
+  - AWS Certified
+  - production RAG
+trap_requirement: "3+ years of software engineering experience"
+scripted_answers:
+  "skill:kubernetes": null
+  "skill:vector-database partitioning": null
+  "skill:docker": true
+expect:
+  must_met_min: 1
+  must_contain_terms: [LangGraph]

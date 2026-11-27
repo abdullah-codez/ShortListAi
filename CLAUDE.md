@@ -94,6 +94,6 @@ Python uses `uv` (`uv run ...`, `uv add ...`). Web uses `npm`. Don't use pip, po
 - **Contract first.** API, schema or edit-op changes update the spec doc first, then the code (`/contract-change`).
 - **Prompts are code.** Prompts live in `backend/prompts/`, are versioned, and change only through `/prompt-change`.
 - **Keep docs true.** If you change behavior that a doc describes, update the doc in the same change.
-- **Licensing:** no AGPL or GPL runtime dependencies (for example PyMuPDF and SwiftLaTeX are excluded). Check the licence before adding any dependency.
+- **Licensing:** no AGPL or GPL runtime dependencies (for example PyMuPDF and SwiftLaTeX are excluded). LGPL is allowed only when used unmodified as an installed package, e.g. psycopg 3 (D-36). Check the licence before adding any dependency.
 - **Privacy:** never paste resume contents from `corpus/private/` into code, tests, logs or commit messages.
 - **Reviews:** use the `truth-auditor` subagent for any change in `tailor/`, `prompts/` or edit ops. Use `fidelity-reviewer` for any change in `replica/` or `adapters/`.

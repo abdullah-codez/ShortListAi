@@ -1,0 +1,4 @@
+dist
+node_modules
+src/api/types.gen.ts
+src/api/schema.json

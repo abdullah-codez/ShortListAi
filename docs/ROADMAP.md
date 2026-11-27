@@ -8,42 +8,43 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 ## M0: Foundations and corpora
 
-- [ ] **M0-T1 Repo bootstrap.** Create the layout in `ARCHITECTURE.md`. Backend: `pyproject.toml` (uv, Python 3.12, ruff, mypy, pytest, import-linter contracts for the dependency direction). Web: Vite React TS, Tailwind, Vitest, ESLint. `infra/docker-compose.yml` with Postgres 16. Every `Makefile` target runs (on empty code where needed).
+- [x] **M0-T1 Repo bootstrap.** Create the layout in `ARCHITECTURE.md`. Backend: `pyproject.toml` (uv, Python 3.12, ruff, mypy, pytest, import-linter contracts for the dependency direction). Web: Vite React TS, Tailwind, Vitest, ESLint. `infra/docker-compose.yml` with Postgres 16. Every `Makefile` target runs (on empty code where needed).
   *Done when:* `make setup lint typecheck test` passes on a fresh clone.
-- [ ] **M0-T2 CI.** GitHub Actions for lint, typecheck, unit and integration (Postgres service). The eval workflow is a stub.
+- [x] **M0-T2 CI.** GitHub Actions for lint, typecheck, unit and integration (Postgres service). The eval workflow is a stub. The Postgres service must have the auth shim applied (D-35), Tectonic must be on `PATH`, and the job sets `SHORTLIST_REQUIRE_SERVICES=1` so integration tests fail instead of skipping. CI also checks that `make types` leaves no diff. The eval workflow must report the stubs' "NOT IMPLEMENTED" as *not run*, never as a passed gate.
   *Done when:* CI is green on a PR.
-- [ ] **M0-T3 Port from v1.** Port the rows marked **M0-T3** in `MIGRATION_FROM_V1.md` → "Port", each with its tests: `adapters/escape.py`; the Tectonic invocation in `compile/tectonic.py` (no worker loop yet); `fix_broken_ligatures` and the heading-synonym table in `replica/pdfread.py`; the symbol-aware matcher and canonical spellings in `rules/canon.py`; the linter's raw patterns in `rules/linter.py`; `ApiError` and `extractDetail()` in `web/src/api/client.ts`. The other rows are ported in the tasks named in their "When" column (D-27).
+- [x] **M0-T3 Port from v1.** Port the rows marked **M0-T3** in `MIGRATION_FROM_V1.md` → "Port", each with its tests: `adapters/escape.py`; the Tectonic invocation in `compile/tectonic.py` (no worker loop yet); `fix_broken_ligatures` and the heading-synonym table in `replica/pdfread.py`; the symbol-aware matcher and canonical spellings in `rules/canon.py`; the linter's raw patterns in `rules/linter.py`; `ApiError` and `extractDetail()` (now `parseErrorBody()`) in `web/src/api/client.ts`. The other rows are ported in the tasks named in their "When" column (D-27). The S10 and F9 tests moved to M1-T4 and M1-T6 (D-42).
   *Done when:* every ported module has tests that cover the v1 bug fixes listed for it.
-- [ ] **M0-T4 Corpus tooling.** Manifest and case schemas (`TESTING.md`) with validators; a `corpus/README.md` explaining consent and the private folder; `evals/synth.py` skeleton.
+- [x] **M0-T4 Corpus tooling.** Manifest and case schemas (`TESTING.md`) with validators; a `corpus/README.md` explaining consent and the private folder; `evals/synth.py` skeleton.
   *Done when:* the validators run in CI on the committed manifests.
-- [ ] **M0-T5 Seed tailoring cases.** Convert the 3 v1 MANUAL_TEST candidates into case YAML, with claim sheets, absent lists and one trap requirement each. All three are `split: dev` (D-29). Resumes are plain text for now (D-28). Drop the v1 verification checklists; show the drafted trap requirements to the user for review before committing. Candidate 3's absent list includes Kubernetes and vector-database partitioning, with scripted answers that skip both (D-31).
+- [x] **M0-T5 Seed tailoring cases.** Convert the 3 v1 MANUAL_TEST candidates into case YAML, with claim sheets, absent lists and one trap requirement each. All three are `split: dev` (D-29). Resumes are plain text for now (D-28). Drop the v1 verification checklists; show the drafted trap requirements to the user for review before committing. Candidate 3's absent list includes Kubernetes and vector-database partitioning, with scripted answers that skip both (D-31).
   *Done when:* the 3 cases validate and the user has approved the trap requirements.
-- [ ] **M0-T6 Ask the user for corpus PDFs.** Request about 50 consented real resumes (mix in `TESTING.md`). Don't block later tasks on this; synthetic data covers M1.
+- [x] **M0-T6 Ask the user for corpus PDFs.** Request about 50 consented real resumes (mix in `TESTING.md`). Don't block later tasks on this; synthetic data covers M1. *Asked 2026-11-27: the user has none; corpus is synthetic only, never scraped (D-48).*
 
 **Gate M0:** CI green; seed cases committed; the user has been asked for the corpus.
+*Gate M0 met 2026-11-27:* CI green on PR #1 (run 45941704901: 381 backend tests passed, none skipped, 8 expected failures; 19 web tests). Seed cases c1–c3 are committed (D-47). The user was asked for a corpus and has none, so it is synthetic only (D-48).
 
 ---
 
 ## M1: Document model, Jake's adapter, compile
 
-- [ ] **M1-T1 `docmodel`.** The Pydantic models from `DOCUMENT_MODEL.md`; `validate.py` (every edit-op and studio-op rule); `apply.py`; `diff.py`; JSON Schema export; `make types` generates `web/src/api/types.gen.ts`. Convert the seed-case resumes from `.txt` to `.tree.json` and repoint the cases (D-28).
+- [ ] **M1-T1 `docmodel`.** The Pydantic models from `DOCUMENT_MODEL.md`; `validate.py` (every edit-op and studio-op rule); `apply.py`; `diff.py`; JSON Schema export; `make types` generates `web/src/api/types.gen.ts`. Convert the seed-case resumes from `.txt` to `.tree.json` and repoint the cases (D-28). Extend the corpus validator's absent-term check to `.tree.json` plain text first; it fails closed until then (D-46).
   *Done when:* one allow and one reject unit test per rule, and the seed cases validate against the tree schema.
 - [ ] **M1-T2 Fonts bundle.** `backend/fonts/` with an initial set: Latin Modern Roman, XCharter, Carlito, Caladea, Liberation Sans/Serif/Mono, Lato, Source Sans 3. `fonts.yaml` records each file's licence (checked; OFL or Apache only).
   *Done when:* a test asserts every listed file exists and has a permitted licence.
-- [ ] **M1-T3 Jake's adapter: render.** A Jinja2 template reproducing Jake's resume, driven by `StyleSpec` + `adapter_params`; markers; escaping (uses `adapters/escape.py` from M0-T3). Port the v1 template here: rewrite `resume.tex.j2`, keeping its Jake's macros and `joiner` header separators, with tests for R4 and R5 (`MIGRATION_FROM_V1.md`).
+- [ ] **M1-T3 Jake's adapter: render.** A Jinja2 template reproducing Jake's resume, driven by `StyleSpec` + `adapter_params`; markers; escaping (uses `adapters/escape.py` from M0-T3). Port the v1 template here: rewrite `resume.tex.j2`, keeping its Jake's macros and `joiner` header separators, with tests for R4 and R5 (`MIGRATION_FROM_V1.md`). Make sure TeX input ligatures (`--`, ` `` `, `''`, `'` → `’`) can't change identity text such as "O'Brien" (check with `identity_roundtrip`).
   *Done when:* golden tests pass, and the canonical Jake's sample renders visually identical to the Overleaf original (SSIM ≥ 0.99).
-- [ ] **M1-T4 Compile worker.** Builds on the M0-T3 `compile/tectonic.py` port. `tectonic --untrusted --synctex`; timeouts and limits (`SECURITY.md`); page PNGs via pypdfium2; output upload; `jobs(kind=compile)` loop.
+- [ ] **M1-T4 Compile worker.** Builds on the M0-T3 `compile/tectonic.py` port. `tectonic --untrusted --synctex`; timeouts and limits (`SECURITY.md`); page PNGs via pypdfium2, closing every document explicitly (v1 bug S10, D-42); output upload; `jobs(kind=compile)` loop. Run Tectonic with a minimal `env=` that sets `TECTONIC_UNTRUSTED_MODE=1` and passes no secrets. Treat `CompileFailed.message`/`log_tail` as user content (never logged). The pre-compile primitive scan must land before `raw` nodes reach `compile_tex`.
   *Done when:* integration tests cover success, timeout, a LaTeX error with the line reported, and the forbidden-primitive scan.
-- [ ] **M1-T5 Layout map spike.** Parse `.synctex.gz` to map each marker line to page boxes. If SyncTeX boxes turn out unreliable for one-line nodes, implement the `zref-savepos` fallback (record positions at `%@begin`/`%@end`) and record the choice in `DECISIONS.md`.
+- [ ] **M1-T5 Layout map spike.** Parse `.synctex.gz` to map each marker line to page boxes. SyncTeX output names the per-compile temp path, so compiles aren't byte-reproducible: never key on that path or cache by PDF hash. If SyncTeX boxes turn out unreliable for one-line nodes, implement the `zref-savepos` fallback (record positions at `%@begin`/`%@end`) and record the choice in `DECISIONS.md`.
   *Done when:* every node in 20 synthetic docs has boxes within 2 pt of the PDF text bbox.
-- [ ] **M1-T6 `pdfread`.** `PageModel` from pdfplumber (`REPLICA_ENGINE.md` §1), including links, wiring in the `fix_broken_ligatures` kerning fix and heading synonyms ported in M0-T3.
+- [ ] **M1-T6 `pdfread`.** `PageModel` from pdfplumber (`REPLICA_ENGINE.md` §1), including links, wiring in the `fix_broken_ligatures` kerning fix and heading synonyms ported in M0-T3. Includes the v1 F9 test: short items such as "Chess" survive (D-42). Gate the kerning join on the glyph x-gap (`REPLICA_ENGINE.md` §1) and turn the known-limit `xfail` cases in `test_pdfread_port.py` into passing tests. Extend the corpus validator's absent-term check to manifest-id case resumes (D-46). Repair mis-decoded cp1252 text before it reaches `escape_latex` (U+0080-U+009F would otherwise fail the compile, and U+0085 would become a space instead of an ellipsis). Widen heading normalisation: letter-spaced ("E X P E R I E N C E"), roman numerals, "(cont.)", leading bullets or dashes.
   *Done when:* unit tests on synthetic PDFs pass.
 - [ ] **M1-T7 Jake's extract + fingerprint.** `PageModel` → tree + style for Jake's-family PDFs.
   *Done when:* on synthetic Jake's PDFs, the tree equals the ground truth and the style is within tolerance.
 - [ ] **M1-T8 Jake's parse.** Code-pane parser with raw-node fallback and parse-error rejection.
   *Done when:* stability holds for 100% of synthetic docs, and raw/rejection tests pass.
 - [ ] **M1-T9 Synthetic generator.** `evals/synth.py` for the Jake's adapter: random trees, style variations, render, plus ground truth.
-- [ ] **M1-T10 Minimal API + DB.** Migrations for every table in `DATA_MODEL.md`; auth; `POST/GET /resumes`; `GET/PATCH /documents`; compile events over WebSocket. Ingest runs replica only, for Tier A Jake's. Re-implement the v1 `main.py` patterns here (upload validation before quota, CORS allow-list, WebSocket safe-send with dead-socket cleanup, background-task references), with tests for S3, S4, S7 and S8.
+- [ ] **M1-T10 Minimal API + DB.** Migrations for every table in `DATA_MODEL.md`; auth; `POST/GET /resumes`; `GET/PATCH /documents`; compile events over WebSocket. Ingest runs replica only, for Tier A Jake's. Re-implement the v1 `main.py` patterns here (upload validation before quota, CORS allow-list, WebSocket safe-send with dead-socket cleanup, background-task references), with tests for S3, S4, S7 and S8. Call `configure_logging()` in the API and route stdlib logging (uvicorn, psycopg) through structlog.
 
 **Gate M1:** `identity_roundtrip = 1.0` and `code_stable = 1.0` on synthetic Jake's; layout-map test passes; record the results here.
 
@@ -61,7 +62,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 - [ ] **M2-T8 Review flow API:** `/resumes/{id}/review|accept|template`; statuses.
 - [ ] **M2-T9 Replica eval runner** (`make eval-replica`); set the SSIM threshold `T` from the corpus; write the first baseline.
 
-**Gate M2:** `tier_accuracy ≥ 0.95`, `text_roundtrip = 1.0`, `line_tol_A ≥ 95%` at ±1 pt, `line_tol_B ≥ 95%` at ±3 pt, `ingest_p50_s ≤ 20`, on synthetic plus whatever real corpus exists. Review with the `fidelity-reviewer` subagent.
+**Gate M2:** (corpus per D-48: synthetic, including template-synthetic items for other LaTeX and Word-style layouts, built in M2) `tier_accuracy ≥ 0.95`, `text_roundtrip = 1.0`, `line_tol_A ≥ 95%` at ±1 pt, `line_tol_B ≥ 95%` at ±3 pt, `ingest_p50_s ≤ 20`, on synthetic plus whatever real corpus exists. Review with the `fidelity-reviewer` subagent.
 
 ---
 
@@ -104,7 +105,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 - [ ] **M5-T1 Hardening:** rate limits, sandbox review, the delete-everything test, log redaction.
 - [ ] **M5-T2 More Tier A adapters,** chosen by corpus frequency (use `/new-adapter`).
-- [ ] **M5-T3 Deploy** per O-02; health checks; error alerts.
+- [ ] **M5-T3 Deploy** per O-02; health checks; error alerts. Replace the `__file__`-derived repo paths (`config.REPO_ROOT`, the migrator's default directory) with configured paths that work in the per-process images.
 - [ ] **M5-T4 Beta with 20 users:** collect replica acceptance and change-acceptance metrics.
 
 **Gate M5:** ≥ 90% of beta users accept their replica without switching template; no fabrication reports.

@@ -43,7 +43,7 @@ Built with `pdfplumber`. Page images come from `pypdfium2`. PyMuPDF is not allow
 
 Bold and italic are inferred from the font name (`Bold`, `Semibold`, `BX`, `Italic`, `Oblique`, `TI`), using a lookup table in `replica/fonts.py`.
 
-The kerning/ligature repair is ported from v1 with the F10 fix: only capitals commonly split by kerning (F, L, P, T, V, W, Y), followed by a lowercase continuation that isn't a stop-word.
+The kerning/ligature repair is ported from v1 with the F10 fix: only capitals commonly split by kerning (F, L, P, T, V, W, Y), followed by a lowercase continuation that isn't a stop-word. Text alone can't separate a split from real text ("T cells", "Model T engine", "P values"), so in `PageModel` (M1-T6) the join also requires the x-gap between the two glyphs to be below a named fraction of the font's space width.
 
 ## 2. Tiering
 

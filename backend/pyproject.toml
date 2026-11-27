@@ -1,0 +1,180 @@
+[project]
+name = "shortlist"
+version = "2.0.0.dev0"
+description = "ShortListAI v2 backend: API, job worker and compile worker"
+readme = "../README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.165.0",
+    "psycopg[binary]>=3.3.9",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "structlog>=26.1.0",
+    "uvicorn>=0.54.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "import-linter>=2.17",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
+    "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "evals"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PT", "TID", "BLE", "S"]
+ignore = [
+    "S101", # assert is fine in tests and type narrowing
+]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# Env vars are read once, in shortlist/config.py (.claude/rules/python-backend.md).
+"os.environ".msg = "Read configuration through shortlist.config.get_settings()."
+"os.getenv".msg = "Read configuration through shortlist.config.get_settings()."
+
+[tool.ruff.lint.per-file-ignores]
+"src/shortlist/config.py" = ["TID251"]
+"tests/**" = ["TID251", "S"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+plugins = ["pydantic.mypy"]
+# Everything is fully typed; the packages below are additionally strict.
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+# Strict packages (docs/ARCHITECTURE.md, .claude/rules/python-backend.md).
+module = [
+    "shortlist.docmodel.*",
+    "shortlist.adapters.*",
+    "shortlist.tailor.*",
+    "shortlist.llm.*",
+    "shortlist.rules.*",
+]
+disallow_any_generics = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_subclassing_any = true
+warn_return_any = true
+no_implicit_reexport = true
+extra_checks = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["--strict-markers", "-ra"]
+markers = [
+    "integration: needs Postgres and/or Tectonic; skipped when unavailable unless SHORTLIST_REQUIRE_SERVICES=1",
+]
+
+# ---------------------------------------------------------------- import-linter
+# Enforces the dependency direction in docs/ARCHITECTURE.md (amended by D-34).
+[tool.importlinter]
+root_package = "shortlist"
+
+[[tool.importlinter.contracts]]
+name = "docmodel imports nothing from the project"
+type = "forbidden"
+source_modules = ["shortlist.docmodel"]
+forbidden_modules = [
+    "shortlist.adapters", "shortlist.replica", "shortlist.compile", "shortlist.tailor",
+    "shortlist.llm", "shortlist.rules", "shortlist.store", "shortlist.api",
+    "shortlist.worker", "shortlist.config", "shortlist.logs",
+]
+
+[[tool.importlinter.contracts]]
+name = "adapters import only docmodel"
+type = "forbidden"
+source_modules = ["shortlist.adapters"]
+forbidden_modules = [
+    "shortlist.replica", "shortlist.compile", "shortlist.tailor", "shortlist.llm",
+    "shortlist.rules", "shortlist.store", "shortlist.api", "shortlist.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "replica imports only adapters and docmodel (other needs are injected)"
+type = "forbidden"
+source_modules = ["shortlist.replica"]
+forbidden_modules = [
+    "shortlist.compile", "shortlist.tailor", "shortlist.llm", "shortlist.rules",
+    "shortlist.store", "shortlist.api", "shortlist.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "compile imports only docmodel and store"
+type = "forbidden"
+source_modules = ["shortlist.compile"]
+forbidden_modules = [
+    "shortlist.adapters", "shortlist.replica", "shortlist.tailor", "shortlist.llm",
+    "shortlist.rules", "shortlist.api", "shortlist.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "api never reaches LLMs, graphs, replica, rules or compile (D-34)"
+type = "forbidden"
+source_modules = ["shortlist.api"]
+forbidden_modules = [
+    "shortlist.llm", "shortlist.tailor", "shortlist.replica", "shortlist.compile",
+    "shortlist.rules", "shortlist.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "lower layers never import tailor"
+type = "forbidden"
+source_modules = [
+    "shortlist.llm", "shortlist.rules", "shortlist.store", "shortlist.replica",
+    "shortlist.adapters", "shortlist.compile", "shortlist.docmodel",
+]
+forbidden_modules = ["shortlist.tailor"]
+
+[[tool.importlinter.contracts]]
+name = "nothing imports the entry points"
+type = "forbidden"
+source_modules = [
+    "shortlist.docmodel", "shortlist.adapters", "shortlist.replica", "shortlist.compile",
+    "shortlist.tailor", "shortlist.llm", "shortlist.rules", "shortlist.store",
+    "shortlist.config", "shortlist.logs",
+]
+forbidden_modules = ["shortlist.api", "shortlist.worker", "shortlist.compile.worker"]
+
+[[tool.importlinter.contracts]]
+name = "rules imports only docmodel (D-43)"
+type = "forbidden"
+source_modules = ["shortlist.rules"]
+forbidden_modules = [
+    "shortlist.adapters", "shortlist.replica", "shortlist.compile", "shortlist.tailor",
+    "shortlist.llm", "shortlist.store", "shortlist.api", "shortlist.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "config and logs are leaves (anything may import them; they import nothing)"
+type = "forbidden"
+source_modules = ["shortlist.config", "shortlist.logs"]
+forbidden_modules = [
+    "shortlist.docmodel", "shortlist.adapters", "shortlist.replica", "shortlist.compile",
+    "shortlist.tailor", "shortlist.llm", "shortlist.rules", "shortlist.store", "shortlist.api",
+    "shortlist.worker",
+]

@@ -127,7 +127,7 @@ General → specific is never equivalent: "vector database" does not imply Pinec
 
 1. **Legality:** `docmodel/validate.py` (op allowed on the target, not pinned, no locked field, cites present).
 2. **Numbers:** every number token in new text appears in a cited fact. Rounding down is allowed ("~100K" from "100,000"). Inflating is not.
-3. **Skills/tools:** every technology term in new text (detected by the `canon.py` vocabulary) maps to a cited fact skill or an allowed equivalent.
+3. **Skills/tools:** every technology term in new text (detected loosely by `canon.mentions`) maps to a cited fact skill or an allowed equivalent. Fact support uses the strict `canon.supports` (D-44).
 4. **No identity drift:** new text must not name an employer, title, degree or date that isn't in the cited facts.
 5. **Writing rules:** `rules/linter.py` on AI-written text (`WRITING_RULES.md`). Errors fail the op; warnings are recorded.
 6. **Support check:** `verify` / `verify_support`, one batched call. For each op, "do the cited facts support every claim in this text?" → `{op_id, supported, unsupported_spans[]}`.
