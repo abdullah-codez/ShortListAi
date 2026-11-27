@@ -89,6 +89,7 @@ class _Renderer:
     def __init__(self, style: StyleSpec, params: JakesParams) -> None:
         self.style = style
         self.params = params
+        self.spans: dict[str, tuple[int, int]] = {}
 
     # ------------------------------------------------------------------ inline text
 
@@ -96,6 +97,12 @@ class _Renderer:
         if self.style.links.style == "underline":
             display = f"\\underline{{{display}}}"
         return f"\\href{{{target}}}{{{display}}}"
+
+    def line_node(self, node_id: str, prefix: str, content: str, suffix: str) -> str:
+        """One node's line, ending in its marker; records where the content sits (RenderedTex.spans)
+        so the compile worker can mark it for the layout map (D-56)."""
+        self.spans[node_id] = (len(prefix), len(prefix) + len(content))
+        return f"{prefix}{content}{suffix}%@n:{node_id}"
 
     def runs(self, runs: list[Run]) -> str:
         out = []
@@ -161,7 +168,7 @@ class _Renderer:
                 continue
             lead = "" if index == 0 else ("\\\\ " if index == break_after else lead_sep)
             end = trailing if index + 1 < len(contacts) and index + 1 != break_after else ""
-            lines.append(f"    {lead}{self.contact(child)}{end}%@n:{child.id}")
+            lines.append(self.line_node(child.id, f"    {lead}", self.contact(child), end))
             index += 1
         lines += [f"\\end{{{env}}}", f"%@end:{node.id}"]
         return lines
@@ -212,17 +219,21 @@ class _Renderer:
             return [*out, "  \\resumeSubHeadingListEnd"]
         if kind == "bullet":
             out = ["  \\resumeItemListStart"]
-            out += [f"    \\resumeItem{{{self.runs(b.runs)}}} %@n:{b.id}" for b in nodes]
+            out += [
+                self.line_node(b.id, "    \\resumeItem{", self.runs(b.runs), "} ") for b in nodes
+            ]
             return [*out, "  \\resumeItemListEnd"]
         if kind == "paragraph":
             out = ["  \\begin{itemize}[leftmargin=0.15in, label={}]"]
-            out += [f"    \\small{{\\item{{{self.runs(p.runs)}}}}} %@n:{p.id}" for p in nodes]
+            out += [
+                self.line_node(p.id, "    \\small{\\item{", self.runs(p.runs), "}} ") for p in nodes
+            ]
             return [*out, "  \\end{itemize}"]
         if kind == "skills_row":
             out = [" \\begin{itemize}[leftmargin=0.15in, label={}]", "    \\small{\\item{"]
             for k, row in enumerate(nodes):
                 end = "" if k == len(nodes) - 1 else " \\\\"
-                out.append(f"     {self.skills_row(row)}{end} %@n:{row.id}")
+                out.append(self.line_node(row.id, "     ", self.skills_row(row), f"{end} "))
             return [*out, "    }}", " \\end{itemize}"]
         out = []
         for raw in nodes:
@@ -308,7 +319,11 @@ class _Renderer:
             lines.append("      \\resumeItemListStart")
             for child in children:
                 if child.kind == "bullet":
-                    lines.append(f"        \\resumeItem{{{self.runs(child.runs)}}} %@n:{child.id}")
+                    lines.append(
+                        self.line_node(
+                            child.id, "        \\resumeItem{", self.runs(child.runs), "} "
+                        )
+                    )
                 else:
                     lines += self.raw(child)
             lines.append("      \\resumeItemListEnd")
@@ -439,7 +454,7 @@ class JakesAdapter:
             raw_preamble=style.raw_preamble or "",
             body=r.body(tree),
         )
-        return RenderedTex(tex=tex, line_map=line_map(tex))
+        return RenderedTex(tex=tex, line_map=line_map(tex), spans=r.spans)
 
     def assets(self, style: StyleSpec) -> dict[str, Path]:
         out: dict[str, Path] = {}

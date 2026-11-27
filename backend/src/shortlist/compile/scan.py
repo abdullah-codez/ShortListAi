@@ -51,7 +51,10 @@ FORBIDDEN = frozenset({
     "XeTeXinputencoding", "XeTeXdefaultencoding", "XeTeXinputnormalization",
 })  # fmt: skip
 # Packages the adapter templates load, on top of those hand-written LaTeX may load.
-TEMPLATE_PACKAGES = frozenset({"fontspec", "verbatim", "zref-savepos", "zref-abspage"})
+# (and the worker's own layout marks, compile/layout.py)
+TEMPLATE_PACKAGES = frozenset(
+    {"fontspec", "verbatim", "shortlist-marks", "zref-savepos", "zref-abspage"}
+)
 ALLOWED_PACKAGES = PACKAGES | TEMPLATE_PACKAGES
 _LOADERS = frozenset({"usepackage", "RequirePackage"})
 

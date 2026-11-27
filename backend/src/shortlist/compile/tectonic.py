@@ -91,11 +91,18 @@ def _without_paths(text: str, workdir: Path) -> str:
 class CompileOutput:
     pdf: bytes
     synctex_gz: bytes
+    aux: str = ""  # main.aux: the layout marks' positions (compile/layout.py, D-56)
 
 
 def tectonic_command(tectonic: str, tex_path: Path, outdir: Path) -> list[str]:
-    """The only Tectonic argv in the codebase (the compile worker and `make setup`'s warm-up)."""
-    return [tectonic, "--untrusted", "--synctex", "--outdir", str(outdir), str(tex_path)]
+    """The only Tectonic argv in the codebase (the compile worker and `make setup`'s warm-up).
+
+    `--keep-intermediates` keeps `main.aux`, where the layout marks land; the job directory is
+    deleted afterwards anyway."""
+    return [
+        tectonic, "--untrusted", "--synctex", "--keep-intermediates",
+        "--outdir", str(outdir), str(tex_path),
+    ]  # fmt: skip
 
 
 def parse_failure(stderr: str) -> tuple[str, int | None]:
@@ -184,4 +191,9 @@ def compile_tex(
         synctex = workdir / "main.synctex.gz"
         if not synctex.is_file():  # the layout map needs it; never hand back a PDF without it
             raise CompileFailed(FailureKind.LATEX_ERROR, "Tectonic wrote no SyncTeX data")
-        return CompileOutput(pdf=pdf_path.read_bytes(), synctex_gz=synctex.read_bytes())
+        aux = workdir / "main.aux"
+        return CompileOutput(
+            pdf=pdf_path.read_bytes(),
+            synctex_gz=synctex.read_bytes(),
+            aux=aux.read_text(encoding="utf-8", errors="replace") if aux.is_file() else "",
+        )

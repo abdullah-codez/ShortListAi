@@ -49,6 +49,22 @@ def page_count(pdf: bytes) -> int:
         doc.close()
 
 
+def page_sizes(pdf: bytes) -> list[tuple[float, float]]:
+    """Every page's (width, height) in PDF points."""
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        sizes = []
+        for i in range(len(doc)):
+            page = doc[i]
+            try:
+                sizes.append((page.get_width(), page.get_height()))
+            finally:
+                page.close()
+        return sizes
+    finally:
+        doc.close()
+
+
 def page_text(pdf: bytes) -> list[str]:
     """Every page's extracted text (for identity checks)."""
     doc = pdfium.PdfDocument(pdf)
