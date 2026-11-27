@@ -17,7 +17,7 @@ from dataclasses import dataclass
 # \word (TeX letters: XeTeX treats Unicode letters as letters), \<one character>, a comment, or ^^.
 _TOKEN = re.compile(r"\\([^\W\d_]+|.|\n|\Z)|%[^\n]*|\^\^", re.DOTALL)
 _ENV_ARG = re.compile(r"[ \t]*(?:\n[ \t]*)?\{([A-Za-z]+\*?)\}")
-_PACKAGE_ARG = re.compile(r"[ \t]*(?:\[[^\]\\{}%]*\])?[ \t]*\{([A-Za-z0-9\-, ]+)\}")
+_PACKAGE_ARG = re.compile(r"[ \t]*(?:\[[A-Za-z0-9=,.\- ]*\])?[ \t]*\{([A-Za-z0-9\-, ]+)\}")
 _DEFINED_NAME = re.compile(r"[ \t]*\*?[ \t]*(?:\{\\([A-Za-z]+)\}|\\([A-Za-z]+))")
 _FONTAWESOME = re.compile(r"fa[A-Z][A-Za-z]*")
 
@@ -133,6 +133,16 @@ PACKAGES = frozenset({
 # command can't be passed off as the user's own. \renewcommand may only redefine a name that
 # is already allowed. (\providecommand is left out: it silently keeps an existing command.)
 DEFINERS = frozenset({"newcommand", "renewcommand"})
+# What \renewcommand may change besides the user's own \newcommand names: formatting macros
+# only. Never a definer or anything structural, or the allow-list could be switched off
+# (`\renewcommand{\newcommand}[2]{}` would make every later \newcommand a no-op that this
+# check still counted as a definition).
+RENEWABLE = frozenset({
+    "arraystretch", "baselinestretch", "labelitemi", "labelitemii", "labelitemiii",
+    "headrulewidth", "footrulewidth", "resumeItem", "resumeSubheading", "resumeSubSubheading",
+    "resumeProjectHeading", "resumeSubItem", "resumeSubHeadingListStart",
+    "resumeSubHeadingListEnd", "resumeItemListStart", "resumeItemListEnd",
+})  # fmt: skip
 
 
 def raw_latex_problem(src: str, *, preamble: bool = False) -> str | None:
@@ -147,6 +157,8 @@ def raw_latex_problem(src: str, *, preamble: bool = False) -> str | None:
         if name == COMMENT:  # `\url{a%}` would let TeX read what a comment hides from us
             return f"line {cs.line}: comments aren't allowed in hand-written LaTeX (use \\%)"
         if cs.end <= skip_to:  # the name being defined by \newcommand
+            continue
+        if name in defined:  # the user's own command (a one-letter name included)
             continue
         if len(name) == 1 or name == "\n" or name == "":
             if name not in SYMBOLS or name == "":
@@ -167,8 +179,13 @@ def raw_latex_problem(src: str, *, preamble: bool = False) -> str | None:
             if not m:
                 return f"line {cs.line}: \\{name} needs a plain command name"
             target = m.group(1) or m.group(2)
-            if name == "renewcommand" and target not in words and target not in defined:
-                return f"line {cs.line}: \\renewcommand can only change an allowed command"
+            if name == "renewcommand" and target not in RENEWABLE and target not in defined:
+                return (
+                    f"line {cs.line}: \\renewcommand can only change your own commands "
+                    "or formatting macros such as \\arraystretch"
+                )
+            if name == "newcommand" and (target in WORDS or target in PREAMBLE_WORDS):
+                return f"line {cs.line}: \\{target} already exists"
             defined.add(target)
             skip_to = m.end()
     return None

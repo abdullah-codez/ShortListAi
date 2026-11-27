@@ -33,6 +33,20 @@ BYPASSES = [
     r"\providecommand{\input}{}\input{../secret.txt}",
     r"\renewcommand{\XeTeXinputencoding}{}",
     "\\XeTeXinputencoding UTF-7\n+AFw-input{../secret.txt}",
+    # third re-review: renewing a definer, and building a backslash from characters
+    r"\newcommand{\xx}{a}\renewcommand{\newcommand}[2]{}\newcommand{\edef}{}"
+    r"\edef\mm{\meaning\xx}",
+    r"\edef\cmd{\Uchar92 input{../s.txt}}\addtocontents{toc}{\cmd}\tableofcontents",
+    r"\section{x\Uchar125\Uchar125\Uchar92 input{../s}\Uchar123\Uchar123}",
+]
+# Harmless to TeX on their own, so only the allow-list (the real gate) has to refuse them: they
+# would switch it off or let a real command pass as the user's own.
+RAW_ONLY = [
+    r"\renewcommand{\renewcommand}[2]{}",
+    r"\renewcommand{\newcommand}[2]{}",
+    r"\renewcommand{\begin}{}",
+    r"\renewcommand{\textbf}[1]{#1}",
+    r"\newcommand{\textbf}{}",
 ]
 PREAMBLE_BYPASSES = [
     r"\usepackage{catchfile}",
@@ -44,13 +58,14 @@ PREAMBLE_BYPASSES = [
     r"\usepackage{etoolbox}",
     r"\usepackage{xcolor,catchfile}",
     r"\newcommand{\x}[1]{\usepackage{#1}}",
+    r"\usepackage[../x]{babel}",
 ]
 
 
-@pytest.mark.parametrize("src", BYPASSES)
+@pytest.mark.parametrize("src", BYPASSES + RAW_ONLY)
 def test_raw_nodes_refuse_every_known_bypass(src: str) -> None:
     assert raw_latex_problem(src) is not None
-    with pytest.raises(ValidationError, match=r"allowed|needs"):
+    with pytest.raises(ValidationError, match=r"allowed|needs|can only|already exists"):
         Node.model_validate({"id": "x", "kind": "raw", "latex": src})
 
 
@@ -101,9 +116,13 @@ def test_comments_are_refused() -> None:
 
 def test_newcommand_names_are_usable_and_renewcommand_needs_an_allowed_name() -> None:
     assert raw_latex_problem(r"\newcommand{\award}{x}\renewcommand{\award}{y}\award") is None
-    assert raw_latex_problem(r"\renewcommand{\textbf}[1]{#1}") is None
+    assert raw_latex_problem(r"\renewcommand{\arraystretch}{1.2}") is None
     assert raw_latex_problem(r"\renewcommand{\verb}{}") is not None
     assert raw_latex_problem(r"\providecommand{\award}{x}") is not None
+
+
+def test_one_letter_user_commands_work() -> None:
+    assert raw_latex_problem(r"\newcommand{\x}{y}\x") is None
 
 
 def test_preamble_commands_stay_out_of_the_body() -> None:

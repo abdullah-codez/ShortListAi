@@ -42,6 +42,11 @@ FORBIDDEN = frozenset({
     # engine-level escapes
     "directlua", "luaexec", "luadirect", "special", "pdfobj", "pdfliteral", "literalps",
     "tex", "primitive",
+    # defining or expanding behind the allow-list's back, building a backslash from characters
+    # (\meaning, \Uchar), and files LaTeX reads back on its next pass (.toc and friends)
+    "def", "gdef", "edef", "xdef", "let", "global", "outer", "meaning", "Uchar", "Ucharcat",
+    "unexpanded", "expanded", "escapechar", "newlinechar", "addtocontents", "addcontentsline",
+    "tableofcontents", "listoffigures", "listoftables", "providecommand",
     # re-reading the rest of the file in another encoding (UTF-7 can spell a backslash)
     "XeTeXinputencoding", "XeTeXdefaultencoding", "XeTeXinputnormalization",
 })  # fmt: skip

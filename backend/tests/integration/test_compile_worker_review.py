@@ -52,6 +52,7 @@ def canary(tmp_path: Path) -> Path:
         r"\url{a%}\input{<p>}",  # re-review R1
         r"\providecommand{\verb}{}\verb|%|\input{<p>}",  # R2
         "\\XeTeXinputencoding UTF-7\n+AFw-input{<p>}",  # R3
+        r"\edef\cmd{\Uchar92 input{<p>}}\addtocontents{toc}{\cmd}\tableofcontents",  # N1
     ],
 )
 def test_scan_bypasses_cant_read_a_file_outside_the_job(

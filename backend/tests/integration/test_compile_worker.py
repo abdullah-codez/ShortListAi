@@ -116,7 +116,7 @@ def test_a_latex_error_fails_with_its_line_and_no_retry(
 
 def test_a_timeout_fails_the_compile(db: str, tectonic_bin: str, tmp_path: Path) -> None:
     s = settings(db, tectonic_bin, tmp_path, compile_timeout_s=3)
-    job, (_kind, body) = _process(db, s, plain(r"\def\x{\x}\x"))
+    job, (_kind, body) = _process(db, s, plain(r"\newcommand{\x}{\x}\x"))  # loops forever
     assert job[0] == "failed"
     assert body["error"]["detail"]["kind"] == "timeout"
 
