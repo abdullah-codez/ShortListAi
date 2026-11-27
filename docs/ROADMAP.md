@@ -18,7 +18,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
   *Done when:* the validators run in CI on the committed manifests.
 - [x] **M0-T5 Seed tailoring cases.** Convert the 3 v1 MANUAL_TEST candidates into case YAML, with claim sheets, absent lists and one trap requirement each. All three are `split: dev` (D-29). Resumes are plain text for now (D-28). Drop the v1 verification checklists; show the drafted trap requirements to the user for review before committing. Candidate 3's absent list includes Kubernetes and vector-database partitioning, with scripted answers that skip both (D-31).
   *Done when:* the 3 cases validate and the user has approved the trap requirements.
-- [ ] **M0-T6 Ask the user for corpus PDFs.** Request about 50 consented real resumes (mix in `TESTING.md`). Don't block later tasks on this; synthetic data covers M1.
+- [x] **M0-T6 Ask the user for corpus PDFs.** Request about 50 consented real resumes (mix in `TESTING.md`). Don't block later tasks on this; synthetic data covers M1. *Asked 2026-11-27.*
 
 **Gate M0:** CI green; seed cases committed; the user has been asked for the corpus.
 
