@@ -35,12 +35,13 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 from shortlist.compile.layout import (
     MARKS_ASSET,
     MARKS_STY,
+    LayoutError,
     LayoutMap,
     PageSize,
     build_layout,
     instrument,
 )
-from shortlist.compile.pages import page_count, page_sizes, png_bytes, render_pages
+from shortlist.compile.pages import glyph_boxes, page_count, page_sizes, png_bytes, render_pages
 from shortlist.compile.scan import scan
 from shortlist.compile.tectonic import CompileFailed, CompileOutput, FailureKind, compile_tex
 from shortlist.config import ConfigError, Settings, compile_env, get_settings
@@ -99,7 +100,7 @@ def _check_and_store(out: CompileOutput, payload: CompilePayload, storage: Stora
     """Blocking: limits first (counting pages renders nothing), then images and uploads."""
     check_limits(out, page_count(out.pdf))
     sizes = [PageSize(w=w, h=h) for w, h in page_sizes(out.pdf)]
-    layout = build_layout(out.aux, sizes, payload.version)
+    layout = build_layout(out.aux, sizes, payload.version, glyph_boxes(out.pdf))
     images = render_pages(out.pdf, PAGE_DPI, color=True)
     prefix = output_prefix(payload.user_id, payload.document_id, payload.version)
     storage.put("outputs", f"{prefix}/resume.pdf", out.pdf, "application/pdf")
@@ -123,6 +124,8 @@ async def compile_payload(
             FailureKind.FORBIDDEN_PRIMITIVE, f"{first.what} isn't allowed", line=first.line
         )
     marked = instrument(payload.tex, payload.spans)
+    if scan(marked):  # the marks are ours; a span that cut a command would show up here
+        raise LayoutError("the marked document doesn't pass the scan")
     assets = {**await asyncio.to_thread(_assets, payload.fonts), MARKS_ASSET: MARKS_STY}
     out = await asyncio.to_thread(
         compile_tex,
@@ -222,6 +225,13 @@ async def run_once(
             message=exc.message, line=exc.line,
         )  # fmt: skip
         log.info("compile.failed", kind=str(exc.kind), line=exc.line, lost=status is None, **fields)
+        return True
+    except LayoutError:  # deterministic (bad spans, no marks): retrying can't help
+        status = await _fail(
+            conn, job, "layout_error", retry=False, kind="internal",
+            message="the document couldn't be compiled (internal error)",
+        )  # fmt: skip
+        log.error("compile.layout_error", status=status, **fields)
         return True
     except Exception as exc:  # noqa: BLE001 - any other error is ours: retry, never crash the loop
         status = await _fail(

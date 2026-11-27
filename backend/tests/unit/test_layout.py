@@ -113,7 +113,7 @@ def test_a_one_line_node_spans_its_content() -> None:
 def test_a_wrapped_node_spans_the_full_measure() -> None:
     aux = "\n".join([GEOMETRY, _pos("b1", "s", 1, 70, 200), _pos("b1", "x", 1, 120, 212)])
     (box,) = build_layout(aux, LETTER, 3).nodes["b1"]
-    assert _near(box, 0, 70, 192.2, 570, 214.6)
+    assert _near(box, 0, 70, 192.2, 576, 214.6)  # to the text area's right edge
 
 
 def test_a_block_runs_to_the_next_paragraph_and_splits_at_pages() -> None:
@@ -124,11 +124,32 @@ def test_a_block_runs_to_the_next_paragraph_and_splits_at_pages() -> None:
     assert _near(second, 1, 36, 36, 576, 92.2)
 
 
-def test_a_block_closed_at_the_end_of_the_document_uses_the_filled_height() -> None:
-    close = f"\\zref@newlabel{{sl:s4:e}}{{\\slpage{{1}}\\sltotal{{{_pt(500)}}}}}"
-    aux = "\n".join([GEOMETRY, _pos("s4", "b", 1, 36, 400), close])
-    (box,) = build_layout(aux, LETTER, 1).nodes["s4"]
-    assert _near(box, 0, 36, 392.2, 576, 536)
+def test_a_block_open_at_the_end_closes_at_the_last_pages_content() -> None:
+    """The end-of-document mark is written before the last page ships, so its page and height
+    can be stale; the block ends at the last glyph of the last page instead (D-56)."""
+    close = f"\\zref@newlabel{{sl:s4:e}}{{\\slpage{{1}}\\sltotal{{{_pt(900)}}}}}"
+    aux = "\n".join([GEOMETRY, _pos("s4", "b", 1, 36, 400), _pos("s4x", "b", 2, 36, 100),
+                     close, close.replace("s4:e", "s4x:e")])  # fmt: skip
+    ink = [(40.0, 420.0, 50.0, 430.0), (40.0, 100.0, 50.0, 300.0)]
+    glyphs = [[(ink[0], ink[0])], [(ink[1], ink[1])]]
+    layout = build_layout(aux, LETTER * 2, 1, glyphs)
+    first, second = layout.nodes["s4"]
+    assert (first.p, second.p, second.y1) == (0, 1, 300)
+    (only,) = layout.nodes["s4x"]
+    assert _near(only, 1, 36, 92.2, 576, 300)
+
+
+def test_a_block_grows_to_hold_a_large_first_line() -> None:
+    aux = "\n".join([GEOMETRY, _pos("h", "b", 1, 36, 52.5), _pos("h", "e", 1, 36, 100)])
+    (box,) = build_layout(
+        aux, LETTER, 1, [[((240.0, 35.8, 300.0, 58.0), (240.0, 35.8, 300.0, 58.0))]]
+    ).nodes["h"]
+    assert box.y0 == 35.8  # the 24 pt name sticks out above the 10 pt anchor
+
+
+def test_a_raw_node_without_its_own_paragraph_gets_no_box() -> None:
+    aux = "\n".join([GEOMETRY, _pos("r", "b", 1, 36, 86), _pos("r", "e", 1, 36, 86)])
+    assert "r" not in build_layout(aux, LETTER, 1).nodes
 
 
 def test_a_gap_on_the_next_page_isnt_a_box() -> None:

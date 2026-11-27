@@ -101,7 +101,8 @@ class _Renderer:
     def line_node(self, node_id: str, prefix: str, content: str, suffix: str) -> str:
         """One node's line, ending in its marker; records where the content sits (RenderedTex.spans)
         so the compile worker can mark it for the layout map (D-56)."""
-        self.spans[node_id] = (len(prefix), len(prefix) + len(content))
+        if content.strip():  # empty content starts no paragraph, so it must get no mark
+            self.spans[node_id] = (len(prefix), len(prefix) + len(content))
         return f"{prefix}{content}{suffix}%@n:{node_id}"
 
     def runs(self, runs: list[Run]) -> str:

@@ -209,3 +209,17 @@ def test_newcommand_on_an_existing_command_stops_the_compile(
     job, (kind, event) = _process(db, s, plain(r"\newcommand{\NewDocumentCommand}{}x"))
     assert (job[0], kind) == ("failed", "failed")
     assert event["error"]["detail"]["kind"] == "latex_error"
+
+
+def test_a_layout_error_fails_at_once_without_retrying(
+    db: str, tectonic_bin: str, tmp_path: Path
+) -> None:
+    """Bad spans are deterministic: retrying would only compile the same failure again (D-56)."""
+    s = settings(db, tectonic_bin, tmp_path)
+    run(lambda: _enqueue(db, {**payload(plain("x")), "spans": {"ghost": [0, 1]}}))
+    run(lambda: _drain(db, s))
+    assert _rows(db, "select status, attempts, last_error from jobs") == [
+        ("failed", 1, "layout_error")
+    ]
+    ((kind, body),) = _rows(db, "select type, payload from run_events")
+    assert (kind, body["error"]["detail"]["kind"]) == ("failed", "internal")
