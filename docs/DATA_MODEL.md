@@ -138,6 +138,7 @@ create table run_events (
 );
 create index on run_events (run_id, seq);
 create index on run_events (document_id, seq);
+create index on run_events (user_id, seq);
 
 create table usage_daily (
   user_id uuid not null,
@@ -178,7 +179,7 @@ Both buckets are private. Access is through signed URLs only (10 min).
 | --- | --- | --- |
 | `uploads` | `{user_id}/{resume_id}/original.pdf` | The uploaded file |
 | `uploads` | `{user_id}/{resume_id}/pages/{n}.png` | Original page images (review and scoring) |
-| `outputs` | `{user_id}/{document_id}/v{version}/resume.pdf` · `resume.tex` · `page-{n}.png` | Compile outputs |
+| `outputs` | `{user_id}/{document_id}/v{version}/resume.pdf` · `resume.tex` · `resume.synctex.gz` · `page-{n}.png` | Compile outputs (D-54) |
 
 ## Retention and deletion
 

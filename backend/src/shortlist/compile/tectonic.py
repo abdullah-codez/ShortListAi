@@ -31,6 +31,9 @@ class FailureKind(StrEnum):
     LATEX_ERROR = "latex_error"
     TIMEOUT = "timeout"
     TECTONIC_MISSING = "tectonic_missing"
+    FORBIDDEN_PRIMITIVE = "forbidden_primitive"  # compile/scan.py
+    TOO_LARGE = "too_large"  # SECURITY.md: outputs over 10 MB fail
+    TOO_MANY_PAGES = "too_many_pages"  # SECURITY.md: more than 4 pages fails
 
 
 class CompileFailed(Exception):
@@ -91,6 +94,7 @@ def compile_tex(
     tectonic: str,
     timeout_s: float,
     assets: Mapping[str, Path] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> CompileOutput:
     """Compile `tex` and return the PDF and SyncTeX data, or raise `CompileFailed`.
 
@@ -118,6 +122,7 @@ def compile_tex(
                 timeout=timeout_s,
                 check=False,
                 cwd=workdir,
+                env=dict(env) if env is not None else None,
             )
         except FileNotFoundError as exc:
             raise CompileFailed(

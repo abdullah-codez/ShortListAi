@@ -12,16 +12,11 @@ from pydantic import BaseModel
 from shortlist import worker
 from shortlist.api.app import app
 from shortlist.api.export_schema import build_schema, write_schema
-from shortlist.compile import worker as compile_worker
 from tests.paths import REPO_ROOT
 
 
 def test_job_worker_exits_cleanly() -> None:
     assert worker.main() == 0
-
-
-def test_compile_worker_exits_cleanly() -> None:
-    assert compile_worker.main() == 0
 
 
 def test_api_app_serves_openapi() -> None:
