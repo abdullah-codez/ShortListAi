@@ -58,6 +58,7 @@ RAW_ONLY = [
     r"\renewcommand{\textbf}[1]{#1}",
     r"\newcommand{\textbf}{}",
 ]
+REFUSED = r"allowed|needs|can only|already exists|non-ASCII letter"
 PREAMBLE_BYPASSES = [
     r"\usepackage{catchfile}",
     r"\usepackage{fancyvrb}",
@@ -75,7 +76,7 @@ PREAMBLE_BYPASSES = [
 @pytest.mark.parametrize("src", BYPASSES + RAW_ONLY)
 def test_raw_nodes_refuse_every_known_bypass(src: str) -> None:
     assert raw_latex_problem(src) is not None
-    with pytest.raises(ValidationError, match=r"allowed|needs|can only|already exists|non-ASCII letter"):
+    with pytest.raises(ValidationError, match=REFUSED):
         Node.model_validate({"id": "x", "kind": "raw", "latex": src})
 
 
