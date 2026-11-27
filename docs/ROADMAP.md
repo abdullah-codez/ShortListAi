@@ -10,7 +10,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 - [x] **M0-T1 Repo bootstrap.** Create the layout in `ARCHITECTURE.md`. Backend: `pyproject.toml` (uv, Python 3.12, ruff, mypy, pytest, import-linter contracts for the dependency direction). Web: Vite React TS, Tailwind, Vitest, ESLint. `infra/docker-compose.yml` with Postgres 16. Every `Makefile` target runs (on empty code where needed).
   *Done when:* `make setup lint typecheck test` passes on a fresh clone.
-- [ ] **M0-T2 CI.** GitHub Actions for lint, typecheck, unit and integration (Postgres service). The eval workflow is a stub. The Postgres service must have the auth shim applied (D-35), Tectonic must be on `PATH`, and the job sets `SHORTLIST_REQUIRE_SERVICES=1` so integration tests fail instead of skipping. CI also checks that `make types` leaves no diff. The eval workflow must report the stubs' "NOT IMPLEMENTED" as *not run*, never as a passed gate.
+- [x] **M0-T2 CI.** GitHub Actions for lint, typecheck, unit and integration (Postgres service). The eval workflow is a stub. The Postgres service must have the auth shim applied (D-35), Tectonic must be on `PATH`, and the job sets `SHORTLIST_REQUIRE_SERVICES=1` so integration tests fail instead of skipping. CI also checks that `make types` leaves no diff. The eval workflow must report the stubs' "NOT IMPLEMENTED" as *not run*, never as a passed gate.
   *Done when:* CI is green on a PR.
 - [x] **M0-T3 Port from v1.** Port the rows marked **M0-T3** in `MIGRATION_FROM_V1.md` → "Port", each with its tests: `adapters/escape.py`; the Tectonic invocation in `compile/tectonic.py` (no worker loop yet); `fix_broken_ligatures` and the heading-synonym table in `replica/pdfread.py`; the symbol-aware matcher and canonical spellings in `rules/canon.py`; the linter's raw patterns in `rules/linter.py`; `ApiError` and `extractDetail()` (now `parseErrorBody()`) in `web/src/api/client.ts`. The other rows are ported in the tasks named in their "When" column (D-27). The S10 and F9 tests moved to M1-T4 and M1-T6 (D-42).
   *Done when:* every ported module has tests that cover the v1 bug fixes listed for it.
@@ -21,6 +21,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 - [x] **M0-T6 Ask the user for corpus PDFs.** Request about 50 consented real resumes (mix in `TESTING.md`). Don't block later tasks on this; synthetic data covers M1. *Asked 2026-11-27: the user has none; corpus is synthetic only, never scraped (D-48).*
 
 **Gate M0:** CI green; seed cases committed; the user has been asked for the corpus.
+*Gate M0 met 2026-11-27:* CI green on PR #1 (run 45941704901: 381 backend tests passed, none skipped, 8 expected failures; 19 web tests). Seed cases c1–c3 are committed (D-47). The user was asked for a corpus and has none, so it is synthetic only (D-48).
 
 ---
 
