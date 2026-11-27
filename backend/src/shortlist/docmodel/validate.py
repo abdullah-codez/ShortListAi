@@ -195,7 +195,12 @@ def _check_text(op: EditOp, limit: int) -> None:
 
 
 def _check_same_entry(
-    ix: TreeIndex, fact_ids: Collection[str], facts: Mapping[str, str | None], target: str
+    ix: TreeIndex,
+    fact_ids: Collection[str],
+    facts: Mapping[str, str | None],
+    target: str,
+    *,
+    allow_skills_rows: bool = True,
 ) -> None:
     """Facts behind a claim in an entry must come from that entry, or from places not tied to a
     job: context (no node), skills rows, summary paragraphs, or bullets sitting directly in the
@@ -213,8 +218,12 @@ def _check_same_entry(
             ok = where == home
         else:
             node = ix.nodes[quoted]
-            ok = node.kind in ("skills_row", "paragraph") or (
-                home_section is not None and ix.section_of(quoted) == home_section
+            section = ix.section_of(quoted)
+            in_summary = section is not None and section.fields["type"] == "summary"
+            ok = (
+                (node.kind == "skills_row" and allow_skills_rows)
+                or (node.kind == "paragraph" and in_summary)
+                or (home_section is not None and section == home_section)
             )
         if not ok:
             foreign.append(fid)
@@ -382,7 +391,7 @@ def check_edit_op(
         _pinned(ix, node)
         _check_items(op, node)
         item_facts = [f for ids in op.cites.values() for f in ids]
-        _check_same_entry(ix, item_facts, facts, node.id)  # a tech list is per job
+        _check_same_entry(ix, item_facts, facts, node.id, allow_skills_rows=False)  # per job
     elif op.op == "rewrite_summary":
         node = _node(ix, op.node_id)
         section = ix.section_of(node.id)

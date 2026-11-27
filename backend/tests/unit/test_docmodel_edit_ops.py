@@ -365,3 +365,27 @@ def test_section_level_bullets_only_back_claims_in_their_own_section() -> None:
     with pytest.raises(InvalidOp) as excinfo:
         apply_edit_ops(base, [add("s2.e1", "F6")], facts=facts, run_id=RUN)
     assert excinfo.value.rule is Rule.CITES_OTHER_ENTRY
+
+
+def test_custom_paragraphs_and_skills_rows_are_not_job_evidence_where_they_shouldnt_be() -> None:
+    from tests.docmodel_fixtures import version as make
+
+    data = make().model_dump(mode="json")
+    custom = {
+        "id": "s6",
+        "kind": "section",
+        "fields": {"title": "Volunteering", "type": "custom"},
+        "children": [{"id": "s6.p1", "kind": "paragraph", "runs": [{"text": "Ran a club"}]}],
+    }
+    data["tree"]["root"]["children"].append(custom)
+    base = make(tree=data["tree"])
+    facts = {**FACTS, "F7": "s6.p1", "F8": "s4.r1", "F10": "s1.p1"}
+    with pytest.raises(InvalidOp) as excinfo:  # a custom section's paragraph isn't a summary
+        apply_edit_ops(base, [add("s2.e1", "F7")], facts=facts, run_id=RUN)
+    assert excinfo.value.rule is Rule.CITES_OTHER_ENTRY
+    apply_edit_ops(base, [add("s2.e1", "F10")], facts=facts, run_id=RUN)  # summary is fine
+    apply_edit_ops(base, [add("s2.e1", "F8")], facts=facts, run_id=RUN)  # skills row backs a bullet
+    tech = op(op="rewrite_tech", node_id="s2.e1", items=["Python", "SQL"], cites={"SQL": ["F8"]})
+    with pytest.raises(InvalidOp) as excinfo:  # but "I know SQL" isn't "used SQL in this job"
+        apply_edit_ops(base, [tech], facts=facts, run_id=RUN)
+    assert excinfo.value.rule is Rule.CITES_OTHER_ENTRY
