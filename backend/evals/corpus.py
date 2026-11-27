@@ -25,6 +25,8 @@ from pydantic import (
 )
 
 from shortlist.config import REPO_ROOT
+from shortlist.docmodel.models import ContentTree
+from shortlist.docmodel.text import tree_text
 from shortlist.rules.canon import mentions
 
 DEFAULT_CORPUS = REPO_ROOT / "corpus"
@@ -282,12 +284,17 @@ def _absent_check(case: TailoringCase, root: Path, where: str) -> list[str]:
     """No absent term may appear in the case's own resume (fails closed where it can't check)."""
     if case.resume_is_manifest_id:
         return [f"{where}: absent-term check for manifest-id resumes needs text extraction (M1-T6)"]
-    if case.resume.endswith(".tree.json"):
-        return [f"{where}: absent-term check for .tree.json resumes isn't implemented yet (M1-T1)"]
     try:
-        text = (root / case.resume).read_text(encoding="utf-8")
+        raw = (root / case.resume).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         return [f"{where}: cannot read {case.resume} ({type(exc).__name__})"]
+    if case.resume.endswith(".tree.json"):
+        try:
+            text = tree_text(ContentTree.model_validate_json(raw))  # hidden nodes count too
+        except ValidationError as exc:
+            return _errors(f"{where}: {case.resume}", exc)
+    else:
+        text = raw
     return [
         f"{where}: absent term {term!r} appears in the resume"
         for term in case.absent

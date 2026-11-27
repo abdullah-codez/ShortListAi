@@ -2,7 +2,7 @@
 # verification checklist is intentionally not carried over (D-31).
 id: c1-strong-match
 split: dev
-resume: resumes/c1-strong-match.txt
+resume: resumes/c1-strong-match.tree.json
 jd: jd/nexa-senior-ai.md
 context: >-
   I recently evaluated vLLM on an AWS EC2 g5.2xlarge instance for local model hosting and

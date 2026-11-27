@@ -77,7 +77,7 @@ For education entries, the degree goes in `title`, the institution in `org`, the
 
 ### IDs
 
-- Ingest assigns hierarchical ids: `header`, `c1…` (contacts), `s1…` (sections), `s2.e1` (entries), `s2.e1.b3` (bullets), `s4.r2` (skills rows).
+- Ingest assigns hierarchical ids: `header`, `c1…` (contacts), `s1…` (sections), `s2.e1` (entries), `s2.e1.b3` (bullets), `s4.r2` (skills rows), `s1.p1` (paragraphs, D-49).
 - Nodes created later get `n_<ulid>`.
 - Ids never change when a node moves, and they are never reused after a delete.
 
@@ -183,22 +183,24 @@ class EditOp(BaseModel):
 
 | Op | Allowed target | Rules |
 | --- | --- | --- |
-| `rewrite_bullet` | `bullet`, not pinned | `cites["text"]` is non-empty; text is 1–300 chars |
-| `add_bullet` | parent is an `entry` | `cites["text"]` is non-empty; the cited facts are not already the basis of a visible bullet in that entry |
-| `move` | a `bullet` (within or across entries of the same section) or an `entry` (within its section) | No section moves. Pinned nodes don't move |
+| `rewrite_bullet` | `bullet`, not pinned | `cites["text"]` is non-empty; text is 1–300 chars; cited facts come from the bullet's own entry or from no entry (D-50) |
+| `add_bullet` | parent is an `entry` | `cites["text"]` is non-empty; the cited facts are not already the basis of a visible bullet in that entry, and come from that entry or from no entry (D-50) |
+| `move` | a `bullet` (within its own entry) or an `entry` (within its section) (D-50) | Reorder only. No section moves. Pinned nodes, and entries holding pinned bullets, don't move |
 | `hide` | `bullet` or `entry` | Never `header`, `contact` or `section` |
 | `rewrite_skills_row` | `skills_row` | Every **added** item cites a fact. Removed items are allowed and shown in the diff |
-| `rewrite_tech` | `entry.items` | Same as skills |
+| `rewrite_tech` | `entry.items` (an existing tech list) | Same as skills; added items cite facts from that entry or from no entry (D-50) |
 | `rewrite_summary` | `paragraph` in a section of type `summary` | Only if the user's resume has a summary; never creates one |
 | `suggest` | — | Never applied. Shown to the user as a one-click suggestion |
 
-Inline formatting: writers return plain text. `**term**` marks are converted to bold runs only when `style.bullets.bold_keywords` is true. Otherwise they are stripped.
+Across every op: a pinned node and everything inside it is untouched, and each (node, aspect) changes at most once per batch (D-50). Inline formatting: writers return plain text. `**term**` marks are converted to bold runs only when `style.bullets.bold_keywords` is true. Otherwise they are stripped.
 
 ## Studio operations (user)
 
 The user can do everything tailoring can't. Users own their document.
 
 `move` (any node, including sections) · `edit_fields` (including locked fields) · `edit_runs` · `insert` · `delete` · `hide` / `unhide` · `pin` / `unpin` · `set_style` (partial StyleSpec) · `set_adapter` · `replace_tex` (code pane → `parse()`) · `accept_change` / `reject_change` (by `op_id`).
+
+The exact op shapes, the document root and header being fixed, and the drop constraints from `STUDIO.md` are in D-49 and `docmodel/validate.py`. A batch is one new version; if any op fails, nothing is applied.
 
 ## Change tracking
 
@@ -209,3 +211,4 @@ A tailor run writes a new version with its ops **applied**. It also records one 
 - `accept_change` marks it accepted.
 - Export treats pending as accepted.
 - A studio edit to a changed node marks that change accepted, with the user's edit on top.
+- `before`/`after` hold just the part an op changed (D-49), so `reject_change` can restore it exactly.

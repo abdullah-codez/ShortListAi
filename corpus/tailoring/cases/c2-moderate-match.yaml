@@ -2,7 +2,7 @@
 # verification checklist and [X%] placeholders are intentionally not carried over (D-31, D-23).
 id: c2-moderate-match
 split: dev
-resume: resumes/c2-moderate-match.txt
+resume: resumes/c2-moderate-match.tree.json
 jd: jd/nexa-senior-ai.md
 context: >-
   I built the Smart Document QA bot using LangChain and ChromaDB. In my current job, when I

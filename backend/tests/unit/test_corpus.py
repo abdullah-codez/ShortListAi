@@ -1,5 +1,6 @@
 """evals/corpus.py validators, evals/synth.py skeleton, and the committed corpus (M0-T4)."""
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -274,7 +275,7 @@ def test_stray_files_and_missing_folders_are_not_silently_ok(tmp_path: Path) -> 
         load_cases(root / "tailoring" / "cases")  # the wrong folder level
 
 
-def test_resume_forms_that_cant_be_checked_yet_fail_closed(tmp_path: Path) -> None:
+def test_resume_forms_are_validated_or_fail_closed(tmp_path: Path) -> None:
     root = _corpus(tmp_path, items=[SYNTH_ITEM])
     tree = root / "tailoring" / "resumes" / "c9-sample.tree.json"
     tree.write_text("{}", encoding="utf-8")
@@ -282,8 +283,8 @@ def test_resume_forms_that_cant_be_checked_yet_fail_closed(tmp_path: Path) -> No
     (cases / "c9-sample.yaml").write_text(
         yaml.safe_dump(_case(resume="resumes/c9-sample.tree.json")), encoding="utf-8"
     )
-    with pytest.raises(CorpusError, match=re.escape("isn't implemented yet (M1-T1)")):
-        load_cases(root / "tailoring")
+    with pytest.raises(CorpusError, match=re.escape("c9-sample.tree.json: root: Field required")):
+        load_cases(root / "tailoring")  # a .tree.json resume must be a valid content tree
     (cases / "c9-sample.yaml").write_text(
         yaml.safe_dump(_case(resume="synth-jakes-0-0000")), encoding="utf-8"
     )
@@ -327,3 +328,21 @@ def test_synth_contract() -> None:
 def test_synth_skeleton_says_it_wrote_nothing(capsys: pytest.CaptureFixture[str]) -> None:
     assert synth.main(["--count", "2"]) == 0
     assert "NOT IMPLEMENTED (M1-T9)" in capsys.readouterr().out
+
+
+def test_tree_json_resumes_get_the_absent_check(tmp_path: Path) -> None:
+    tree = {"root": {"id": "doc", "kind": "document", "children": [
+        {"id": "header", "kind": "header", "fields": {"name": "Alex Example"}},
+        {"id": "s1", "kind": "section", "fields": {"title": "Skills", "type": "skills"},
+         "children": [{"id": "s1.r1", "kind": "skills_row", "fields": {"label": "Tools"},
+                       "items": ["Kubernetes"], "hidden": True}]},
+    ]}}  # fmt: skip
+    root = _corpus(tmp_path)
+    (root / "tailoring" / "resumes" / "c9-sample.tree.json").write_text(
+        json.dumps(tree), encoding="utf-8"
+    )
+    (root / "tailoring" / "cases" / "c9-sample.yaml").write_text(
+        yaml.safe_dump(_case(resume="resumes/c9-sample.tree.json")), encoding="utf-8"
+    )
+    with pytest.raises(CorpusError, match="absent term 'Kubernetes' appears in the resume"):
+        load_cases(root / "tailoring")  # hidden text counts: it's still in the user's resume

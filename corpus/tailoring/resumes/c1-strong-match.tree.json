@@ -1,0 +1,370 @@
+{
+  "root": {
+    "id": "doc",
+    "kind": "document",
+    "children": [
+      {
+        "id": "header",
+        "kind": "header",
+        "fields": {
+          "name": "ALEX RIVERA"
+        },
+        "children": [
+          {
+            "id": "c1",
+            "kind": "contact",
+            "fields": {
+              "type": "location",
+              "text": "San Francisco, CA"
+            }
+          },
+          {
+            "id": "c2",
+            "kind": "contact",
+            "fields": {
+              "type": "phone",
+              "text": "(555) 234-5678"
+            }
+          },
+          {
+            "id": "c3",
+            "kind": "contact",
+            "fields": {
+              "type": "email",
+              "text": "alex.rivera@email.com",
+              "url": "mailto:alex.rivera@email.com"
+            }
+          },
+          {
+            "id": "c4",
+            "kind": "contact",
+            "fields": {
+              "type": "link",
+              "text": "github.com/alexrivera-ai",
+              "url": "https://github.com/alexrivera-ai"
+            }
+          },
+          {
+            "id": "c5",
+            "kind": "contact",
+            "fields": {
+              "type": "link",
+              "text": "linkedin.com/in/alexrivera-ai",
+              "url": "https://linkedin.com/in/alexrivera-ai"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s1",
+        "kind": "section",
+        "fields": {
+          "title": "PROFESSIONAL SUMMARY",
+          "type": "summary"
+        },
+        "children": [
+          {
+            "id": "s1.p1",
+            "kind": "paragraph",
+            "runs": [
+              {
+                "text": "AI Engineer with 4 years of experience building and deploying machine learning pipelines, LLM-powered applications, and scalable backend microservices using Python, FastAPI, and PyTorch."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "kind": "section",
+        "fields": {
+          "title": "TECHNICAL SKILLS",
+          "type": "skills"
+        },
+        "children": [
+          {
+            "id": "s2.r1",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Languages"
+            },
+            "items": [
+              "Python",
+              "SQL",
+              "C++",
+              "Bash"
+            ]
+          },
+          {
+            "id": "s2.r2",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Frameworks & Libraries"
+            },
+            "items": [
+              "FastAPI",
+              "PyTorch",
+              "LangChain",
+              "HuggingFace",
+              "NumPy",
+              "Pandas",
+              "Scikit-learn"
+            ]
+          },
+          {
+            "id": "s2.r3",
+            "kind": "skills_row",
+            "fields": {
+              "label": "GenAI & Search"
+            },
+            "items": [
+              "OpenAI API",
+              "Claude API",
+              "Embeddings",
+              "Pinecone",
+              "ChromaDB",
+              "RAG architectures"
+            ]
+          },
+          {
+            "id": "s2.r4",
+            "kind": "skills_row",
+            "fields": {
+              "label": "DevOps & Cloud"
+            },
+            "items": [
+              "Docker",
+              "Kubernetes",
+              "AWS (ECS, S3, EC2)",
+              "PostgreSQL",
+              "Git",
+              "CI/CD GitHub Actions"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "kind": "section",
+        "fields": {
+          "title": "EXPERIENCE",
+          "type": "experience"
+        },
+        "children": [
+          {
+            "id": "s3.e1",
+            "kind": "entry",
+            "fields": {
+              "org": "CloudScale Technologies",
+              "location": "San Francisco, CA",
+              "title": "Machine Learning Engineer",
+              "dates": "June 2022 – Present"
+            },
+            "children": [
+              {
+                "id": "s3.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Worked on building enterprise RAG systems for customer support documentation using LangChain and Pinecone."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Created microservices using FastAPI and Docker to serve LLM completions to over 100,000 monthly active users."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b3",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Reduced retrieval latency by optimizing chunking strategies and adding hybrid vector search."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b4",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Set up automated evaluation scripts using RAGAS to measure faithfulness and answer relevance across 5,000 sample queries."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b5",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Deployed services to AWS ECS using GitHub Actions CI/CD pipelines."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s3.e2",
+            "kind": "entry",
+            "fields": {
+              "org": "DataStream Analytics",
+              "location": "San Jose, CA",
+              "title": "Software Engineer (Backend & Data)",
+              "dates": "July 2020 – May 2022"
+            },
+            "children": [
+              {
+                "id": "s3.e2.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Developed RESTful APIs in Python using FastAPI and PostgreSQL handling 2M daily records."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e2.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built automated data ingestion pipelines for tabular datasets and unstructured PDF documents."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e2.b3",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Containerized legacy backend services with Docker to standardize development and staging environments."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e2.b4",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Wrote unit and integration tests using pytest, improving test coverage from 60% to 88%."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s4",
+        "kind": "section",
+        "fields": {
+          "title": "PROJECTS",
+          "type": "projects"
+        },
+        "children": [
+          {
+            "id": "s4.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Autonomous Code Review Agent"
+            },
+            "items": [
+              "Python",
+              "LangChain",
+              "OpenAI",
+              "FastAPI"
+            ],
+            "children": [
+              {
+                "id": "s4.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built an autonomous GitHub bot that analyzes pull requests, flags security vulnerabilities, and suggests refactoring diffs."
+                  }
+                ]
+              },
+              {
+                "id": "s4.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Integrated tool-calling and memory buffers, achieving a 40% reduction in average human code review turnaround time."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s4.e2",
+            "kind": "entry",
+            "fields": {
+              "title": "Multi-Modal Search Engine"
+            },
+            "items": [
+              "PyTorch",
+              "HuggingFace",
+              "ChromaDB",
+              "Streamlit"
+            ],
+            "children": [
+              {
+                "id": "s4.e2.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Created a semantic search application indexing 50,000 product images and text descriptions using CLIP embeddings."
+                  }
+                ]
+              },
+              {
+                "id": "s4.e2.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Deployed containerized demo application on AWS EC2 with sub-100ms vector query times."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s5",
+        "kind": "section",
+        "fields": {
+          "title": "EDUCATION",
+          "type": "education"
+        },
+        "children": [
+          {
+            "id": "s5.e1",
+            "kind": "entry",
+            "fields": {
+              "org": "University of California, Berkeley",
+              "location": "Berkeley, CA",
+              "title": "Bachelor of Science in Computer Science",
+              "dates": "May 2020"
+            },
+            "children": [
+              {
+                "id": "s5.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Relevant Coursework: Deep Learning, Distributed Systems, Algorithms, Artificial Intelligence"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,323 @@
+{
+  "root": {
+    "id": "doc",
+    "kind": "document",
+    "children": [
+      {
+        "id": "header",
+        "kind": "header",
+        "fields": {
+          "name": "SAMANTHA CHEN"
+        },
+        "children": [
+          {
+            "id": "c1",
+            "kind": "contact",
+            "fields": {
+              "type": "location",
+              "text": "Seattle, WA"
+            }
+          },
+          {
+            "id": "c2",
+            "kind": "contact",
+            "fields": {
+              "type": "phone",
+              "text": "(555) 432-1098"
+            }
+          },
+          {
+            "id": "c3",
+            "kind": "contact",
+            "fields": {
+              "type": "email",
+              "text": "sam.chen@email.com",
+              "url": "mailto:sam.chen@email.com"
+            }
+          },
+          {
+            "id": "c4",
+            "kind": "contact",
+            "fields": {
+              "type": "link",
+              "text": "github.com/samchen-web",
+              "url": "https://github.com/samchen-web"
+            }
+          },
+          {
+            "id": "c5",
+            "kind": "contact",
+            "fields": {
+              "type": "link",
+              "text": "linkedin.com/in/samchen-web",
+              "url": "https://linkedin.com/in/samchen-web"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s1",
+        "kind": "section",
+        "fields": {
+          "title": "SUMMARY",
+          "type": "summary"
+        },
+        "children": [
+          {
+            "id": "s1.p1",
+            "kind": "paragraph",
+            "runs": [
+              {
+                "text": "Full Stack Web Developer with 2 years of experience building modern web applications, interactive dashboards, and REST APIs using React, Node.js, and Python."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "kind": "section",
+        "fields": {
+          "title": "SKILLS",
+          "type": "skills"
+        },
+        "children": [
+          {
+            "id": "s2.r1",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Languages"
+            },
+            "items": [
+              "JavaScript",
+              "TypeScript",
+              "Python",
+              "HTML5",
+              "CSS3",
+              "SQL"
+            ]
+          },
+          {
+            "id": "s2.r2",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Frameworks"
+            },
+            "items": [
+              "React",
+              "Node.js",
+              "Express",
+              "Next.js",
+              "Tailwind CSS"
+            ]
+          },
+          {
+            "id": "s2.r3",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Databases & Cloud"
+            },
+            "items": [
+              "MongoDB",
+              "PostgreSQL",
+              "Firebase",
+              "Git",
+              "Docker (basic)"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "kind": "section",
+        "fields": {
+          "title": "EXPERIENCE",
+          "type": "experience"
+        },
+        "children": [
+          {
+            "id": "s3.e1",
+            "kind": "entry",
+            "fields": {
+              "org": "PixelWave Studios",
+              "location": "Seattle, WA",
+              "title": "Full Stack Developer",
+              "dates": "March 2023 – Present"
+            },
+            "children": [
+              {
+                "id": "s3.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Developed responsive front-end user interfaces in React and TypeScript for customer-facing web apps."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Created Node.js and Express backend endpoints to handle user authentication, payments, and data storage."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b3",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Integrated third-party AI APIs (ChatGPT wrapper) into a web chat interface for customer inquiries."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b4",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Used Git and GitHub for team version control and participated in daily standups and agile sprint planning."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b5",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Containerized local development environments using Docker."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s3.e2",
+            "kind": "entry",
+            "fields": {
+              "org": "CodeCraft Solutions",
+              "location": "Bellevue, WA",
+              "title": "Web Development Intern",
+              "dates": "June 2022 – December 2022"
+            },
+            "children": [
+              {
+                "id": "s3.e2.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built landing pages and promotional websites for local businesses using HTML, CSS, and vanilla JavaScript."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e2.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Assisted senior engineers in debugging API endpoints and writing frontend form validation tests."
+                  }
+                ]
+              },
+              {
+                "id": "s3.e2.b3",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Designed relational database schemas in PostgreSQL for internal employee management tools."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s4",
+        "kind": "section",
+        "fields": {
+          "title": "PROJECTS",
+          "type": "projects"
+        },
+        "children": [
+          {
+            "id": "s4.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Personal Portfolio & AI Chatbot"
+            },
+            "items": [
+              "React",
+              "Next.js",
+              "OpenAI API"
+            ],
+            "children": [
+              {
+                "id": "s4.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built a personal portfolio website featuring an embedded AI chatbot powered by the OpenAI API."
+                  }
+                ]
+              },
+              {
+                "id": "s4.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Implemented real-time streaming text generation on the frontend using Server-Sent Events (SSE)."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s4.e2",
+            "kind": "entry",
+            "fields": {
+              "title": "Task Manager Application"
+            },
+            "items": [
+              "TypeScript",
+              "Express",
+              "MongoDB"
+            ],
+            "children": [
+              {
+                "id": "s4.e2.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Created a collaborative task board with drag-and-drop task organization and role-based permissions."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s5",
+        "kind": "section",
+        "fields": {
+          "title": "EDUCATION",
+          "type": "education"
+        },
+        "children": [
+          {
+            "id": "s5.e1",
+            "kind": "entry",
+            "fields": {
+              "org": "University of Washington",
+              "location": "Seattle, WA",
+              "title": "Bachelor of Arts in Informatics",
+              "dates": "June 2022"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

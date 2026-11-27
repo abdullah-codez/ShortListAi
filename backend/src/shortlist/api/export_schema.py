@@ -16,11 +16,18 @@ from pydantic import BaseModel
 from pydantic.json_schema import models_json_schema
 
 from shortlist.api.errors import ErrorEnvelope
+from shortlist.api.schemas import DocumentPatch
+from shortlist.docmodel.models import DocumentVersion, EditOp
 
 SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 SCHEMA_TITLE = "ShortlistApi"
 
-EXPORTED_MODELS: tuple[type[BaseModel], ...] = (ErrorEnvelope,)
+EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
+    ErrorEnvelope,
+    DocumentVersion,
+    EditOp,
+    DocumentPatch,
+)
 
 
 def build_schema(models: Sequence[type[BaseModel]]) -> dict[str, Any]:
