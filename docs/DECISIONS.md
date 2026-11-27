@@ -61,3 +61,4 @@ Format: `ID · date · decision · why`. To change a decision, add a new entry t
 | O-08 | Repository licence | **No LICENSE file (all rights reserved)**; the repo itself is public per D-33 | open-source or commercial release |
 | O-09 | Web visual design | **Reuse v1's dark theme tokens** from its Tailwind config | M4-T1 |
 | O-10 | Card wait before auto-skip | **10 minutes** (`CARD_TIMEOUT_S=600`) | M3-T6 |
+| O-11 | What may `store`, `llm` and `rules` import? (Unconstrained by import-linter until decided; the user chose to revisit later.) | **store → docmodel; llm → store (for `llm_calls` rows); rules → docmodel; plus config/logs** | M2-T4, M3-T1 (decide before the first `llm` or `rules` code lands) |
