@@ -311,3 +311,57 @@ def test_text_never_holds_control_characters() -> None:
     with pytest.raises(InvalidOp) as excinfo:
         run(rewrite(text="Built" + chr(0) + "APIs"))
     assert excinfo.value.rule is Rule.INVALID_RESULT
+
+
+def test_tech_lists_only_take_facts_from_their_own_entry() -> None:
+    tech = {"op": "rewrite_tech", "node_id": "s2.e1", "items": ["Python", "Kubernetes"]}
+    run(op(**tech, cites={"Kubernetes": ["F4"]}))  # F4 quotes a bullet in s2.e1
+    run(op(**tech, cites={"Kubernetes": ["F2"]}))  # context fact
+    with pytest.raises(InvalidOp) as excinfo:
+        run(op(**tech, cites={"Kubernetes": ["F5"]}))  # F5 quotes a bullet in s2.e2
+    assert excinfo.value.rule is Rule.CITES_OTHER_ENTRY
+
+
+def test_add_then_rewrite_in_one_batch_is_refused() -> None:
+    with pytest.raises(InvalidOp) as excinfo:
+        run(add("s2.e1", "F2"), rewrite("n_test1", op_id="o2", cites={"text": ["F1"]}))
+    assert excinfo.value.rule is Rule.DUPLICATE_TARGET
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        rewrite(cites={"text": ["F1"], "extra": ["F2"]}),
+        op(op="hide", node_id="s2.e2", cites={"text": ["F2"]}),
+        op(op="rewrite_skills_row", node_id="s4.r1", items=["SQL"], cites={"Python": ["F2"]}),
+    ],
+)
+def test_stray_cite_keys_are_refused(bad: EditOp) -> None:
+    with pytest.raises(InvalidOp) as excinfo:
+        run(bad)
+    assert excinfo.value.rule is Rule.WRONG_ARGS
+
+
+def test_suggest_with_a_non_string_section_type_is_a_shape_error() -> None:
+    bad = op(op="suggest", suggestion={"type": "add_section", "section_type": ["x"], "title": "T"})
+    with pytest.raises(InvalidOp) as excinfo:
+        run(bad)
+    assert excinfo.value.rule is Rule.SUGGEST_SHAPE
+
+
+def test_section_level_bullets_only_back_claims_in_their_own_section() -> None:
+    from tests.docmodel_fixtures import version as make
+
+    data = make().model_dump(mode="json")
+    custom = {
+        "id": "s6",
+        "kind": "section",
+        "fields": {"title": "Volunteering", "type": "custom"},
+        "children": [{"id": "s6.b1", "kind": "bullet", "runs": [{"text": "Ran a club"}]}],
+    }
+    data["tree"]["root"]["children"].append(custom)
+    base = make(tree=data["tree"])
+    facts = {**FACTS, "F6": "s6.b1"}
+    with pytest.raises(InvalidOp) as excinfo:
+        apply_edit_ops(base, [add("s2.e1", "F6")], facts=facts, run_id=RUN)
+    assert excinfo.value.rule is Rule.CITES_OTHER_ENTRY

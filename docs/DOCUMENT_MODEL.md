@@ -188,7 +188,7 @@ class EditOp(BaseModel):
 | `move` | a `bullet` (within its own entry) or an `entry` (within its section) (D-50) | Reorder only. No section moves. Pinned nodes, and entries holding pinned bullets, don't move |
 | `hide` | `bullet` or `entry` | Never `header`, `contact` or `section` |
 | `rewrite_skills_row` | `skills_row` | Every **added** item cites a fact. Removed items are allowed and shown in the diff |
-| `rewrite_tech` | `entry.items` | Same as skills |
+| `rewrite_tech` | `entry.items` (an existing tech list) | Same as skills; added items cite facts from that entry or from no entry (D-50) |
 | `rewrite_summary` | `paragraph` in a section of type `summary` | Only if the user's resume has a summary; never creates one |
 | `suggest` | — | Never applied. Shown to the user as a one-click suggestion |
 

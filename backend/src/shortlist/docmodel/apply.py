@@ -185,10 +185,12 @@ def _apply_edit(
 
 
 def _pending_aspects(changes: Sequence[Change]) -> set[tuple[str, str]]:
+    # An added bullet's text counts as changed: a later rewrite can't swap in new facts (D-50).
+    aspect = {**OP_ASPECT, "add_bullet": "text"}
     return {
-        (c.node_id, OP_ASPECT[c.op])
+        (c.node_id, aspect[c.op])
         for c in changes
-        if c.status == "pending" and c.node_id is not None and c.op in OP_ASPECT
+        if c.status == "pending" and c.node_id is not None and c.op in aspect
     }
 
 
@@ -218,8 +220,7 @@ def apply_edit_ops(
         except InvalidOp as exc:
             exc.index = i
             raise
-        if op.op in OP_ASPECT and change.node_id is not None:
-            taken.add((change.node_id, OP_ASPECT[op.op]))
+        taken |= _pending_aspects([change])
         changes.append(change)
     return _next_version(version, tree, version.style, changes, created_by="tailor", run_id=run_id)
 

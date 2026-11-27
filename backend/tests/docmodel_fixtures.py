@@ -156,4 +156,5 @@ FACTS: dict[str, str | None] = {
     "F3": None,
     "F4": "s2.e1.b3",  # backs a hidden bullet only
     "F9": "s9.e9.b9",  # quotes a node that no longer exists
+    "F5": "s2.e2.b1",  # quotes a bullet in the Samplesoft entry
 }

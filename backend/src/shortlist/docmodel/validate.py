@@ -173,6 +173,10 @@ def _check_args(op: EditOp) -> None:
     )
     if op.op == "suggest":
         _require(not op.cites, Rule.WRONG_ARGS, "suggest carries no cites")
+    elif op.op in ("rewrite_bullet", "add_bullet", "rewrite_summary"):
+        _require(set(op.cites) <= {"text"}, Rule.WRONG_ARGS, f"{op.op} cites only under 'text'")
+    elif op.op in ("move", "hide"):
+        _require(not op.cites, Rule.WRONG_ARGS, f"{op.op} carries no cites")
 
 
 def _check_cites_known(ix: TreeIndex, op: EditOp, facts: Mapping[str, str | None]) -> None:
@@ -191,20 +195,29 @@ def _check_text(op: EditOp, limit: int) -> None:
 
 
 def _check_same_entry(
-    ix: TreeIndex, op: EditOp, facts: Mapping[str, str | None], target: str
+    ix: TreeIndex, fact_ids: Collection[str], facts: Mapping[str, str | None], target: str
 ) -> None:
-    """A bullet's facts come from its own entry, or from no entry at all (context, skills, summary).
-
-    Otherwise a claim from one job could be written under another (D-50).
+    """Facts behind a claim in an entry must come from that entry, or from places not tied to a
+    job: context (no node), skills rows, summary paragraphs, or bullets sitting directly in the
+    target's own section. Otherwise one job's claim could be written under another (D-50).
     """
     home = entry_of(ix, target)
-    foreign = sorted(
-        fid
-        for fid in op.cites.get("text", [])
-        if (quoted := facts[fid]) is not None
-        and (where := entry_of(ix, quoted)) is not None
-        and where != home
-    )
+    home_section = ix.section_of(target)
+    foreign = []
+    for fid in sorted(set(fact_ids)):
+        quoted = facts[fid]
+        if quoted is None:
+            continue
+        where = entry_of(ix, quoted)
+        if where is not None:
+            ok = where == home
+        else:
+            node = ix.nodes[quoted]
+            ok = node.kind in ("skills_row", "paragraph") or (
+                home_section is not None and ix.section_of(quoted) == home_section
+            )
+        if not ok:
+            foreign.append(fid)
     _require(not foreign, Rule.CITES_OTHER_ENTRY, f"facts {foreign} come from another entry")
 
 
@@ -245,6 +258,8 @@ def _check_items(op: EditOp, node: Node) -> None:
     cites = {k.strip().casefold(): v for k, v in op.cites.items()}
     uncited = [i for i in added if not cites.get(i.casefold())]
     _require(not uncited, Rule.ITEMS_CITED, f"added items without cites: {uncited}")
+    stray = sorted(set(cites) - {i.casefold() for i in added})
+    _require(not stray, Rule.WRONG_ARGS, f"cites for items that aren't added: {stray}")
 
 
 def _check_suggestion(tree: ContentTree, suggestion: Mapping[str, object] | None) -> None:
@@ -273,7 +288,8 @@ def _check_suggestion(tree: ContentTree, suggestion: Mapping[str, object] | None
     elif kind == "add_section":
         title = s["title"]
         _require(
-            s["section_type"] in SECTION_TYPES
+            isinstance(s["section_type"], str)
+            and s["section_type"] in SECTION_TYPES
             and isinstance(title, str)
             and 1 <= len(title.strip()) <= SUGGEST_TITLE_MAX,
             Rule.SUGGEST_SHAPE,
@@ -316,14 +332,14 @@ def check_edit_op(
         _require(node.kind == "bullet", Rule.REWRITE_TARGET, f"{node.id} is a {node.kind}")
         _pinned(ix, node)
         _check_text(op, BULLET_TEXT_MAX)
-        _check_same_entry(ix, op, facts, node.id)
+        _check_same_entry(ix, op.cites.get("text", []), facts, node.id)
     elif op.op == "add_bullet":
         parent = _node(ix, op.parent_id, "parent")
         _require(parent.kind == "entry", Rule.ADD_PARENT, f"{parent.id} is a {parent.kind}")
         _pinned(ix, parent)
         _after_ok(ix, parent, op.after_id)
         _check_text(op, BULLET_TEXT_MAX)
-        _check_same_entry(ix, op, facts, parent.id)
+        _check_same_entry(ix, op.cites.get("text", []), facts, parent.id)
         visible = {c.id for c in parent.children if c.kind == "bullet" and not c.hidden}
         basis = {fid for c in parent.children if c.id in visible for fid in c.evidence}
         basis |= {fid for fid, nid in facts.items() if nid in visible}
@@ -365,6 +381,8 @@ def check_edit_op(
         )
         _pinned(ix, node)
         _check_items(op, node)
+        item_facts = [f for ids in op.cites.values() for f in ids]
+        _check_same_entry(ix, item_facts, facts, node.id)  # a tech list is per job
     elif op.op == "rewrite_summary":
         node = _node(ix, op.node_id)
         section = ix.section_of(node.id)
