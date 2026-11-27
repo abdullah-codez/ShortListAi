@@ -49,6 +49,58 @@ def page_count(pdf: bytes) -> int:
         doc.close()
 
 
+def page_sizes(pdf: bytes) -> list[tuple[float, float]]:
+    """Every page's (width, height) in PDF points."""
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        sizes = []
+        for i in range(len(doc)):
+            page = doc[i]
+            try:
+                sizes.append((page.get_width(), page.get_height()))
+            finally:
+                page.close()
+        return sizes
+    finally:
+        doc.close()
+
+
+Glyph = tuple[float, float, float, float]  # x0, top, x1, bottom in PDF points, origin top-left
+
+
+def glyph_boxes(pdf: bytes) -> list[list[tuple[Glyph, Glyph]]]:
+    """Every page's glyphs as (ink box, font box) pairs. The font box runs from the font's ascent
+    to its descent (the PDF's text bbox); the ink box is what is actually drawn."""
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        out = []
+        for i in range(len(doc)):
+            page = doc[i]
+            try:
+                height = page.get_height()
+                text = page.get_textpage()
+                try:
+                    pairs = []
+                    for c in range(text.count_chars()):
+                        if text.get_text_range(c, 1).isspace():
+                            continue
+                        left, bottom, right, top = text.get_charbox(c)
+                        fleft, fbottom, fright, ftop = text.get_charbox(c, loose=True)
+                        if right > left and top > bottom and fright > fleft and ftop > fbottom:
+                            pairs.append((
+                                (left, height - top, right, height - bottom),
+                                (fleft, height - ftop, fright, height - fbottom),
+                            ))  # fmt: skip
+                    out.append(pairs)
+                finally:
+                    text.close()
+            finally:
+                page.close()
+        return out
+    finally:
+        doc.close()
+
+
 def page_text(pdf: bytes) -> list[str]:
     """Every page's extracted text (for identity checks)."""
     doc = pdfium.PdfDocument(pdf)

@@ -1,0 +1,46 @@
+% ShortListAI layout marks (D-56). Loaded only by the compile worker, which adds
+% \usepackage{shortlist-marks} and the marks below to a copy of the document; users never see it.
+%
+% Positions come from zref-savepos and are written to main.aux. Nothing here may change the
+% layout, so no mark ever adds a node to a vertical list (that would break \addvspace and page
+% breaks):
+% - \slstart{id} / \slstop{id} wrap a one-line node's content. \leavevmode only starts the
+%   paragraph the content would have started anyway.
+% - \slbegin{id} / \slend{id} (entries, sections, header, raw) only queue the id in a macro. The
+%   para/begin hook records the queued ids at the start of the next paragraph, so a block runs
+%   from its first paragraph to the paragraph after it. Ids still queued at the end of the
+%   document are written immediately with the current page and its filled height.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{shortlist-marks}[2026/11/27 ShortListAI layout marks]
+\RequirePackage{zref-savepos,zref-abspage}
+\zref@newprop{slsz}[0]{\f@size}
+\zref@newprop{sllw}[0pt]{\the\linewidth}
+\zref@addprops{savepos}{abspage,slsz,sllw}
+\zref@newprop{slleft}[0pt]{\the\dimexpr 1in+\hoffset+\oddsidemargin\relax}
+\zref@newprop{sltop}[0pt]{\the\dimexpr 1in+\voffset+\topmargin+\headheight+\headsep\relax}
+\zref@newprop{slwidth}[0pt]{\the\textwidth}
+\zref@newprop{slheight}[0pt]{\the\textheight}
+\zref@newlist{slgeom}
+\zref@addprops{slgeom}{slleft,sltop,slwidth,slheight}
+\zref@newprop{slpage}[0]{\the\numexpr\value{abspage}+1\relax}
+\zref@newprop{sltotal}[0pt]{\the\pagetotal}
+\zref@newlist{slclose}
+\zref@addprops{slclose}{slpage,sltotal}
+\def\sl@pending{}
+\def\sl@mark#1{\edef\sl@tmp{\noexpand\zsavepos{sl:#1}}\sl@tmp}
+\def\sl@close#1{%
+  \edef\sl@tmp{\noexpand\zref@labelbylist{sl:#1}{slclose}}%
+  \zref@wrapper@immediate{\sl@tmp}}
+\def\sl@each#1{%
+  \ifx\sl@pending\@empty\else
+    \@for\sl@i:=\sl@pending\do{\ifx\sl@i\@empty\else#1{\sl@i}\fi}%
+    \gdef\sl@pending{}%
+  \fi}
+\newcommand*\slbegin[1]{\xdef\sl@pending{\sl@pending,#1:b}}
+\newcommand*\slend[1]{\xdef\sl@pending{\sl@pending,#1:e}}
+\newcommand*\slstart[1]{\leavevmode\sl@mark{#1:s}}
+\newcommand*\slstop[1]{\sl@mark{#1:x}}
+\AddToHook{para/begin}{\sl@each\sl@mark}
+\AtBeginDocument{\zref@wrapper@immediate{\zref@labelbylist{sl:@geometry}{slgeom}}}
+\AtEndDocument{\par\sl@each\sl@close}
+\endinput

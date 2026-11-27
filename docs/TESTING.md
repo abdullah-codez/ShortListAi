@@ -9,7 +9,7 @@ There are three layers: **unit tests** (fast, no network), **integration tests**
 | `docmodel` | Every edit-op and studio-op rule in `DOCUMENT_MODEL.md` (one allow and one reject test per rule); locked fields; hide vs delete; change accept/reject |
 | `adapters` | Golden `.tex` per adapter (`tests/golden/<adapter>/*.tex`); escaping of `& % $ # _ { } ~ ^ \`; link targets; **stability** `render(parse(render(d))) == render(d)`; raw-node fallback; parse-error rejection |
 | `replica` | Line grouping, tiering rules, role rules, style measurements on synthetic PDFs with known ground truth; font mapping table; scorer on identical and shifted PDFs |
-| `compile` | Timeout, sandbox flags, layout map from SyncTeX for every marker kind, page images |
+| `compile` | Timeout, sandbox flags, layout map for every marker kind (the marks change no pixel, boxes hold their own text, children sit inside parents, D-56), page images |
 | `tailor` | Fact anchoring; `guard_claims` downgrades; card ranking and cap; every verification check (numbers, skills, identity drift); fix-once then drop; fit ordering. Use `FakeModelPort` with scripted outputs |
 | `llm` | Output-strategy selection by profile, repair retry, transport retry, budget abort, cost maths |
 | `rules` | Every rule ID in `WRITING_RULES.md`, including the document-convention detection |

@@ -2,6 +2,7 @@
 with its line, the forbidden-primitive scan; plus limits, claiming, retries and stale locks)."""
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, TypeVar
@@ -89,8 +90,12 @@ def test_success_stores_outputs_and_records_a_compiled_event(
     db: str, tectonic_bin: str, tmp_path: Path
 ) -> None:
     s = settings(db, tectonic_bin, tmp_path)
-    tex = JakesAdapter().render(jakes_sample.tree(), jakes_sample.style()).tex
-    job, (kind, body) = _process(db, s, tex)
+    rendered = JakesAdapter().render(jakes_sample.tree(), jakes_sample.style())
+    tex = rendered.tex
+    run(lambda: _enqueue(db, {**payload(tex), "spans": rendered.spans}))
+    run(lambda: _drain(db, s))
+    (job,) = _rows(db, "select status, attempts, last_error from jobs")
+    ((kind, body),) = _rows(db, "select type, payload from run_events")
     assert job == ("done", 1, None)
     assert kind == "compiled"
     assert body["pages"] == 1
@@ -98,6 +103,10 @@ def test_success_stores_outputs_and_records_a_compiled_event(
     assert store.get("outputs", f"{prefix}/resume.pdf").startswith(b"%PDF")
     assert store.get("outputs", f"{prefix}/resume.tex").decode("utf-8") == tex
     assert store.get("outputs", f"{prefix}/resume.synctex.gz")[:2] == b"\x1f\x8b"
+    layout = body["layout_map"]  # M1-T5: the studio's layout map rides on the event
+    assert layout["version"] == 1
+    assert set(layout["nodes"]) == set(rendered.line_map)
+    assert json.loads(store.get("outputs", body["layout_path"])) == layout
     assert store.get("outputs", f"{prefix}/page-1.png").startswith(PNG_SIGNATURE)
     assert body["page_paths"] == [f"{prefix}/page-1.png"]
 

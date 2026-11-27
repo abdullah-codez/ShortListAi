@@ -20,6 +20,8 @@ class RenderedTex(BaseModel):
 
     tex: str
     line_map: dict[str, tuple[int, int]]  # node id -> (first_line, last_line), 1-based
+    # one-line node id -> (start, end) columns of its content on its marker line (D-56)
+    spans: dict[str, tuple[int, int]] = {}
 
 
 class Adapter(Protocol):

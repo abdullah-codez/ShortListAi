@@ -2,9 +2,11 @@
 
 Loop: claim a `jobs(kind='compile')` row, scan the LaTeX for forbidden constructs, compile it
 with Tectonic (`--untrusted --synctex`, a minimal environment, a wall-clock timeout and process
-limits), enforce the output limits before rendering anything, store the PDF, LaTeX, SyncTeX and
-page images under `outputs/{user}/{document}/v{version}/`, and record a `compiled` or `failed`
-run event.
+limits), enforce the output limits before rendering anything, store the PDF, LaTeX, SyncTeX,
+page images and layout map under `outputs/{user}/{document}/v{version}/`, and record a
+`compiled` event (carrying the layout map) or a `failed` one. The LaTeX is scanned as sent, then
+a marked copy is compiled for the layout map (compile/layout.py, D-56); `resume.tex` is the
+unmarked original.
 
 A LaTeX problem is the document's fault: the job fails at once and the user gets the error.
 Anything else (storage, a missing Tectonic, a crash in our own code) is ours: the job is retried
@@ -16,6 +18,7 @@ Every job update is fenced on this worker's lock, and a finished job's LaTeX is 
 import argparse
 import asyncio
 import contextlib
+import json
 import os
 import signal
 import socket
@@ -29,7 +32,16 @@ import psycopg
 from psycopg import AsyncConnection
 from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 
-from shortlist.compile.pages import page_count, png_bytes, render_pages
+from shortlist.compile.layout import (
+    MARKS_ASSET,
+    MARKS_STY,
+    LayoutError,
+    LayoutMap,
+    PageSize,
+    build_layout,
+    instrument,
+)
+from shortlist.compile.pages import glyph_boxes, page_count, page_sizes, png_bytes, render_pages
 from shortlist.compile.scan import scan
 from shortlist.compile.tectonic import CompileFailed, CompileOutput, FailureKind, compile_tex
 from shortlist.config import ConfigError, Settings, compile_env, get_settings
@@ -54,6 +66,7 @@ log = get_logger(__name__)
 class Compiled:
     prefix: str
     pages: int
+    layout: LayoutMap
 
 
 class _Target(BaseModel):
@@ -86,6 +99,8 @@ def check_limits(out: CompileOutput, pages: int) -> None:
 def _check_and_store(out: CompileOutput, payload: CompilePayload, storage: Storage) -> Compiled:
     """Blocking: limits first (counting pages renders nothing), then images and uploads."""
     check_limits(out, page_count(out.pdf))
+    sizes = [PageSize(w=w, h=h) for w, h in page_sizes(out.pdf)]
+    layout = build_layout(out.aux, sizes, payload.version, glyph_boxes(out.pdf))
     images = render_pages(out.pdf, PAGE_DPI, color=True)
     prefix = output_prefix(payload.user_id, payload.document_id, payload.version)
     storage.put("outputs", f"{prefix}/resume.pdf", out.pdf, "application/pdf")
@@ -93,7 +108,9 @@ def _check_and_store(out: CompileOutput, payload: CompilePayload, storage: Stora
     storage.put("outputs", f"{prefix}/resume.synctex.gz", out.synctex_gz, "application/gzip")
     for n, image in enumerate(images, start=1):
         storage.put("outputs", f"{prefix}/page-{n}.png", png_bytes(image), "image/png")
-    return Compiled(prefix=prefix, pages=len(images))
+    layout_json = json.dumps(layout.model_dump(mode="json"), separators=(",", ":"))
+    storage.put("outputs", f"{prefix}/layout.json", layout_json.encode("utf-8"), "application/json")
+    return Compiled(prefix=prefix, pages=len(images), layout=layout)
 
 
 async def compile_payload(
@@ -106,10 +123,13 @@ async def compile_payload(
         raise CompileFailed(
             FailureKind.FORBIDDEN_PRIMITIVE, f"{first.what} isn't allowed", line=first.line
         )
-    assets = await asyncio.to_thread(_assets, payload.fonts)
+    marked = instrument(payload.tex, payload.spans)
+    if await asyncio.to_thread(scan, marked):  # ours; a span that cut a command shows here
+        raise LayoutError("the marked document doesn't pass the scan")
+    assets = {**await asyncio.to_thread(_assets, payload.fonts), MARKS_ASSET: MARKS_STY}
     out = await asyncio.to_thread(
         compile_tex,
-        payload.tex,
+        marked,
         tectonic=settings.tectonic_bin,
         timeout_s=settings.compile_timeout_s,
         assets=assets,
@@ -206,6 +226,13 @@ async def run_once(
         )  # fmt: skip
         log.info("compile.failed", kind=str(exc.kind), line=exc.line, lost=status is None, **fields)
         return True
+    except LayoutError:  # deterministic (bad spans, no marks): retrying can't help
+        status = await _fail(
+            conn, job, "layout_error", retry=False, kind="internal",
+            message="the document couldn't be compiled (internal error)",
+        )  # fmt: skip
+        log.error("compile.layout_error", status=status, **fields)
+        return True
     except Exception as exc:  # noqa: BLE001 - any other error is ours: retry, never crash the loop
         status = await _fail(
             conn, job, f"transient:{type(exc).__name__}", retry=True, kind="internal",
@@ -233,6 +260,8 @@ async def run_once(
                 "tex_path": f"{result.prefix}/resume.tex",
                 "synctex_path": f"{result.prefix}/resume.synctex.gz",
                 "page_paths": [f"{result.prefix}/page-{n}.png" for n in range(1, result.pages + 1)],
+                "layout_path": f"{result.prefix}/layout.json",
+                "layout_map": result.layout.model_dump(mode="json"),
             },
         )
     log.info(

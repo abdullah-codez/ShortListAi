@@ -18,6 +18,7 @@ from pydantic.json_schema import models_json_schema
 from shortlist.api.errors import ErrorEnvelope
 from shortlist.api.schemas import DocumentPatch
 from shortlist.docmodel.models import DocumentVersion, EditOp
+from shortlist.store.payloads import LayoutMap
 
 SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 SCHEMA_TITLE = "ShortlistApi"
@@ -27,6 +28,7 @@ EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     DocumentVersion,
     EditOp,
     DocumentPatch,
+    LayoutMap,
 )
 
 
