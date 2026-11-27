@@ -2,7 +2,7 @@
 # Schema and name matching: D-52 (shortlist.docmodel.fonts). Licences: D-51.
 # Paths are relative to this directory; a unit test verifies every sha256 and licence and
 # that no file here is unlisted.
-ignore: ["CMSY[0-9]*", "CMMI[0-9]*", "CMEX[0-9]*", "MSAM[0-9]*", "MSBM[0-9]*", "LMMathSymbols[0-9]*", "LMMathItalic[0-9]*", "LMMathExtension[0-9]*", "Symbol", "SymbolMT", "ZapfDingbats", "Wingdings*", "FontAwesome*", "MarVoSym"]  # math and symbol fonts
+ignore: ["CMSY[0-9]*", "CMMI[0-9]*", "CMEX[0-9]*", "CMBSY[0-9]*", "CMMIB[0-9]*", "MSAM[0-9]*", "MSBM[0-9]*", "LMMathSymbols[0-9]*", "LMMathItalic[0-9]*", "LMMathExtension[0-9]*", "Symbol", "SymbolMT", "ZapfDingbats", "Wingdings*", "FontAwesome*", "MarVoSym"]  # math and symbol fonts
 families:
   - id: latin-modern-roman
     name: "Latin Modern Roman"

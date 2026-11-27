@@ -80,3 +80,14 @@ def test_latin_modern_small_caps_and_optical_sizes(tectonic_bin: str) -> None:
         "LMRoman12-Italic",
         "LMRoman17-Regular",
     } <= names, names
+
+
+@pytest.mark.parametrize(
+    "body", [r"{\scshape Caps}", r"{\large\scshape Heading Caps}", r"{\Huge\scshape Name Caps}"]
+)
+def test_small_caps_survive_every_size_switch(tectonic_bin: str, body: str) -> None:
+    # Separate compiles: a size switch must not swap the caps font for an upright optical size.
+    names = _compile("latin-modern-roman", body, tectonic_bin)
+    assert "LMRomanCaps10-Regular" in names, names
+    # (LMRoman10-Regular is the page number.) No upright optical size took the caps' place:
+    assert not {n for n in names if n.startswith(("LMRoman12", "LMRoman17"))}, names
