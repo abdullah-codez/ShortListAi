@@ -27,7 +27,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 ## M1: Document model, Jake's adapter, compile
 
-- [ ] **M1-T1 `docmodel`.** The Pydantic models from `DOCUMENT_MODEL.md`; `validate.py` (every edit-op and studio-op rule); `apply.py`; `diff.py`; JSON Schema export; `make types` generates `web/src/api/types.gen.ts`. Convert the seed-case resumes from `.txt` to `.tree.json` and repoint the cases (D-28). Extend the corpus validator's absent-term check to `.tree.json` plain text first; it fails closed until then (D-46).
+- [x] **M1-T1 `docmodel`.** The Pydantic models from `DOCUMENT_MODEL.md`; `validate.py` (every edit-op and studio-op rule); `apply.py`; `diff.py`; JSON Schema export; `make types` generates `web/src/api/types.gen.ts`. Convert the seed-case resumes from `.txt` to `.tree.json` and repoint the cases (D-28). Extend the corpus validator's absent-term check to `.tree.json` plain text first; it fails closed until then (D-46).
   *Done when:* one allow and one reject unit test per rule, and the seed cases validate against the tree schema.
 - [ ] **M1-T2 Fonts bundle.** `backend/fonts/` with an initial set: Latin Modern Roman, XCharter, Carlito, Caladea, Liberation Sans/Serif/Mono, Lato, Source Sans 3. `fonts.yaml` records each file's licence (checked; OFL or Apache only).
   *Done when:* a test asserts every listed file exists and has a permitted licence.
