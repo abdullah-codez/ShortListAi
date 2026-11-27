@@ -78,6 +78,7 @@ class FontFamily(BaseModel):
     metric_compatible_with: tuple[str, ...]
     files: dict[Style, FontFile]
     smallcaps: dict[CapsStyle, FontFile] = {}
+    smcp_styles: tuple[Style, ...] = ()  # styles whose font file has an OpenType smcp feature
     optical: dict[Style, tuple[OpticalSize, ...]] = {}
 
     @model_validator(mode="after")
@@ -110,6 +111,12 @@ class FontFamily(BaseModel):
             if file.path not in seen:
                 seen.add(file.path)
                 yield role, file
+
+    def has_smallcaps(self, series: str) -> bool:
+        """Whether `\\scshape` gives real small caps in this series ("regular" or "bold")."""
+        style: Style = "bold" if series == "bold" else "regular"
+        face = "regular" if style == "regular" else None
+        return (face is not None and face in self.smallcaps) or style in self.smcp_styles
 
     def path(self, style: Style, root: Path = FONTS_DIR) -> Path:
         return root / self.files[style].path

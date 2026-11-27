@@ -9,3 +9,4 @@
 
 # Licence texts are kept verbatim, trailing whitespace included.
 backend/fonts/**/LICENSE.txt -whitespace
+backend/tests/fixtures/jakes_original/** -whitespace

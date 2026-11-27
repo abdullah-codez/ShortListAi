@@ -31,7 +31,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
   *Done when:* one allow and one reject unit test per rule, and the seed cases validate against the tree schema.
 - [x] **M1-T2 Fonts bundle.** `backend/fonts/` with an initial set: Latin Modern Roman, XCharter, Carlito, Caladea, Liberation Sans/Serif/Mono, Lato, Source Sans 3. `fonts.yaml` records each file's licence (checked; OFL or Apache, plus GUST and Bitstream Charter per D-51) and sha256.
   *Done when:* a test asserts every listed file exists and has a permitted licence.
-- [ ] **M1-T3 Jake's adapter: render.** A Jinja2 template reproducing Jake's resume, driven by `StyleSpec` + `adapter_params`; markers; escaping (uses `adapters/escape.py` from M0-T3). Port the v1 template here: rewrite `resume.tex.j2`, keeping its Jake's macros and `joiner` header separators, with tests for R4 and R5 (`MIGRATION_FROM_V1.md`). Make sure TeX input ligatures (`--`, ` `` `, `''`, `'` → `’`) can't change identity text such as "O'Brien" (check with `identity_roundtrip`).
+- [x] **M1-T3 Jake's adapter: render.** A Jinja2 template reproducing Jake's resume, driven by `StyleSpec` + `adapter_params`; markers; escaping (uses `adapters/escape.py` from M0-T3). Port the v1 template here: rewrite `resume.tex.j2`, keeping its Jake's macros and `joiner` header separators, with tests for R4 and R5 (`MIGRATION_FROM_V1.md`). Make sure TeX input ligatures (`--`, ` `` `, `''`, `'` → `’`) can't change identity text such as "O'Brien" (check with `identity_roundtrip`).
   *Done when:* golden tests pass, and the canonical Jake's sample renders visually identical to the Overleaf original (SSIM ≥ 0.99).
 - [ ] **M1-T4 Compile worker.** Builds on the M0-T3 `compile/tectonic.py` port. `tectonic --untrusted --synctex`; timeouts and limits (`SECURITY.md`); page PNGs via pypdfium2, closing every document explicitly (v1 bug S10, D-42); output upload; `jobs(kind=compile)` loop. Run Tectonic with a minimal `env=` that sets `TECTONIC_UNTRUSTED_MODE=1` and passes no secrets. PDFs differ between identical compiles (the `/ID` entry), so goldens and caches must not compare raw PDF bytes. Treat `CompileFailed.message`/`log_tail` as user content (never logged). The pre-compile primitive scan must land before `raw` nodes reach `compile_tex`.
   *Done when:* integration tests cover success, timeout, a LaTeX error with the line reported, and the forbidden-primitive scan.
@@ -41,7 +41,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
   *Done when:* unit tests on synthetic PDFs pass.
 - [ ] **M1-T7 Jake's extract + fingerprint.** `PageModel` → tree + style for Jake's-family PDFs.
   *Done when:* on synthetic Jake's PDFs, the tree equals the ground truth and the style is within tolerance.
-- [ ] **M1-T8 Jake's parse.** Code-pane parser with raw-node fallback and parse-error rejection.
+- [ ] **M1-T8 Jake's parse.** Code-pane parser with raw-node fallback and parse-error rejection. Normalise CRLF to LF before building nodes: raw LaTeX may hold only newline line breaks (D-53).
   *Done when:* stability holds for 100% of synthetic docs, and raw/rejection tests pass.
 - [ ] **M1-T9 Synthetic generator.** `evals/synth.py` for the Jake's adapter: random trees, style variations, render, plus ground truth.
 - [ ] **M1-T10 Minimal API + DB.** Migrations for every table in `DATA_MODEL.md`; auth; `POST/GET /resumes`; `GET/PATCH /documents`; compile events over WebSocket. Ingest runs replica only, for Tier A Jake's. Re-implement the v1 `main.py` patterns here (upload validation before quota, CORS allow-list, WebSocket safe-send with dead-socket cleanup, background-task references), with tests for S3, S4, S7 and S8. Call `configure_logging()` in the API and route stdlib logging (uvicorn, psycopg) through structlog.
@@ -93,7 +93,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 - [ ] **M4-T3 Drag reorder** with kind constraints and the keyboard sensor.
 - [ ] **M4-T4 Inline editors** (fields, runs, skills chips); lock indicators.
 - [ ] **M4-T5 Code pane** with line sync and parse-error display.
-- [ ] **M4-T6 Style panel and template picker.**
+- [ ] **M4-T6 Style panel and template picker.** A style the fonts can't produce (such as small caps on a font without them) raises `UnsupportedStyle`; offer the fix, e.g. turning small caps off (D-53).
 - [ ] **M4-T7 Change list** (accept/reject, cites on hover), suggestions, gap note panel.
 - [ ] **M4-T8 Versions:** undo/redo, promote to base; exports (PDF, `.tex`, Overleaf zip).
 

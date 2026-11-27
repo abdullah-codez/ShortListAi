@@ -30,7 +30,9 @@ _FEATURE_KEY: dict[Style, str] = {
 }
 
 
-def font_declaration(family: FontFamily, command: str = "setmainfont") -> str:
+def font_declaration(
+    family: FontFamily, command: str = "setmainfont", extra: tuple[str, ...] = ()
+) -> str:
     """One `\\setmainfont{...}[...]` line (or another fontspec command) for `family`."""
     files = family.files
     options = [
@@ -49,4 +51,5 @@ def font_declaration(family: FontFamily, command: str = "setmainfont") -> str:
     for style, items in features.items():
         if items:
             options.append(f"{_FEATURE_KEY[style]}={{{','.join(items)}}}")
+    options.extend(extra)
     return "\\" + command + "{" + _name(files["regular"].path) + "}[" + ",".join(options) + "]"

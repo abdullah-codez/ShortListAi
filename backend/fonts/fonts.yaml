@@ -42,6 +42,7 @@ families:
     source: "https://ctan.org/pkg/xcharter"
     exact: ["XCharter", "Charter", "CharterBT", "BitstreamCharter"]
     metric_compatible_with: []
+    smcp_styles: [regular, bold, italic, bolditalic]  # has an OpenType smcp feature (fontTools check, M1-T2 review)
     files:
       regular: {path: xcharter/XCharter-Roman.otf, sha256: e5d22b0f417a0a3e22ee2d7ef10d2e8bba1397066ac3de44e3e3b34e6e56c601}
       bold: {path: xcharter/XCharter-Bold.otf, sha256: baf595556bbd65749a83b41034c900a8d7f8f5b2a1aa24314319501fdcacce9b}
@@ -140,6 +141,7 @@ families:
     source: "https://github.com/adobe-fonts/source-sans/releases/tag/3.052R"
     exact: ["SourceSans3"]
     metric_compatible_with: ["SourceSansPro"]
+    smcp_styles: [regular]  # has an OpenType smcp feature (fontTools check, M1-T2 review)
     files:
       regular: {path: source-sans-3/SourceSans3-Regular.ttf, sha256: 4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f}
       bold: {path: source-sans-3/SourceSans3-Bold.ttf, sha256: 9214b9d95e4231c609802815c2646c98174e2102d0d37f88978a7f8e71006e6a}

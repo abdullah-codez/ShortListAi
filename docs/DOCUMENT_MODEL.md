@@ -119,7 +119,7 @@ class StyleSpec(BaseModel):
     raw_preamble: str | None = None   # user's own preamble edits, kept verbatim
 ```
 
-Every numeric field has bounds in the Pydantic model. Margins are 18–72 pt, base size 8–13 pt, and so on. The replica engine and the style panel can't produce an invalid spec.
+Lengths and sizes are PDF points (bp, 1/72 in), the unit measured from PDFs; adapters emit `bp` (D-53). Every numeric field has bounds in the Pydantic model. Margins are 18–72 pt, base size 8–13 pt, and so on. The replica engine and the style panel can't produce an invalid spec.
 
 ## Adapters
 
