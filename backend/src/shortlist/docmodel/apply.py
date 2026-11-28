@@ -296,14 +296,16 @@ def _edited_nodes(old: ContentTree, new: ContentTree) -> set[str]:
 
 
 def _stale_moves(changes: list[Change], new: ContentTree) -> set[str]:
-    """Nodes of pending moves whose `before` sibling is gone: a reject could no longer restore
-    their place, so the user's edit settles them."""
-    nodes = index(new).nodes
+    """Nodes of pending moves whose `before` sibling is gone or now lives under another parent:
+    a reject could no longer restore their place, so the user's edit settles them."""
+    tree = index(new)
     out: set[str] = set()
     for c in changes:
         if c.status == "pending" and c.op == "move" and c.node_id and isinstance(c.before, dict):
             after_id = c.before.get("after_id")
-            if isinstance(after_id, str) and after_id not in nodes:
+            if isinstance(after_id, str) and (
+                after_id not in tree.nodes or tree.parent.get(after_id) != c.before.get("parent_id")
+            ):
                 out.add(c.node_id)
     return out
 

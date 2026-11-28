@@ -344,6 +344,15 @@ def test_a_move_whose_anchor_sibling_is_deleted_is_settled() -> None:
     assert out.changes[0].status == "accepted"
 
 
+def test_swapping_two_siblings_accepts_exactly_one_of_them() -> None:
+    """Truth audit note: a swap is one move; which side counts is the LCS tie-break, pinned here."""
+    from shortlist.docmodel.apply import _moved
+
+    assert len(_moved(["a", "b", "c"], ["b", "a", "c"])) == 1
+    assert _moved(["a", "b", "c"], ["a", "c"]) == set()  # a delete moves nobody
+    assert _moved(["a", "b", "c"], ["b", "c", "a"]) == {"a"}
+
+
 def test_parse_never_mutates_the_base() -> None:
     v = version()
     before = copy.deepcopy(v.model_dump(mode="json"))
