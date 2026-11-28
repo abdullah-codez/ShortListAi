@@ -1,0 +1,407 @@
+{
+  "root": {
+    "children": [
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "555-0144-3217",
+              "type": "phone"
+            },
+            "hidden": false,
+            "id": "c1",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "averyferreira@example.com",
+              "type": "email"
+            },
+            "hidden": false,
+            "id": "c2",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "linkedin.com/in/averyferreira",
+              "type": "link"
+            },
+            "hidden": false,
+            "id": "c3",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "github.com/averyferreira",
+              "type": "link"
+            },
+            "hidden": false,
+            "id": "c4",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "name": "Avery Ferreira"
+        },
+        "hidden": false,
+        "id": "header",
+        "items": [],
+        "kind": "header",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {},
+            "hidden": false,
+            "id": "s1.p1",
+            "items": [],
+            "kind": "paragraph",
+            "origin": "upload",
+            "pinned": false,
+            "runs": [
+              {
+                "bold": false,
+                "italic": false,
+                "text": "Research Assistant with 6 years of experience in Java and Java."
+              }
+            ]
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Summary",
+          "type": "summary"
+        },
+        "hidden": false,
+        "id": "s1",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "dates": "Apr. 2016 – Sep. 2017",
+              "location": "Madison, WI",
+              "org": "Westmoor Institute of Technology",
+              "title": "Bachelor of Arts in Mathematics"
+            },
+            "hidden": false,
+            "id": "s2.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "dates": "May 2017 – Sep. 2018",
+              "location": "Franklin, TN",
+              "org": "Hollowbrook University",
+              "title": "Associate of Science in Information Systems"
+            },
+            "hidden": false,
+            "id": "s2.e2",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Education",
+          "type": "education"
+        },
+        "hidden": false,
+        "id": "s2",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Wrote a data ingestion job using Redis, reducing errors by half"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Wrote the mobile checkout flow using Docker, reducing errors by half"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b3",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Reduced integration tests using AWS, reducing errors by half"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "July 2016 – Present",
+              "location": "Madison, WI",
+              "org": "Oakridge Media",
+              "title": "Data Analyst"
+            },
+            "hidden": false,
+            "id": "s3.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Experience",
+          "type": "experience"
+        },
+        "hidden": false,
+        "id": "s3",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s4.e1.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Wrote the reporting dashboard using Terraform, cutting latency by 30%"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s4.e1.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Designed integration tests using GraphQL, cutting latency by 30%"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Aug. 2019 – Jan. 2020",
+              "title": "Copperleaf"
+            },
+            "hidden": false,
+            "id": "s4.e1",
+            "items": [
+              "AWS",
+              "React",
+              "Terraform"
+            ],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Projects",
+          "type": "projects"
+        },
+        "hidden": false,
+        "id": "s4",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Languages"
+            },
+            "hidden": false,
+            "id": "s5.r1",
+            "items": [
+              "Go",
+              "Terraform",
+              "Redis",
+              "Kubernetes"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Frameworks"
+            },
+            "hidden": false,
+            "id": "s5.r2",
+            "items": [
+              "PostgreSQL",
+              "Python",
+              "Go",
+              "AWS"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Tools"
+            },
+            "hidden": false,
+            "id": "s5.r3",
+            "items": [
+              "Redis",
+              "FastAPI",
+              "Rust",
+              "React"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Technical Skills",
+          "type": "skills"
+        },
+        "hidden": false,
+        "id": "s5",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      }
+    ],
+    "evidence": [],
+    "fields": {},
+    "hidden": false,
+    "id": "doc",
+    "items": [],
+    "kind": "document",
+    "origin": "upload",
+    "pinned": false,
+    "runs": []
+  }
+}

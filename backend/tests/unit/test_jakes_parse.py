@@ -252,3 +252,64 @@ def test_parse_never_mutates_the_base() -> None:
     before = copy.deepcopy(v.model_dump(mode="json"))
     ADAPTER.parse(tex_of(v).replace("Jake Ryan", "Jacob Ryan"), v)
     assert v.model_dump(mode="json") == before
+
+
+# ------------------------------------------------------------------ review fixes (M1-T7/T8 review)
+
+
+def test_any_skills_row_can_be_edited() -> None:
+    """H4: rows before the last end in a line break."""
+    v = version()
+    edited = tex_of(v).replace(r"\textbf{Languages}{: Java, ", r"\textbf{Languages}{: Kotlin, ", 1)
+    row = node(ADAPTER.parse(edited, v).tree, "s4.r1")
+    assert (row.kind, row.items[0]) == ("skills_row", "Kotlin")
+
+
+def test_a_broken_skills_row_is_rejected_not_made_raw() -> None:
+    """B3: raw LaTeX inside the skills list would break the compile."""
+    v = version()
+    edited = tex_of(v).replace(
+        r"\textbf{Libraries}{: pandas", r"\textbf{Libraries}\hfill{: pandas", 1
+    )
+    with pytest.raises(TexParseError, match="no longer matches"):
+        ADAPTER.parse(edited, v)
+
+
+def test_hidden_items_block_rewriting_their_parent_as_latex() -> None:
+    """H5: a raw entry would lose its hidden bullets for good."""
+    data = jakes_sample.tree_data()
+    data["root"]["children"][2]["children"][0]["children"][1]["hidden"] = True
+    v = version(data)
+    edited = tex_of(v).replace(
+        r"\resumeSubheading{Undergraduate", r"\resumeSubheading{\hfill Undergraduate", 1
+    )
+    with pytest.raises(TexParseError, match="unhide"):
+        ADAPTER.parse(edited, v)
+
+
+def test_a_project_without_tech_can_change_its_dates() -> None:
+    """H6: the empty tech list isn't a missing field."""
+    data = jakes_sample.tree_data()
+    project = data["root"]["children"][3]["children"][0]
+    project.pop("items")
+    v = version(data)
+    edited = tex_of(v).replace(f"June 2020 {EN} Present", f"June 2020 {EN} June 2021")
+    entry = node(ADAPTER.parse(edited, v).tree, "s3.e1")
+    assert entry.kind == "entry"
+    assert entry.fields["dates"] == f"June 2020 {EN} June 2021"
+    assert entry.items == []
+
+
+def test_a_link_target_the_template_refuses_makes_the_bullet_raw() -> None:
+    v = version()
+    edited = tex_of(v).replace(
+        "Developed a REST API", r"Developed \href{javascript:alert(1)}{\underline{x}} a REST API", 1
+    )
+    assert node(ADAPTER.parse(edited, v).tree, "s2.e1.b1").kind == "raw"
+
+
+def test_changing_the_name_lines_styling_is_refused() -> None:
+    v = version()
+    edited = tex_of(v).replace(r"\fontsize{24.787bp}", r"\fontsize{30bp}", 1)
+    with pytest.raises(TexParseError, match="style panel"):
+        ADAPTER.parse(edited, v)

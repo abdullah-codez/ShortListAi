@@ -55,8 +55,9 @@ def _norm(node: dict[str, Any]) -> Any:
     if node.get("runs"):
         out["text"] = " ".join("".join(r["text"] for r in node["runs"]).split())
         out["styled"] = [
-            (" ".join(r["text"].split()), bool(r.get("bold")), bool(r.get("italic")))
-            for r in node["runs"] if r.get("bold") or r.get("italic")
+            (" ".join(r["text"].split()), bool(r.get("bold")), bool(r.get("italic")),
+             r.get("url"))
+            for r in node["runs"] if r.get("bold") or r.get("italic") or r.get("url")
         ]  # fmt: skip
     if node.get("children"):
         out["children"] = [_norm(c) for c in node["children"] if not c.get("hidden")]

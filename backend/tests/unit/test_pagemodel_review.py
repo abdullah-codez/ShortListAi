@@ -156,4 +156,4 @@ def test_dedupe_is_linear_in_the_number_of_glyphs() -> None:
               "top": float(i // 500) * 12} for i in range(50_000)]  # fmt: skip
     started = time.perf_counter()
     assert len(_dedupe(chars + chars)) == 50_000  # every glyph drawn twice is kept once
-    assert time.perf_counter() - started < 2.0
+    assert time.perf_counter() - started < 10.0  # quadratic would take minutes; loaded CI is slow

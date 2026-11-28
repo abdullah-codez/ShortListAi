@@ -215,6 +215,26 @@ def _link(text: str) -> tuple[str, str] | None:
     return target, display
 
 
+def _checked_target(target: str) -> str:
+    """A link target as a url, if the renderer would link it (http, https, mailto, tel)."""
+    from shortlist.adapters.escape import href_target
+
+    url = _target_url(target)
+    if href_target(url) is None:
+        raise _NoMatch("not a link the template allows")
+    return url
+
+
+def _has_hidden(node: Node) -> bool:
+    return any(c.hidden or _has_hidden(c) for c in node.children)
+
+
+def _name_tex(version: DocumentVersion, header: Node) -> str:
+    from shortlist.adapters.escape import escape_latex
+
+    return escape_latex(header.fields["name"])
+
+
 def _target_url(target: str) -> str:
     for tex, plain in (("\\%", "%"), ("\\#", "#"), ("\\&", "&"), ("\\_", "_")):
         target = target.replace(tex, plain)
@@ -243,7 +263,7 @@ def parse_runs(tex: str) -> list[dict[str, Any]]:
                     if link is None:
                         raise _NoMatch("bad link")
                     target, display = link
-                    runs.append({"text": unescape(display), "url": _target_url(target)})
+                    runs.append({"text": unescape(display), "url": _checked_target(target)})
                     i = k
                 else:
                     inner, j = _group(tex, i + len(cmd))
@@ -297,6 +317,7 @@ class _Parser:
     expected: dict[str, list[str]]  # node id -> its lines in the base render
     raw_ids: list[str] = field(default_factory=list)
     index: dict[str, Node] = field(default_factory=dict)
+    parent: dict[str, str] = field(default_factory=dict)  # node id -> its parent's kind
 
     def raw(self, node_id: str | None, lines: list[str], at: int) -> dict[str, Any]:
         latex = _raw_latex(lines, at)
@@ -348,7 +369,20 @@ class _Parser:
             return {**self.raw(base.id, inner, region.start), "origin": "user"}
         try:
             return self.parse_node(region, base, section)
-        except _NoMatch:
+        except _NoMatch as exc:
+            if base.kind in ("paragraph", "skills_row") or (
+                base.kind == "bullet" and self.parent.get(base.id, "") == "section"
+            ):
+                # these sit inside a list the template opens; raw LaTeX there breaks the compile
+                raise TexParseError(
+                    f"this {base.kind.replace('_', ' ')} no longer matches the template ({exc}); "
+                    "change its text only",
+                    region.start,
+                ) from exc
+            if _has_hidden(base):
+                raise TexParseError(
+                    "this part holds hidden items; unhide them before rewriting it", region.start
+                ) from exc
             return self.raw(base.id, inner, region.start)
 
     def parse_node(self, region: _Region, base: Node, section: Node | None) -> dict[str, Any]:
@@ -361,7 +395,7 @@ class _Parser:
             inner = _unwrap(text, "\\small")
             data["runs"] = parse_runs(_unwrap(inner, "\\item"))
         elif base.kind == "skills_row":
-            data.update(self.skills_row(text))
+            data.update(self.skills_row(text.removesuffix("\\\\").rstrip()))
         elif base.kind == "contact":
             data["fields"] = self.contact(text, base)
         elif base.kind == "entry":
@@ -414,7 +448,7 @@ class _Parser:
             target, display = link
             fields["text"] = unescape(display)
             if target != self._auto_target(fields):
-                fields["url"] = _target_url(target)
+                fields["url"] = _checked_target(target)
         else:
             fields["text"] = unescape(text)
             fields.pop("url", None)
@@ -456,6 +490,12 @@ class _Parser:
             raise _NoMatch("name line")
         user_name = names[0][1]
         if user_name != name_line:
+            prefix = name_line[: name_line.find(_name_tex(self.base, base))]
+            if not user_name.startswith(prefix):
+                raise TexParseError(
+                    "only the name itself can change here; set its look in the style panel",
+                    names[0][0],
+                )
             m = re.search(r"\\selectfont (?:\\scshape )?(.*)$", user_name)
             if not m:
                 raise _NoMatch("name")
@@ -537,7 +577,10 @@ class _Parser:
                 else:
                     fields.pop(name, None)
             if "url" in values:
-                fields["url"] = values["url"]
+                if values["url"] is None:
+                    fields.pop("url", None)  # the user removed the title's link
+                else:
+                    fields["url"] = values["url"]
         return fields, items
 
     def slot(self, slot: Any, tex: str, project: bool) -> dict[str, Any]:
@@ -546,12 +589,14 @@ class _Parser:
         # a value may hold the separator itself ("College Station, TX"): split only as often as
         # there are fields, and the last field keeps the rest
         parts = tex.split(sep, len(names) - 1) if tex else []
-        if len(parts) != len(names):
-            if len(parts) == 0:
-                return {}
-            raise _NoMatch("slot fields")
-        out: dict[str, Any] = {}
-        for name, part in zip(names, parts, strict=True):
+        if not parts:
+            return {}
+        # the renderer skips empty fields, so fewer parts fill the first fields; the rest are
+        # empty (a project with no tech list)
+        out: dict[str, Any] = {name: "" for name in names[len(parts) :] if name != "items"}
+        if "items" in names[len(parts) :]:
+            out["items"] = []
+        for name, part in zip(names, parts, strict=False):
             if name == "items":
                 inner = _unwrap(part, "\\emph") if project else part
                 out["items"] = [unescape(t) for t in inner.split(", ")]
@@ -560,8 +605,8 @@ class _Parser:
                 if project:
                     part = _unwrap(part, "\\textbf")
                 link = _link(part)
+                out["url"] = _checked_target(link[0]) if link else None
                 if link:
-                    out["url"] = _target_url(link[0])
                     part = link[1]
             out[name] = unescape(part)
         return out
@@ -613,10 +658,11 @@ def _with_hidden(parent: Node, kids: list[dict[str, Any]]) -> list[dict[str, Any
     return out
 
 
-def _index(node: Node, into: dict[str, Node]) -> None:
+def _index(node: Node, into: dict[str, Node], parents: dict[str, str]) -> None:
     into[node.id] = node
     for child in node.children:
-        _index(child, into)
+        parents[child.id] = node.kind
+        _index(child, into, parents)
 
 
 def parse(adapter: Any, tex: str, base: DocumentVersion) -> ParseResult:
@@ -641,7 +687,7 @@ def parse(adapter: Any, tex: str, base: DocumentVersion) -> ParseResult:
     from shortlist.adapters.jakes.render import _Renderer
 
     parser = _Parser(adapter, base, _Renderer(base.style, adapter.params(base.style)), expected)
-    _index(base.tree.root, parser.index)
+    _index(base.tree.root, parser.index, parser.parent)
     body = lines[start + 1 : end]
     items = _regions(body, start + 2)
     kids = parser.children(items, _top_lines(base_lines), base.tree.root, None)

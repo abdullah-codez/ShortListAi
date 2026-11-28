@@ -22,6 +22,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from shortlist.adapters.escape import href_target, mailto_target
 from shortlist.docmodel.fonts import catalogue
 from shortlist.docmodel.headings import section_type_for_heading
 from shortlist.docmodel.kinds import SectionType
@@ -39,7 +40,7 @@ FULL_WIDTH = 0.9  # a heading rule spans at least this share of the text width
 # The name line's height above its baseline as a share of its size: the template's first line
 # sits that far below the top margin (measured on the canonical sample; calibration refines it).
 NAME_HEIGHT_EM = 0.694
-SEPARATORS = {"|": " | ", "/": " / ", chr(0xB7): " · ", chr(0x2022): " • "}
+SEPARATORS = {"|": " | ", "/": " / ", chr(0xB7): " · ", chr(0x2022): " • ", chr(0x2014): " — "}
 BULLET_GLYPHS = {
     chr(0x2022): chr(0x2022), chr(0x2219): chr(0x2022), chr(0x2013): chr(0x2013),
     chr(0x25E6): chr(0x25E6), chr(0x25AA): chr(0x25AA), chr(0x25A0): chr(0x25AA),
@@ -177,17 +178,34 @@ def _body_style(lines: list[tuple[int, Line]]) -> tuple[str, float]:
 
 
 def _headings(ctx: _Ctx, body: tuple[str, float]) -> list[int]:
-    out = []
-    for i, (page, line) in enumerate(ctx.lines):
-        if i == 0 or abs(line.x0 - ctx.left) > LEFT_TOLERANCE:
+    """Lines that start at the text's left edge and own a full-width rule, or, with no rules,
+    are set in a font or size other than the body's. Each rule belongs to the left-edge line
+    nearest to it, so the last contact line of a left-aligned header never takes the rule that
+    sits above the first heading."""
+    left_lines = [
+        i for i, (_, line) in enumerate(ctx.lines)
+        if i > 0 and abs(line.x0 - ctx.left) <= LEFT_TOLERANCE
+    ]  # fmt: skip
+    owners: set[int] = set()
+    for page, rule in ctx.rules:
+        candidates = [i for i in left_lines if ctx.lines[i][0] == page]
+        if not candidates:
             continue
+
+        def distance(i: int, rule: Graphic = rule) -> float:
+            line = ctx.lines[i][1]
+            return min(abs(rule.top - line.top), abs(rule.top - line.bottom))
+
+        nearest = min(candidates, key=distance)
+        if distance(nearest) <= RULE_GAP_PT + ctx.lines[nearest][1].spans[0].size:
+            owners.add(nearest)
+    out = []
+    for i in left_lines:
+        line = ctx.lines[i][1]
         first = line.spans[0]
-        page_rules = [g for p, g in ctx.rules if p == page]
-        heading_like = _has_rule(line, page_rules) or (first.font, first.size) != body
+        heading_like = i in owners or (not ctx.rules and (first.font, first.size) != body)
         if heading_like and all((s.font, s.size) == (first.font, first.size) for s in line.spans):
             out.append(i)
-    # contacts can sit at the left edge too (left-aligned header): the first heading is the first
-    # left-edge line after the contacts that has a rule or the heading font
     return out
 
 
@@ -196,6 +214,15 @@ def _join(spans: list[Span]) -> str:
     for a, b in itertools.pairwise(spans):
         out += (" " if b.x0 - a.x1 > WORD_GAP_EM * b.size else "") + b.text
     return out
+
+
+_SMALLCAPS = re.compile(r"Caps|SmallCaps|CSC\d|(?:-|)SC|SC$")
+
+
+def _is_smallcaps(font: str) -> bool:
+    """Small caps by font name: Latin Modern's LMRomanCaps, Computer Modern's CMCSC10 (pdfLaTeX),
+    and the -SC / SmallCaps suffixes other families use."""
+    return bool(_SMALLCAPS.search(font))
 
 
 def _link_for(ctx: _Ctx, page: int, span: Span) -> str | None:
@@ -229,39 +256,72 @@ def _header(
     for i in range(1, first_heading):
         cpage, line = ctx.lines[i]
         ctx.used.add(i)
-        groups: list[list[Span]] = [[]]
-        for s in line.spans:
-            if s.text.strip() in SEPARATORS:
-                separator = SEPARATORS[s.text.strip()]
-                groups.append([])
-            else:
-                groups[-1].append(s)
-        for group in groups:
-            if not group:
-                continue
-            text = _join(group)
-            pieces, inline_sep = _split_contacts(text) if len(groups) == 1 else ([text], None)
+        # (text, x0, x1) pieces: a separator glyph standing alone as a word ends a contact,
+        # whichever span it sits in (coloured links are spans of their own)
+        current: list[tuple[str, float, float]] = []
+        found: list[list[tuple[str, float, float]]] = []
+        for span in line.spans:
+            per_char = (span.x1 - span.x0) / max(len(span.text), 1)
+            at = 0
+            for m in _SEP_TOKEN.finditer(span.text):
+                if m.start() > at:
+                    current.append(_piece(span, at, m.start(), per_char))
+                separator = SEPARATORS[m.group(1)]
+                found.append(current)
+                current = []
+                at = m.end()
+            if at < len(span.text):
+                current.append(_piece(span, at, len(span.text), per_char))
+        found.append(current)
+        groups = [g for g in found if g and "".join(t for t, _, _ in g).strip()]
+        if len(groups) == 1:  # no glyph separators: maybe ", " between contacts
+            text = " ".join(t.strip() for t, _, _ in groups[0])
+            pieces, inline_sep = _split_contacts(text)
             if inline_sep:
                 separator = inline_sep
-            for piece, (x0, x1) in zip(pieces, _piece_ranges(group, text, pieces), strict=True):
-                url = _link_in(ctx, cpage, x0, x1, group[0])
-                fields: dict[str, Any] = {"type": _contact_type(piece, url), "text": piece}
-                if url:
-                    fields["url"] = url
-                contacts.append(
-                    {"id": f"c{len(contacts) + 1}", "kind": "contact", "fields": fields}
-                )
+                x0, x1 = groups[0][0][1], groups[0][-1][2]
+                per = (x1 - x0) / max(len(text), 1)
+                groups, at = [], 0
+                for piece in pieces:
+                    start = text.index(piece, at)
+                    groups.append([(piece, x0 + start * per, x0 + (start + len(piece)) * per)])
+                    at = start + len(piece)
+        for group in groups:
+            text = " ".join(t.strip() for t, _, _ in group if t.strip())
+            url = _link_in(ctx, cpage, group[0][1], group[-1][2], line.spans[0])
+            fields: dict[str, Any] = {"type": _contact_type(text, url), "text": text}
+            if url and url != _auto_target(fields):
+                fields["url"] = url
+            contacts.append({"id": f"c{len(contacts) + 1}", "kind": "contact", "fields": fields})
     first = name.spans[0]
     style = {
         "align": "center" if abs((name.x0 + name.x1) / 2 - page_width / 2) < 6 else "left",
         "name_bold": first.bold,
-        "name_smallcaps": "Caps" in first.font,
+        "name_smallcaps": _is_smallcaps(first.font),
         "contact_separator": separator,
         "contact_lines": 2 if first_heading - 1 >= 2 else 1,
     }
     node = {"id": "header", "kind": "header", "fields": {"name": _join(name.spans)},
             "children": contacts}  # fmt: skip
     return node, style
+
+
+_SEP_TOKEN = re.compile(r"(?:(?<=\s)|^)([|/\u00b7\u2022\u2014])(?=\s|$)\s*")
+
+
+def _piece(span: Span, start: int, end: int, per_char: float) -> tuple[str, float, float]:
+    return span.text[start:end], span.x0 + start * per_char, span.x0 + end * per_char
+
+
+def _auto_target(fields: dict[str, Any]) -> str | None:
+    """The link the renderer makes for a contact with no `url` (so a `url` equal to it is
+    redundant and left out: the canonical tree)."""
+    text, kind = str(fields["text"]), fields["type"]
+    if kind == "email":
+        return mailto_target(text)
+    if kind == "link":
+        return href_target(text)
+    return None
 
 
 def _split_contacts(text: str) -> tuple[list[str], str | None]:
@@ -306,8 +366,11 @@ def _section(ctx: _Ctx, n: int, start: int, end: int, bits: dict[str, Any]) -> d
     _, heading = ctx.lines[start]
     ctx.used.add(start)
     title = _join(heading.spans)
-    if title.isupper():  # the style upper-cases it anyway; keep the words as written usually are
-        title = _title_case(title)
+    letters = [ch for ch in title if ch.isalpha()]
+    if letters and sum(ch.isupper() for ch in letters) >= UPPER_SHARE * len(letters):
+        # upper case or OpenType small caps (which read back as capitals, sometimes with a stray
+        # lower-case glyph): keep the words as they are usually written
+        title = _title_case(title.upper())
     section_type = _section_type(title)
     node: dict[str, Any] = {
         "id": f"s{n}", "kind": "section", "fields": {"type": section_type, "title": title},
@@ -316,60 +379,77 @@ def _section(ctx: _Ctx, n: int, start: int, end: int, bits: dict[str, Any]) -> d
     body = list(range(start + 1, end))
     if section_type == "skills":
         node["children"] = _skills(ctx, n, body, bits)
-    elif section_type in ("summary", "custom") and not any(_is_entry_row(ctx, i) for i in body):
+    elif section_type in ("summary", "custom") and not any(_has_right(ctx, i) for i in body):
         node["children"] = _paragraphs(ctx, n, body)
     else:
         node["children"] = _entries(ctx, n, section_type, body, bits)
     return node
 
 
+UPPER_SHARE = 0.8  # a heading this much in capitals was set in capitals
 _SMALL_WORDS = frozenset(
     {"of", "and", "the", "in", "for", "to", "on", "at", "a", "an", "or", "with"}
 )
+ACRONYM_MAX = 3  # an all-caps word this short stays as it is ("AI", "QA"), as do "AI/ML" etc.
 
 
 def _title_case(text: str) -> str:
-    """ "TECHNICAL SKILLS" -> "Technical Skills" (small words stay lower case after the first)."""
-    words = text.lower().split(" ")
-    return " ".join(
-        w if (k and w in _SMALL_WORDS) else w[:1].upper() + w[1:] for k, w in enumerate(words)
-    )
+    """ "TECHNICAL SKILLS" -> "Technical Skills": small words stay lower case after the first, and
+    short or punctuated words (acronyms) stay as written."""
+    out = []
+    for k, word in enumerate(text.split(" ")):
+        lower = word.lower()
+        if k and lower in _SMALL_WORDS:
+            out.append(lower)
+        elif len(word) <= ACRONYM_MAX or not word.isalpha():
+            out.append(word)
+        else:
+            out.append(word[:1] + word[1:].lower())
+    return " ".join(out)
 
 
-def _is_entry_row(ctx: _Ctx, i: int) -> bool:
-    line = ctx.lines[i][1]
-    return bool(line.spans) and line.spans[0].bold and line.spans[0].text not in BULLET_GLYPHS
+def _capitals(text: str) -> bool:
+    """Set in capitals: upper case, or OpenType small caps, which read back as capitals with the
+    odd lower-case glyph (known limit, D-58: they are reported as upper case)."""
+    letters = [ch for ch in text if ch.isalpha()]
+    return bool(letters) and sum(ch.isupper() for ch in letters) >= UPPER_SHARE * len(letters)
+
+
+def _has_right(ctx: _Ctx, i: int) -> bool:
+    """The line has a right-aligned part (an entry row, not a paragraph)."""
+    return bool(_split_row(ctx.lines[i][1], ctx.right)[1])
 
 
 def _skills(ctx: _Ctx, n: int, body: list[int], bits: dict[str, Any]) -> list[dict[str, Any]]:
-    """Skills rows: a label (bold, or before ": ") and its items. A row that wraps continues on
-    lines that start with neither, so each row's text is gathered first and split once."""
+    """Skills rows: a label (bold, or before ": "/" - ") and its items. A wrapped row continues
+    on a line after one that ran to the text's right edge; anything else is ambiguous."""
     rows: list[dict[str, Any]] = []
+    prev: Line | None = None
     for i in body:
         line = ctx.lines[i][1]
-        ctx.used.add(i)
         spans = line.spans
+        wrapped = prev is not None and prev.x1 >= ctx.right - WRAP_SLACK * (ctx.right - ctx.left)
         if spans[0].bold and len(spans) > 1:
             rows.append({"label": spans[0].text, "rest": _join(spans[1:])})
             bits.setdefault("label_bold", True)
-        elif (labelled := _plain_label(line)) is not None:
+        elif not spans[0].bold and (labelled := _plain_label(line)) is not None and not wrapped:
             label, suffix, rest = labelled
             rows.append({"label": label, "rest": suffix + " " + rest})
             bits.setdefault("label_bold", False)
-        elif rows:
+        elif rows and wrapped:
             rows[-1]["rest"] += " " + line.text  # a wrapped row continues
         else:
-            rows.append({"label": "", "rest": line.text})
+            raise NotJakes(f"skills line {i} has no label and doesn't continue a row")
+        ctx.used.add(i)
+        prev = line
     out: list[dict[str, Any]] = []
     for k, row in enumerate(rows, start=1):
         rest = row["rest"]
         stripped = rest.lstrip()
         suffix = ":" if stripped.startswith(":") else (" -" if stripped.startswith("-") else "")
-        if suffix == "" and rest.startswith(" -"):
-            suffix = " -"
         bits.setdefault("label_suffix", suffix)
         items_text = stripped[len(suffix.strip()) :].strip() if suffix else stripped
-        sep = next((x for x in (" | ", " \u00b7 ") if x in items_text), ", ")
+        sep = next((x for x in (" | ", " · ") if x in items_text), ", ")
         bits.setdefault("separator", sep)
         items = items_text.split(sep.strip()) if sep != ", " else _PAREN_SPLIT.split(items_text)
         node: dict[str, Any] = {"id": f"s{n}.r{k}", "kind": "skills_row",
@@ -380,54 +460,111 @@ def _skills(ctx: _Ctx, n: int, body: list[int], bits: dict[str, Any]) -> list[di
     return out
 
 
+WRAP_SLACK = 0.15  # a line ending within this share of the text width from its edge may wrap
+LABEL_MAX = 40  # characters: an unbolded skills label is short
+
+
 def _plain_label(line: Line) -> tuple[str, str, str] | None:
     """(label, suffix, items) for a skills row whose label isn't bold: a short label before ": "
-    or " - " at the start of the line. None for a wrapped continuation."""
+    or " - " at the start of the line."""
     text = line.text
     for suffix in (": ", " - "):
         label, found, rest = text.partition(suffix)
-        if found and 0 < len(label) <= 40 and not any(ch in label for ch in ",|"):
+        if found and 0 < len(label) <= LABEL_MAX and not any(ch in label for ch in ",|"):
             return label, suffix.rstrip(), rest
     return None
 
 
+PARAGRAPH_STEP = 1.5  # x the size: a larger baseline step starts a new paragraph
+
+
 def _paragraphs(ctx: _Ctx, n: int, body: list[int]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    prev: Line | None = None
+    prev: tuple[int, Line] | None = None
     for i in body:
-        line = ctx.lines[i][1]
+        page, line = ctx.lines[i]
         ctx.used.add(i)
-        step = line.baseline - prev.baseline if prev else 0.0
-        wrapped = prev is not None and 0 < step <= 1.25 * line.spans[0].size * 1.2
-        if wrapped and out and line.x0 >= prev.x0 - 1:  # type: ignore[union-attr]
-            out[-1]["runs"] += _runs(ctx, ctx.lines[i][0], line.spans, lead_space=True)
+        wrapped = False
+        if prev is not None and prev[0] == page:
+            step = line.baseline - prev[1].baseline
+            ran_to_edge = prev[1].x1 >= ctx.right - WRAP_SLACK * (ctx.right - ctx.left)
+            wrapped = ran_to_edge and 0 < step <= PARAGRAPH_STEP * line.spans[0].size
+        elif prev is not None:  # across a page break: a wrap if the last line ran to the edge
+            wrapped = prev[1].x1 >= ctx.right - WRAP_SLACK * (ctx.right - ctx.left)
+        if wrapped and out:
+            out[-1]["runs"] += _runs(ctx, page, line, line.spans, lead_space=True)
         else:
             out.append({"id": f"s{n}.p{len(out) + 1}", "kind": "paragraph",
-                        "runs": _runs(ctx, ctx.lines[i][0], line.spans)})  # fmt: skip
-        prev = line
-    for p in out:
-        p["runs"] = _merge(p["runs"])
+                        "runs": _runs(ctx, page, line, line.spans)})  # fmt: skip
+        prev = (page, line)
+    for paragraph in out:
+        paragraph["runs"] = _merge(paragraph["runs"])
     return out
 
 
 def _runs(
-    ctx: _Ctx, page: int, spans: list[Span], *, lead_space: bool = False
+    ctx: _Ctx, page: int, line: Line, spans: list[Span], *, lead_space: bool = False
 ) -> list[dict[str, Any]]:
+    """Runs from spans, split where a link starts or ends inside a span (links don't split
+    spans: an underlined link in body text is the same font)."""
     runs: list[dict[str, Any]] = []
     prev: Span | None = None
+    links = [
+        lk for p, lk in ctx.links if p == page and lk.top - 2 <= line.baseline <= lk.bottom + 2
+    ]
     for s in spans:
         gap = prev is not None and s.x0 - prev.x1 > WORD_GAP_EM * s.size
-        text = (" " if gap or (lead_space and not runs) else "") + s.text
-        run: dict[str, Any] = {"text": text}
-        if s.bold:
-            run["bold"] = True
-        if s.italic:
-            run["italic"] = True
-        if url := _link_for(ctx, page, s):
-            run["url"] = url
-        runs.append(run)
+        lead = " " if gap or (lead_space and not runs) else ""
+        for k, (text, url) in enumerate(_link_pieces(s, links)):
+            run: dict[str, Any] = {"text": (lead if k == 0 else "") + text}
+            if s.bold:
+                run["bold"] = True
+            if s.italic:
+                run["italic"] = True
+            if url:
+                run["url"] = url
+            runs.append(run)
         prev = s
     return runs
+
+
+def _link_pieces(span: Span, links: list[Any]) -> list[tuple[str, str | None]]:
+    """The span's text cut at link edges (by each character's estimated x), with each piece's
+    link. A cut snaps to the nearest space so words stay whole."""
+    inside = [lk for lk in links if lk.x0 < span.x1 and span.x0 < lk.x1]
+    if not inside:
+        return [(span.text, None)]
+    per = (span.x1 - span.x0) / max(len(span.text), 1)
+    owner: list[str | None] = []
+    for k in range(len(span.text)):
+        middle = span.x0 + (k + 0.5) * per
+        owner.append(next((str(lk.uri) for lk in inside if lk.x0 <= middle <= lk.x1), None))
+    pieces: list[tuple[str, str | None]] = []
+    for ch, url in zip(span.text, owner, strict=True):
+        if pieces and pieces[-1][1] == url:
+            pieces[-1] = (pieces[-1][0] + ch, url)
+        else:
+            pieces.append((ch, url))
+    # a space at a link's edge belongs to the plain text around it
+    tidy: list[tuple[str, str | None]] = []
+    for text, url in pieces:
+        if url and text != text.strip():
+            lead = text[: len(text) - len(text.lstrip())]
+            trail = text[len(text.rstrip()) :]
+            if lead:
+                tidy.append((lead, None))
+            tidy.append((text.strip(), url))
+            if trail:
+                tidy.append((trail, None))
+        else:
+            tidy.append((text, url))
+    merged: list[tuple[str, str | None]] = []
+    for text, url in tidy:
+        if merged and merged[-1][1] == url:
+            merged[-1] = (merged[-1][0] + text, url)
+        elif text:
+            merged.append((text, url))
+    return merged
 
 
 def _merge(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -441,10 +578,9 @@ def _merge(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def _rows_for(section_type: SectionType) -> tuple[list[EntryRow], str]:
-    params = JakesParams()
-    rows = params.entry_rows.get(section_type) or DEFAULT_ROWS
-    return list(rows), params.layouts.get(section_type, "subheading")
+RIGHT_GAP_EM = 3.0  # a gap this wide before the last spans makes them the right-aligned part
+RIGHT_EDGE_SLACK = 12.0  # pt: the right part ends this close to the text's right edge
+_DATE = re.compile(r"(?:19|20)\d\d|\bPresent\b|\bCurrent\b", re.I)
 
 
 def _split_row(line: Line, right_edge: float) -> tuple[list[Span], list[Span]]:
@@ -452,53 +588,98 @@ def _split_row(line: Line, right_edge: float) -> tuple[list[Span], list[Span]]:
     a wide gap."""
     spans = line.spans
     for k in range(len(spans) - 1, 0, -1):
-        if spans[-1].x1 >= right_edge - 12 and spans[k].x0 - spans[k - 1].x1 > 3 * spans[k].size:
+        wide = spans[k].x0 - spans[k - 1].x1 > RIGHT_GAP_EM * spans[k].size
+        if spans[-1].x1 >= right_edge - RIGHT_EDGE_SLACK and wide:
             return spans[:k], spans[k:]
     return spans, []
+
+
+def _rows_for(section_type: SectionType) -> tuple[list[EntryRow], str]:
+    params = JakesParams()
+    rows = params.entry_rows.get(section_type) or DEFAULT_ROWS
+    return list(rows), params.layouts.get(section_type, "subheading")
+
+
+def _row_fields(right_text: str, *, first: bool, default: EntryRow) -> tuple[str, str]:
+    """(left field, right field) of a subheading row, read from what the right side holds:
+    dates go with the title, a place with the organisation (Jake's pairing, D-58)."""
+    if _DATE.search(right_text):
+        return "title", "dates"
+    if right_text:
+        return "org", "location"
+    left = default.left.fields[0]
+    right = default.right.fields[0] if default.right else "dates"
+    return left, right
 
 
 def _entries(
     ctx: _Ctx, n: int, section_type: SectionType, body: list[int], bits: dict[str, Any]
 ) -> list[dict[str, Any]]:
+    """Entries: a bold-led row (with a right-aligned part) starts one, the rows the layout
+    allows follow, then bullets led by a glyph of their own. Anything else is ambiguous, and the
+    template's extraction refuses it (NotJakes) rather than guess."""
     rows_spec, layout = _rows_for(section_type)
     entries: list[dict[str, Any]] = []
+    order: list[tuple[str, ...]] = []  # field pairs per row, to record non-default row orders
     bullet_x: float | None = None
     for i in body:
         page, line = ctx.lines[i]
         first = line.spans[0]
-        if first.text in BULLET_GLYPHS and entries:
+        if first.text in BULLET_GLYPHS:
+            if not entries:
+                raise NotJakes(f"line {i}: a bullet outside an entry")
             bits.setdefault("glyph", BULLET_GLYPHS[first.text])
-            bits.setdefault("bullet_size", first.size)
             entry = entries[-1]
             entry.setdefault("children", []).append({
                 "id": f"{entry['id']}.b{len(entry.get('children', [])) + 1}", "kind": "bullet",
-                "runs": _runs(ctx, page, line.spans[1:]),
+                "runs": _runs(ctx, page, line, line.spans[1:]),
             })  # fmt: skip
-            bullet_x = line.spans[1].x0 if len(line.spans) > 1 else None
+            bullet_x = line.spans[1].x0 if len(line.spans) > 1 else None  # empty bullet
             ctx.used.add(i)
             continue
-        if bullet_x is not None and abs(line.x0 - bullet_x) <= 1.5 and entries:
+        if bullet_x is not None and abs(line.x0 - bullet_x) <= LEFT_TOLERANCE and entries:
             bullets = entries[-1]["children"]
-            bullets[-1]["runs"] += _runs(ctx, page, line.spans, lead_space=True)
-            bits["wrap_step"] = line.baseline - ctx.lines[i - 1][1].baseline
+            bullets[-1]["runs"] += _runs(ctx, page, line, line.spans, lead_space=True)
             ctx.used.add(i)
             continue
         bullet_x = None
-        if _is_entry_row(ctx, i) or not entries or entries[-1]["_rows"] >= len(rows_spec):
+        left, right = _split_row(line, ctx.right)
+        starts = first.bold
+        if starts:
             entries.append({"id": f"s{n}.e{len(entries) + 1}", "kind": "entry", "fields": {},
                             "_rows": 0})  # fmt: skip
+        elif not entries or entries[-1]["_rows"] >= len(rows_spec) or entries[-1].get("children"):
+            raise NotJakes(f"line {i} doesn't fit an entry")
         entry = entries[-1]
-        spec = rows_spec[min(entry["_rows"], len(rows_spec) - 1)]
-        left, right = _split_row(line, ctx.right)
-        _fill(entry, spec.left.fields, left, layout == "project")
-        if spec.right and right:
-            _fill(entry, spec.right.fields, right, False)
+        if not left:
+            raise NotJakes(f"line {i}: a row with only a right part")
+        k = entry["_rows"]
+        if layout == "project":
+            _fill(entry, ["title", "items"], left, True)
+            if right:
+                entry["fields"]["dates"] = _join(right)
+        else:
+            lf, rf = _row_fields(
+                _join(right), first=k == 0, default=rows_spec[min(k, len(rows_spec) - 1)]
+            )
+            if lf in entry["fields"] or (right and rf in entry["fields"]):
+                raise NotJakes(f"line {i}: an entry row repeats a field")
+            entry["fields"][lf] = _join(left)
+            if right:
+                entry["fields"][rf] = _join(right)
+            if len(order) < k + 1:
+                order.append((lf, rf))
         entry["_rows"] += 1
         ctx.used.add(i)
     for entry in entries:
         entry.pop("_rows")
         for b in entry.get("children", []):
             b["runs"] = _merge(b["runs"])
+    default_order = [(r.left.fields[0], r.right.fields[0] if r.right else "") for r in rows_spec]
+    if layout != "project" and order and order != default_order[: len(order)]:
+        bits.setdefault("entry_rows", {})[section_type] = [
+            {"left": {"fields": [lf]}, "right": {"fields": [rf]}} for lf, rf in order
+        ]
     return entries
 
 
@@ -512,8 +693,7 @@ def _fill(entry: dict[str, Any], names: list[str], spans: list[Span], project: b
         if sep is not None:
             entry["items"] = [t.strip() for t in _PAREN_SPLIT.split(_join(spans[sep + 1 :]))]
         return
-    text = _join(spans)
-    entry["fields"][names[0]] = text
+    entry["fields"][names[0]] = _join(spans)
 
 
 # ------------------------------------------------------------------ style
@@ -536,6 +716,15 @@ def _font_ref(name: str) -> dict[str, Any]:
         return {"family": "latin-modern-roman", "match": "closest", "original_name": name}
     family, kind = found
     return {"family": family.id, "match": kind, "original_name": name}
+
+
+def _params(rows: dict[str, Any] | None) -> dict[str, Any]:
+    """`adapter_params` for row orders that differ from Jake's defaults. JakesParams replaces its
+    default rows wholesale, so the defaults for the other sections are kept alongside."""
+    if not rows:
+        return {}
+    defaults = JakesParams().model_dump(mode="json")["entry_rows"]
+    return {"entry_rows": {**defaults, **rows}}
 
 
 def _margin(value: float) -> float:
@@ -566,7 +755,11 @@ def _style(
     ]
     rule = "below" if below else ("above" if above else "none")
     weight = (below or above)[0].weight if (below or above) else 0.4
-    case = "smallcaps" if "Caps" in hspan.font else ("upper" if heading.text.isupper() else "as_is")
+    case = (
+        "smallcaps"
+        if _is_smallcaps(hspan.font)
+        else ("upper" if _capitals(heading.text) else "as_is")
+    )
     body_font, body_size = body
     body_color = next(
         (s.color for _, line in ctx.lines for s in line.spans if s.font == body_font), None
@@ -596,6 +789,7 @@ def _style(
         "heading": {"case": case, "bold": hspan.bold, "rule": rule,
                     "rule_weight_pt": round(min(3.0, weight), 2)},
         "entry_rows": [r.model_dump(mode="json") for r in DEFAULT_ROWS],
+        "adapter_params": _params(bits.get("entry_rows")),
         "bullets": {"glyph": bits.get("glyph", "none")},
         "skills": {"label_bold": bits.get("label_bold", True),
                    "label_suffix": bits.get("label_suffix", ":"),
