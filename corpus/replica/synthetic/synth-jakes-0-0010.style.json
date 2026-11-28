@@ -58,30 +58,30 @@
   "fonts": {
     "base_size_pt": 11.955,
     "body": {
-      "family": "source-sans-3",
+      "family": "latin-modern-roman",
       "match": "chosen"
     },
     "heading": {
-      "family": "source-sans-3",
+      "family": "latin-modern-roman",
       "match": "chosen"
     },
-    "heading_size_pt": 13.0,
+    "heading_size_pt": 12.0,
     "name": {
-      "family": "source-sans-3",
+      "family": "latin-modern-roman",
       "match": "chosen"
     },
-    "name_size_pt": 24.787
+    "name_size_pt": 20.0
   },
   "header": {
     "align": "center",
-    "contact_lines": 2,
+    "contact_lines": 1,
     "contact_separator": " | ",
-    "name_bold": false,
+    "name_bold": true,
     "name_smallcaps": false
   },
   "heading": {
     "bold": false,
-    "case": "as_is",
+    "case": "upper",
     "rule": "below",
     "rule_weight_pt": 0.4,
     "space_after_pt": 3.0,
@@ -93,17 +93,17 @@
   },
   "page": {
     "margins_pt": {
-      "bottom": 50.0,
+      "bottom": 40.0,
       "left": 50.0,
       "right": 50.0,
-      "top": 50.0
+      "top": 40.0
     },
-    "size": "a4"
+    "size": "letter"
   },
   "skills": {
     "label_bold": true,
-    "label_suffix": ":",
-    "separator": " | "
+    "label_suffix": " -",
+    "separator": ", "
   },
   "spacing": {
     "entry_gap_pt": 3.0,

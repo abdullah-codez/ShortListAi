@@ -190,7 +190,18 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Improved the onboarding wizard using GraphQL, cutting latency by 30%"
+                    "text": "Improved the onboarding wizard ("
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "write-up",
+                    "url": "https://example.com/notes"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "), cutting latency by 30%"
                   }
                 ]
               },

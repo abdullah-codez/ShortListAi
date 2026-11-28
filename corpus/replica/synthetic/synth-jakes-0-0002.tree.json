@@ -268,63 +268,18 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Profiled an internal search tool using TypeScript, reducing errors by half"
-                  }
-                ]
-              },
-              {
-                "children": [],
-                "evidence": [],
-                "fields": {},
-                "hidden": false,
-                "id": "s3.e1.b2",
-                "items": [],
-                "kind": "bullet",
-                "origin": "upload",
-                "pinned": false,
-                "runs": [
-                  {
-                    "bold": false,
-                    "italic": false,
-                    "text": "Reduced the mobile checkout flow in "
-                  },
-                  {
-                    "bold": true,
-                    "italic": false,
-                    "text": "React"
+                    "text": "Shipped the deployment pipeline ("
                   },
                   {
                     "bold": false,
                     "italic": false,
-                    "text": ", reducing errors by half"
-                  }
-                ]
-              },
-              {
-                "children": [],
-                "evidence": [],
-                "fields": {},
-                "hidden": false,
-                "id": "s3.e1.b3",
-                "items": [],
-                "kind": "bullet",
-                "origin": "upload",
-                "pinned": false,
-                "runs": [
-                  {
-                    "bold": false,
-                    "italic": false,
-                    "text": "Led an internal search tool in "
-                  },
-                  {
-                    "bold": true,
-                    "italic": false,
-                    "text": "React"
+                    "text": "write-up",
+                    "url": "https://example.com/notes"
                   },
                   {
                     "bold": false,
                     "italic": false,
-                    "text": ", saving 6 hours a week"
+                    "text": "), for 12 internal teams"
                   }
                 ]
               }
@@ -332,13 +287,14 @@
             "evidence": [],
             "fields": {
               "dates": "Sep. 2019 – Present",
-              "title": "Driftwood"
+              "title": "Driftwood",
+              "url": "https://example.com/project"
             },
             "hidden": false,
             "id": "s3.e1",
             "items": [
-              "Redis",
-              "Go",
+              "PostgreSQL",
+              "Kafka",
               "AWS"
             ],
             "kind": "entry",
@@ -371,10 +327,10 @@
             "hidden": false,
             "id": "s4.r1",
             "items": [
-              "React",
-              "Python",
-              "Linux",
-              "Kubernetes"
+              "PostgreSQL",
+              "TypeScript",
+              "Redis",
+              "AWS"
             ],
             "kind": "skills_row",
             "origin": "upload",
@@ -390,48 +346,10 @@
             "hidden": false,
             "id": "s4.r2",
             "items": [
-              "Rust",
-              "Terraform",
-              "Linux",
-              "AWS"
-            ],
-            "kind": "skills_row",
-            "origin": "upload",
-            "pinned": false,
-            "runs": []
-          },
-          {
-            "children": [],
-            "evidence": [],
-            "fields": {
-              "label": "Tools"
-            },
-            "hidden": false,
-            "id": "s4.r3",
-            "items": [
-              "Docker",
-              "AWS",
-              "Kubernetes",
-              "Kafka"
-            ],
-            "kind": "skills_row",
-            "origin": "upload",
-            "pinned": false,
-            "runs": []
-          },
-          {
-            "children": [],
-            "evidence": [],
-            "fields": {
-              "label": "Cloud"
-            },
-            "hidden": false,
-            "id": "s4.r4",
-            "items": [
-              "Terraform",
-              "TypeScript",
               "React",
-              "FastAPI"
+              "PostgreSQL",
+              "Go",
+              "AWS"
             ],
             "kind": "skills_row",
             "origin": "upload",

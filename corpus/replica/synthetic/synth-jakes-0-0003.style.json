@@ -3,14 +3,14 @@
   "adapter_params": {},
   "bullets": {
     "bold_keywords": false,
-    "glyph": "▪",
+    "glyph": "•",
     "indent_pt": 10.0,
     "item_sep_pt": 0.0
   },
   "colors": {
-    "heading": "#000000",
-    "link": "#000000",
-    "rule": "#000000",
+    "heading": "#1f3a5f",
+    "link": "#1f5fa8",
+    "rule": "#1f3a5f",
     "text": "#000000"
   },
   "entry_rows": [
@@ -56,32 +56,32 @@
     }
   ],
   "fonts": {
-    "base_size_pt": 9.963,
+    "base_size_pt": 10.909,
     "body": {
-      "family": "source-sans-3",
+      "family": "liberation-sans",
       "match": "chosen"
     },
     "heading": {
-      "family": "source-sans-3",
+      "family": "liberation-sans",
       "match": "chosen"
     },
-    "heading_size_pt": 13.0,
+    "heading_size_pt": 11.955,
     "name": {
-      "family": "source-sans-3",
+      "family": "liberation-sans",
       "match": "chosen"
     },
-    "name_size_pt": 24.787
+    "name_size_pt": 22.0
   },
   "header": {
-    "align": "left",
-    "contact_lines": 1,
+    "align": "center",
+    "contact_lines": 2,
     "contact_separator": " | ",
     "name_bold": true,
     "name_smallcaps": false
   },
   "heading": {
-    "bold": false,
-    "case": "as_is",
+    "bold": true,
+    "case": "upper",
     "rule": "below",
     "rule_weight_pt": 0.4,
     "space_after_pt": 3.0,
@@ -89,21 +89,21 @@
   },
   "links": {
     "show_protocol": false,
-    "style": "underline"
+    "style": "colored"
   },
   "page": {
     "margins_pt": {
-      "bottom": 54.0,
+      "bottom": 45.0,
       "left": 45.0,
       "right": 45.0,
-      "top": 54.0
+      "top": 45.0
     },
-    "size": "letter"
+    "size": "a4"
   },
   "skills": {
     "label_bold": true,
-    "label_suffix": " -",
-    "separator": " | "
+    "label_suffix": ":",
+    "separator": ", "
   },
   "spacing": {
     "entry_gap_pt": 3.0,

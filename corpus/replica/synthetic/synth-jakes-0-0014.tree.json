@@ -376,7 +376,43 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Profiled the onboarding wizard using Go, cutting latency by 30%"
+                    "text": "Wrote a billing service using AWS, cutting latency by 30%"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Automated a caching layer using PostgreSQL, reducing errors by half"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b3",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Reduced the mobile checkout flow using TypeScript, cutting latency by 30%"
                   }
                 ]
               }
@@ -384,13 +420,14 @@
             "evidence": [],
             "fields": {
               "dates": "June 2020 – Present",
-              "title": "Lanternfish"
+              "title": "Lanternfish",
+              "url": "https://example.com/project"
             },
             "hidden": false,
             "id": "s3.e1",
             "items": [
-              "Go",
-              "Kafka",
+              "Redis",
+              "Java",
               "TypeScript"
             ],
             "kind": "entry",
@@ -414,22 +451,22 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Shipped a caching layer using Java, for 12 internal teams"
+                    "text": "Improved a billing service using AWS, reducing errors by half"
                   }
                 ]
               }
             ],
             "evidence": [],
             "fields": {
-              "dates": "Apr. 2015 – Dec. 2016",
-              "title": "Tidepool"
+              "dates": "Feb. 2018 – Mar. 2021",
+              "title": "Copperleaf"
             },
             "hidden": false,
             "id": "s3.e2",
             "items": [
-              "Rust",
-              "Docker",
-              "Python"
+              "Python",
+              "FastAPI",
+              "Linux"
             ],
             "kind": "entry",
             "origin": "upload",
@@ -453,84 +490,13 @@
       {
         "children": [
           {
-            "children": [
-              {
-                "children": [],
-                "evidence": [],
-                "fields": {},
-                "hidden": false,
-                "id": "s4.e1.b1",
-                "items": [],
-                "kind": "bullet",
-                "origin": "upload",
-                "pinned": false,
-                "runs": [
-                  {
-                    "bold": false,
-                    "italic": false,
-                    "text": "Improved a billing service using AWS, reducing errors by half"
-                  }
-                ]
-              }
-            ],
-            "evidence": [],
-            "fields": {
-              "dates": "Sep. 2013 – July 2014",
-              "location": "Georgetown, TX",
-              "org": "Lakeside State University Coding Club",
-              "title": "Chapter President"
-            },
-            "hidden": false,
-            "id": "s4.e1",
-            "items": [],
-            "kind": "entry",
-            "origin": "upload",
-            "pinned": false,
-            "runs": []
-          }
-        ],
-        "evidence": [],
-        "fields": {
-          "title": "Leadership",
-          "type": "leadership"
-        },
-        "hidden": false,
-        "id": "s4",
-        "items": [],
-        "kind": "section",
-        "origin": "upload",
-        "pinned": false,
-        "runs": []
-      },
-      {
-        "children": [
-          {
             "children": [],
             "evidence": [],
             "fields": {
               "label": "Languages"
             },
             "hidden": false,
-            "id": "s5.r1",
-            "items": [
-              "Kubernetes",
-              "Redis",
-              "FastAPI",
-              "Kafka"
-            ],
-            "kind": "skills_row",
-            "origin": "upload",
-            "pinned": false,
-            "runs": []
-          },
-          {
-            "children": [],
-            "evidence": [],
-            "fields": {
-              "label": "Frameworks"
-            },
-            "hidden": false,
-            "id": "s5.r2",
+            "id": "s4.r1",
             "items": [
               "Docker",
               "Kubernetes",
@@ -546,10 +512,10 @@
             "children": [],
             "evidence": [],
             "fields": {
-              "label": "Tools"
+              "label": "Frameworks"
             },
             "hidden": false,
-            "id": "s5.r3",
+            "id": "s4.r2",
             "items": [
               "FastAPI",
               "Rust",
@@ -565,10 +531,10 @@
             "children": [],
             "evidence": [],
             "fields": {
-              "label": "Cloud"
+              "label": "Tools"
             },
             "hidden": false,
-            "id": "s5.r4",
+            "id": "s4.r3",
             "items": [
               "Python",
               "Kubernetes",
@@ -587,7 +553,7 @@
           "type": "skills"
         },
         "hidden": false,
-        "id": "s5",
+        "id": "s4",
         "items": [],
         "kind": "section",
         "origin": "upload",

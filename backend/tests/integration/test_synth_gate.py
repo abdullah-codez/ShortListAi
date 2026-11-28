@@ -130,8 +130,8 @@ def test_company_first_rows_are_recovered(tectonic_bin: str) -> None:
     entry = tree.root.children[2].children[0]
     truth = data["root"]["children"][2]["children"][0]["fields"]
     assert {k: entry.fields[k] for k in truth} == truth
-    rows = got_style.adapter_params["entry_rows"]["experience"]  # type: ignore[index]
-    assert [r["left"]["fields"] for r in rows] == [["org"], ["title"]]  # type: ignore[index]
+    params: Any = got_style.adapter_params
+    assert [r["left"]["fields"] for r in params["entry_rows"]["experience"]] == [["org"], ["title"]]
 
 
 @pytest.mark.parametrize(

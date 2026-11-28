@@ -123,6 +123,7 @@ class _Ctx:
     left: float
     right: float
     used: set[int] = field(default_factory=set)
+    chars: dict[int, list[Any]] = field(default_factory=dict)  # page -> its glyphs
 
 
 def _rules(graphics: list[Graphic], page_width: float) -> list[Graphic]:
@@ -147,7 +148,7 @@ def extract(model: PageModel) -> tuple[ContentTree, StyleSpec]:
     else:
         left, right = min(line.x0 for _, line in lines), max(line.x1 for _, line in lines)
     ctx = _Ctx(lines, rules, [(p.number, link) for p in model.pages for link in p.links],
-               left, right)  # fmt: skip
+               left, right, chars={p.number: p.chars for p in model.pages})  # fmt: skip
     body = _body_style(lines)
     headings = _headings(ctx, body)
     if not headings:
@@ -515,7 +516,8 @@ def _runs(
     for s in spans:
         gap = prev is not None and s.x0 - prev.x1 > WORD_GAP_EM * s.size
         lead = " " if gap or (lead_space and not runs) else ""
-        for k, (text, url) in enumerate(_link_pieces(s, links)):
+        glyphs = _glyphs(ctx, page, line, s) if links else []
+        for k, (text, url) in enumerate(_link_pieces(s, links, glyphs)):
             run: dict[str, Any] = {"text": (lead if k == 0 else "") + text}
             if s.bold:
                 run["bold"] = True
@@ -528,43 +530,57 @@ def _runs(
     return runs
 
 
-def _link_pieces(span: Span, links: list[Any]) -> list[tuple[str, str | None]]:
-    """The span's text cut at link edges (by each character's estimated x), with each piece's
-    link. A cut snaps to the nearest space so words stay whole."""
+def _glyphs(ctx: _Ctx, page: int, line: Line, span: Span) -> list[Any]:
+    """The span's glyphs, left to right (their text is the span's text without its spaces)."""
+    return sorted(
+        (c for c in ctx.chars.get(page, [])
+         if c.text.strip() and span.x0 - 0.5 <= c.x0 and c.x1 <= span.x1 + 0.5
+         and abs(c.baseline - line.baseline) < 0.5 * span.size),
+        key=lambda c: c.x0,
+    )  # fmt: skip
+
+
+def _link_pieces(span: Span, links: list[Any], glyphs: list[Any]) -> list[tuple[str, str | None]]:
+    """The span's text cut at link edges, each piece with its link, by the real glyph positions.
+    A space belongs to a link only when the glyphs on both sides do."""
     inside = [lk for lk in links if lk.x0 < span.x1 and span.x0 < lk.x1]
     if not inside:
         return [(span.text, None)]
-    per = (span.x1 - span.x0) / max(len(span.text), 1)
-    owner: list[str | None] = []
-    for k in range(len(span.text)):
-        middle = span.x0 + (k + 0.5) * per
-        owner.append(next((str(lk.uri) for lk in inside if lk.x0 <= middle <= lk.x1), None))
+
+    def link_at(glyph: Any) -> str | None:
+        middle = (glyph.x0 + glyph.x1) / 2
+        return next((str(lk.uri) for lk in inside if lk.x0 <= middle <= lk.x1), None)
+
+    owners: list[str | None] = []
+    queue = [(g, len(g.text)) for g in glyphs]
+    k = 0
+    left = 0
+    for ch in span.text:
+        if ch == " ":
+            owners.append("SPACE")
+            continue
+        if k < len(queue):
+            owners.append(link_at(queue[k][0]))
+            left += 1
+            if left >= queue[k][1]:
+                k, left = k + 1, 0
+        else:
+            owners.append(None)
+    resolved: list[str | None] = []
+    for i, owner in enumerate(owners):
+        if owner == "SPACE":
+            before = next((o for o in reversed(owners[:i]) if o != "SPACE"), None)
+            after = next((o for o in owners[i + 1 :] if o != "SPACE"), None)
+            resolved.append(before if before == after else None)
+        else:
+            resolved.append(owner)
     pieces: list[tuple[str, str | None]] = []
-    for ch, url in zip(span.text, owner, strict=True):
+    for ch, url in zip(span.text, resolved, strict=True):
         if pieces and pieces[-1][1] == url:
             pieces[-1] = (pieces[-1][0] + ch, url)
         else:
             pieces.append((ch, url))
-    # a space at a link's edge belongs to the plain text around it
-    tidy: list[tuple[str, str | None]] = []
-    for text, url in pieces:
-        if url and text != text.strip():
-            lead = text[: len(text) - len(text.lstrip())]
-            trail = text[len(text.rstrip()) :]
-            if lead:
-                tidy.append((lead, None))
-            tidy.append((text.strip(), url))
-            if trail:
-                tidy.append((trail, None))
-        else:
-            tidy.append((text, url))
-    merged: list[tuple[str, str | None]] = []
-    for text, url in tidy:
-        if merged and merged[-1][1] == url:
-            merged[-1] = (merged[-1][0] + text, url)
-        elif text:
-            merged.append((text, url))
-    return merged
+    return pieces
 
 
 def _merge(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -656,6 +672,8 @@ def _entries(
         k = entry["_rows"]
         if layout == "project":
             _fill(entry, ["title", "items"], left, True)
+            sep = next((j for j, sp in enumerate(left) if sp.text.strip() in SEPARATORS), None)
+            _title_link(ctx, page, entry, left[:sep] if sep is not None else left)
             if right:
                 entry["fields"]["dates"] = _join(right)
         else:
@@ -665,6 +683,8 @@ def _entries(
             if lf in entry["fields"] or (right and rf in entry["fields"]):
                 raise NotJakes(f"line {i}: an entry row repeats a field")
             entry["fields"][lf] = _join(left)
+            if lf == "title":
+                _title_link(ctx, page, entry, left)
             if right:
                 entry["fields"][rf] = _join(right)
             if len(order) < k + 1:
@@ -681,6 +701,12 @@ def _entries(
             {"left": {"fields": [lf]}, "right": {"fields": [rf]}} for lf, rf in order
         ]
     return entries
+
+
+def _title_link(ctx: _Ctx, page: int, entry: dict[str, Any], spans: list[Span]) -> None:
+    """A link over the title spans is the entry's `url` (the renderer links the title)."""
+    if spans and (url := _link_in(ctx, page, spans[0].x0, spans[-1].x1, spans[0])):
+        entry["fields"]["url"] = url
 
 
 def _fill(entry: dict[str, Any], names: list[str], spans: list[Span], project: bool) -> None:

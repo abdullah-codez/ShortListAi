@@ -122,9 +122,13 @@ def _dates(rng: random.Random, *, present: bool = True) -> str:
 def _bullet(rng: random.Random, node_id: str) -> dict[str, Any]:
     verb, obj, result = rng.choice(VERBS), rng.choice(OBJECTS), rng.choice(RESULTS)
     tech = rng.choice(TECH)
-    if rng.random() < 0.3:  # a bold keyword, as many resumes have
+    roll = rng.random()
+    if roll < 0.3:  # a bold keyword, as many resumes have
         runs = [{"text": f"{verb} {obj} in "}, {"text": tech, "bold": True},
                 {"text": f", {result}"}]  # fmt: skip
+    elif roll < 0.4:  # a link inside the bullet
+        runs = [{"text": f"{verb} {obj} ("}, {"text": "write-up", "url": "https://example.com/notes"},
+                {"text": f"), {result}"}]  # fmt: skip
     else:
         runs = [{"text": f"{verb} {obj} using {tech}, {result}"}]
     return {"id": node_id, "kind": "bullet", "runs": runs}
@@ -180,8 +184,10 @@ def tree(rng: random.Random) -> dict[str, Any]:
     if rng.random() < 0.7:
         s = section("projects", "Projects")
         for k in range(1, rng.randint(1, 2) + 1):
-            e = {"id": f"{s['id']}.e{k}", "kind": "entry",
-                 "fields": {"title": rng.choice(PROJECTS), "dates": _dates(rng)},
+            fields = {"title": rng.choice(PROJECTS), "dates": _dates(rng)}
+            if rng.random() < 0.4:  # a linked project title
+                fields["url"] = "https://example.com/project"
+            e = {"id": f"{s['id']}.e{k}", "kind": "entry", "fields": fields,
                  "items": rng.sample(TECH, 3)}  # fmt: skip
             count = rng.randint(1, 3)
             e["children"] = [_bullet(rng, f"{e['id']}.b{b}") for b in range(1, count + 1)]

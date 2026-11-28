@@ -396,7 +396,18 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Designed a billing service using Kubernetes, saving 6 hours a week"
+                    "text": "Designed a billing service ("
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "write-up",
+                    "url": "https://example.com/notes"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "), saving 6 hours a week"
                   }
                 ]
               }
@@ -486,73 +497,18 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Documented a billing service in "
-                  },
-                  {
-                    "bold": true,
-                    "italic": false,
-                    "text": "PostgreSQL"
+                    "text": "Wrote the deployment pipeline ("
                   },
                   {
                     "bold": false,
                     "italic": false,
-                    "text": ", with zero downtime"
-                  }
-                ]
-              },
-              {
-                "children": [],
-                "evidence": [],
-                "fields": {},
-                "hidden": false,
-                "id": "s4.e2.b2",
-                "items": [],
-                "kind": "bullet",
-                "origin": "upload",
-                "pinned": false,
-                "runs": [
-                  {
-                    "bold": false,
-                    "italic": false,
-                    "text": "Profiled integration tests in "
-                  },
-                  {
-                    "bold": true,
-                    "italic": false,
-                    "text": "Terraform"
+                    "text": "write-up",
+                    "url": "https://example.com/notes"
                   },
                   {
                     "bold": false,
                     "italic": false,
-                    "text": ", cutting latency by 30%"
-                  }
-                ]
-              },
-              {
-                "children": [],
-                "evidence": [],
-                "fields": {},
-                "hidden": false,
-                "id": "s4.e2.b3",
-                "items": [],
-                "kind": "bullet",
-                "origin": "upload",
-                "pinned": false,
-                "runs": [
-                  {
-                    "bold": false,
-                    "italic": false,
-                    "text": "Designed a data ingestion job in "
-                  },
-                  {
-                    "bold": true,
-                    "italic": false,
-                    "text": "Kubernetes"
-                  },
-                  {
-                    "bold": false,
-                    "italic": false,
-                    "text": ", with zero downtime"
+                    "text": "), saving 6 hours a week"
                   }
                 ]
               }
@@ -560,13 +516,14 @@
             "evidence": [],
             "fields": {
               "dates": "Oct. 2015 – Present",
-              "title": "Driftwood"
+              "title": "Driftwood",
+              "url": "https://example.com/project"
             },
             "hidden": false,
             "id": "s4.e2",
             "items": [
-              "Python",
-              "Go",
+              "TypeScript",
+              "Rust",
               "AWS"
             ],
             "kind": "entry",
@@ -591,70 +548,18 @@
       {
         "children": [
           {
-            "children": [
-              {
-                "children": [],
-                "evidence": [],
-                "fields": {},
-                "hidden": false,
-                "id": "s5.e1.b1",
-                "items": [],
-                "kind": "bullet",
-                "origin": "upload",
-                "pinned": false,
-                "runs": [
-                  {
-                    "bold": false,
-                    "italic": false,
-                    "text": "Shipped the deployment pipeline using Kubernetes, reducing errors by half"
-                  }
-                ]
-              }
-            ],
-            "evidence": [],
-            "fields": {
-              "dates": "Aug. 2020 – May 2023",
-              "location": "Madison, WI",
-              "org": "Eastfield Community College Coding Club",
-              "title": "Chapter President"
-            },
-            "hidden": false,
-            "id": "s5.e1",
-            "items": [],
-            "kind": "entry",
-            "origin": "upload",
-            "pinned": false,
-            "runs": []
-          }
-        ],
-        "evidence": [],
-        "fields": {
-          "title": "Leadership",
-          "type": "leadership"
-        },
-        "hidden": false,
-        "id": "s5",
-        "items": [],
-        "kind": "section",
-        "origin": "upload",
-        "pinned": false,
-        "runs": []
-      },
-      {
-        "children": [
-          {
             "children": [],
             "evidence": [],
             "fields": {
               "label": "Languages"
             },
             "hidden": false,
-            "id": "s6.r1",
+            "id": "s5.r1",
             "items": [
+              "GraphQL",
+              "Linux",
               "PostgreSQL",
-              "Redis",
-              "AWS",
-              "Python"
+              "Redis"
             ],
             "kind": "skills_row",
             "origin": "upload",
@@ -668,12 +573,12 @@
               "label": "Frameworks"
             },
             "hidden": false,
-            "id": "s6.r2",
+            "id": "s5.r2",
             "items": [
-              "FastAPI",
               "Python",
-              "Rust",
-              "PostgreSQL"
+              "TypeScript",
+              "FastAPI",
+              "Redis"
             ],
             "kind": "skills_row",
             "origin": "upload",
@@ -687,12 +592,12 @@
               "label": "Tools"
             },
             "hidden": false,
-            "id": "s6.r3",
+            "id": "s5.r3",
             "items": [
+              "AWS",
+              "Linux",
               "Rust",
-              "Go",
-              "GraphQL",
-              "AWS"
+              "Terraform"
             ],
             "kind": "skills_row",
             "origin": "upload",
@@ -706,7 +611,7 @@
           "type": "skills"
         },
         "hidden": false,
-        "id": "s6",
+        "id": "s5",
         "items": [],
         "kind": "section",
         "origin": "upload",

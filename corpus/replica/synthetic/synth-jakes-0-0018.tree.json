@@ -360,17 +360,7 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Improved an internal search tool in "
-                  },
-                  {
-                    "bold": true,
-                    "italic": false,
-                    "text": "PostgreSQL"
-                  },
-                  {
-                    "bold": false,
-                    "italic": false,
-                    "text": ", saving 6 hours a week"
+                    "text": "Migrated an internal search tool using Kubernetes, cutting latency by 30%"
                   }
                 ]
               },
@@ -388,17 +378,17 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Built the mobile checkout flow in "
+                    "text": "Reduced a data ingestion job in "
                   },
                   {
                     "bold": true,
                     "italic": false,
-                    "text": "Linux"
+                    "text": "Docker"
                   },
                   {
                     "bold": false,
                     "italic": false,
-                    "text": ", for 12 internal teams"
+                    "text": ", with zero downtime"
                   }
                 ]
               }
@@ -406,14 +396,15 @@
             "evidence": [],
             "fields": {
               "dates": "Dec. 2021 – Dec. 2022",
-              "title": "Lanternfish"
+              "title": "Lanternfish",
+              "url": "https://example.com/project"
             },
             "hidden": false,
             "id": "s3.e1",
             "items": [
-              "Rust",
-              "Go",
-              "GraphQL"
+              "Terraform",
+              "Java",
+              "AWS"
             ],
             "kind": "entry",
             "origin": "upload",
@@ -479,8 +470,8 @@
             ],
             "evidence": [],
             "fields": {
-              "dates": "June 2016 – Dec. 2018",
-              "title": "Nightjar"
+              "dates": "Oct. 2020 – June 2022",
+              "title": "Copperleaf"
             },
             "hidden": false,
             "id": "s3.e2",

@@ -329,7 +329,53 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Profiled integration tests using AWS, reducing errors by half"
+                    "text": "Shipped integration tests using PostgreSQL, with zero downtime"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Improved integration tests in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "AWS"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", used by 4,000 customers"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b3",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Reduced integration tests using Linux, reducing errors by half"
                   }
                 ]
               }
@@ -337,14 +383,15 @@
             "evidence": [],
             "fields": {
               "dates": "Sep. 2022 – Feb. 2023",
-              "title": "Lanternfish"
+              "title": "Lanternfish",
+              "url": "https://example.com/project"
             },
             "hidden": false,
             "id": "s3.e1",
             "items": [
-              "PostgreSQL",
-              "Docker",
-              "Kubernetes"
+              "GraphQL",
+              "Java",
+              "Go"
             ],
             "kind": "entry",
             "origin": "upload",
@@ -376,10 +423,10 @@
             "hidden": false,
             "id": "s4.r1",
             "items": [
-              "PostgreSQL",
-              "Kubernetes",
-              "FastAPI",
-              "Rust"
+              "Go",
+              "Linux",
+              "Kafka",
+              "Java"
             ],
             "kind": "skills_row",
             "origin": "upload",
@@ -395,9 +442,9 @@
             "hidden": false,
             "id": "s4.r2",
             "items": [
-              "AWS",
-              "PostgreSQL",
-              "TypeScript",
+              "Redis",
+              "FastAPI",
+              "Python",
               "Docker"
             ],
             "kind": "skills_row",
@@ -413,6 +460,58 @@
         },
         "hidden": false,
         "id": "s4",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {},
+            "hidden": false,
+            "id": "s5.p1",
+            "items": [],
+            "kind": "paragraph",
+            "origin": "upload",
+            "pinned": false,
+            "runs": [
+              {
+                "bold": false,
+                "italic": false,
+                "text": "Trail running"
+              }
+            ]
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {},
+            "hidden": false,
+            "id": "s5.p2",
+            "items": [],
+            "kind": "paragraph",
+            "origin": "upload",
+            "pinned": false,
+            "runs": [
+              {
+                "bold": false,
+                "italic": false,
+                "text": "Go"
+              }
+            ]
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Interests",
+          "type": "custom"
+        },
+        "hidden": false,
+        "id": "s5",
         "items": [],
         "kind": "section",
         "origin": "upload",

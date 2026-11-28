@@ -155,7 +155,18 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Wrote an internal search tool using Docker, with zero downtime"
+                    "text": "Wrote an internal search tool ("
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "write-up",
+                    "url": "https://example.com/notes"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "), with zero downtime"
                   }
                 ]
               },
@@ -209,7 +220,18 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Wrote integration tests using PostgreSQL, saving 6 hours a week"
+                    "text": "Wrote integration tests ("
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "write-up",
+                    "url": "https://example.com/notes"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "), saving 6 hours a week"
                   }
                 ]
               },
@@ -325,7 +347,7 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Refactored a data ingestion job using TypeScript, saving 6 hours a week"
+                    "text": "Led the reporting dashboard using Linux, cutting latency by 30%"
                   }
                 ]
               },
@@ -343,7 +365,7 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Designed an internal search tool using Python, cutting latency by 30%"
+                    "text": "Migrated a billing service using Docker, cutting latency by 30%"
                   }
                 ]
               },
@@ -361,7 +383,7 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Migrated the onboarding wizard in "
+                    "text": "Wrote the mobile checkout flow in "
                   },
                   {
                     "bold": true,
@@ -371,7 +393,7 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": ", for 12 internal teams"
+                    "text": ", used by 4,000 customers"
                   }
                 ]
               }
@@ -384,9 +406,9 @@
             "hidden": false,
             "id": "s3.e1",
             "items": [
-              "Docker",
-              "Terraform",
-              "Linux"
+              "Rust",
+              "FastAPI",
+              "Terraform"
             ],
             "kind": "entry",
             "origin": "upload",

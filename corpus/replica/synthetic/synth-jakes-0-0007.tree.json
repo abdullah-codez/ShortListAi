@@ -204,7 +204,18 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Migrated the reporting dashboard using AWS, cutting latency by 30%"
+                    "text": "Migrated the reporting dashboard ("
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "write-up",
+                    "url": "https://example.com/notes"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "), cutting latency by 30%"
                   }
                 ]
               },
@@ -274,7 +285,18 @@
                   {
                     "bold": false,
                     "italic": false,
-                    "text": "Shipped the mobile checkout flow using TypeScript, for 12 internal teams"
+                    "text": "Shipped the mobile checkout flow ("
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "write-up",
+                    "url": "https://example.com/notes"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "), for 12 internal teams"
                   }
                 ]
               }

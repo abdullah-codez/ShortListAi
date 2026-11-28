@@ -3,14 +3,14 @@
   "adapter_params": {},
   "bullets": {
     "bold_keywords": false,
-    "glyph": "▪",
+    "glyph": "•",
     "indent_pt": 10.0,
     "item_sep_pt": 0.0
   },
   "colors": {
-    "heading": "#000000",
-    "link": "#000000",
-    "rule": "#000000",
+    "heading": "#1f3a5f",
+    "link": "#1f5fa8",
+    "rule": "#1f3a5f",
     "text": "#000000"
   },
   "entry_rows": [
@@ -58,52 +58,52 @@
   "fonts": {
     "base_size_pt": 10.909,
     "body": {
-      "family": "caladea",
+      "family": "xcharter",
       "match": "chosen"
     },
     "heading": {
-      "family": "caladea",
+      "family": "xcharter",
       "match": "chosen"
     },
-    "heading_size_pt": 13.0,
+    "heading_size_pt": 11.955,
     "name": {
-      "family": "caladea",
+      "family": "xcharter",
       "match": "chosen"
     },
-    "name_size_pt": 20.0
+    "name_size_pt": 22.0
   },
   "header": {
     "align": "center",
-    "contact_lines": 2,
+    "contact_lines": 1,
     "contact_separator": " | ",
     "name_bold": true,
     "name_smallcaps": false
   },
   "heading": {
-    "bold": true,
+    "bold": false,
     "case": "as_is",
-    "rule": "below",
+    "rule": "above",
     "rule_weight_pt": 0.4,
     "space_after_pt": 3.0,
     "space_before_pt": 6.0
   },
   "links": {
     "show_protocol": false,
-    "style": "underline"
+    "style": "colored"
   },
   "page": {
     "margins_pt": {
-      "bottom": 45.0,
-      "left": 45.0,
-      "right": 45.0,
-      "top": 45.0
+      "bottom": 54.0,
+      "left": 40.0,
+      "right": 40.0,
+      "top": 54.0
     },
     "size": "letter"
   },
   "skills": {
     "label_bold": false,
     "label_suffix": ":",
-    "separator": " | "
+    "separator": ", "
   },
   "spacing": {
     "entry_gap_pt": 3.0,
