@@ -6,6 +6,7 @@ intermediate tree is re-validated, so an invalid op raises `InvalidOp` (with its
 nothing is applied. Change records follow DOCUMENT_MODEL.md → Change tracking, D-49 and D-50.
 """
 
+import difflib
 from collections.abc import Callable, Mapping, Sequence
 from typing import cast
 from uuid import UUID
@@ -262,21 +263,49 @@ def _decide_for(changes: list[Change], node_ids: set[str], status: str) -> list[
     ]
 
 
+def _moved(old: list[str], new: list[str]) -> set[str]:
+    """Children whose order changed: the survivors outside the longest common subsequence of the
+    two orders. Inserting or deleting a sibling moves nobody."""
+    kept = set(new)
+    survivors = [c for c in old if c in kept]
+    order = [c for c in new if c in set(survivors)]
+    matcher = difflib.SequenceMatcher(a=survivors, b=order, autojunk=False)
+    stayed = {survivors[b.a + k] for b in matcher.get_matching_blocks() for k in range(b.size)}
+    return set(survivors) - stayed
+
+
 def _edited_nodes(old: ContentTree, new: ContentTree) -> set[str]:
-    """Ids of `old`'s nodes that `new` drops, edits (own fields), re-parents or moves."""
+    """Ids of `old`'s nodes that `new` drops, edits (own fields, not provenance), re-parents or
+    moves among their siblings."""
     before, after = index(old), index(new)
     edited: set[str] = set()
+    own = {"children", "origin"}
     for node_id, node in before.nodes.items():
         other = after.nodes.get(node_id)
         if (
             other is None
             or before.parent[node_id] != after.parent.get(node_id)
-            or node.model_dump(exclude={"children"}) != other.model_dump(exclude={"children"})
+            or node.model_dump(exclude=own) != other.model_dump(exclude=own)
         ):
             edited.add(node_id)
-        elif [c.id for c in node.children] != [c.id for c in other.children]:
-            edited.update(c.id for c in node.children)  # a reorder edits the moved children
+        elif (old_ids := [c.id for c in node.children]) != (
+            new_ids := [c.id for c in other.children]
+        ):
+            edited |= _moved(old_ids, new_ids)
     return edited
+
+
+def _stale_moves(changes: list[Change], new: ContentTree) -> set[str]:
+    """Nodes of pending moves whose `before` sibling is gone: a reject could no longer restore
+    their place, so the user's edit settles them."""
+    nodes = index(new).nodes
+    out: set[str] = set()
+    for c in changes:
+        if c.status == "pending" and c.op == "move" and c.node_id and isinstance(c.before, dict):
+            after_id = c.before.get("after_id")
+            if isinstance(after_id, str) and after_id not in nodes:
+                out.add(c.node_id)
+    return out
 
 
 def _reject(tree: ContentTree, change: Change) -> ContentTree:
@@ -395,7 +424,8 @@ def _apply_studio(
         new_tree, style = parse_tex(op.tex, version)
         # DOCUMENT_MODEL.md → Change tracking: only a change whose node the user edited is
         # accepted; re-saving the code unchanged leaves every change pending.
-        changes = _decide_for(changes, _edited_nodes(tree, new_tree), "accepted")
+        edited = _edited_nodes(tree, new_tree) | _stale_moves(changes, new_tree)
+        changes = _decide_for(changes, edited, "accepted")
         tree = new_tree
     elif isinstance(op, ChangeDecisionOp):
         decided = next(c for c in changes if c.op_id == op.op_id)

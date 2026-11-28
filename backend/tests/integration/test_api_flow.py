@@ -318,3 +318,28 @@ def test_a_late_commit_with_a_lower_seq_is_still_delivered(env: Any) -> None:
             return [e["seq"] for e in await _events(c, alice, sub, storage)]
 
     assert _run(scenario()) == [50]
+
+
+def test_a_chunked_oversized_body_is_413_too(env: Any) -> None:
+    client, _settings, _storage, (alice, _bob) = env
+
+    def chunks() -> Any:
+        for _ in range(7):
+            yield b"0" * 2**20
+
+    response = client.post("/v1/resumes", content=chunks(), headers={
+        **_token(alice), "Content-Type": "multipart/form-data; boundary=x"})  # fmt: skip
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "file_too_large"
+
+
+def test_a_non_json_websocket_frame_gets_an_error_and_the_socket_stays_open(env: Any) -> None:
+    client, _settings, _storage, (alice, _bob) = env
+    token = _token(alice)["Authorization"].removeprefix("Bearer ")
+    with client.websocket_connect(f"/v1/ws?token={token}") as ws:
+        ws.send_text("not json")
+        assert ws.receive_json()["type"] == "error"
+        ws.send_bytes(b"\x00")
+        assert ws.receive_json()["type"] == "error"
+        ws.send_json({"type": "subscribe"})
+        assert ws.receive_json()["error"]["code"] == "invalid_input"

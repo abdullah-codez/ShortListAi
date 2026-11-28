@@ -82,14 +82,16 @@ backend/src/shortlist/
   llm/         port.py (ModelPort), deepseek.py, profiles.py, prompts.py (loader), budget.py, cost.py, tracing.py
   rules/       linter.py, rulebook.py (from WRITING_RULES.md), canon.py (canonical spellings)
   store/       db.py, repos/*.py, storage.py, migrate.py, queue.py
-  api/         app.py, auth.py, routes/{resumes,runs,documents,profile,health}.py, ws.py, export_schema.py
+  api/         app.py, auth.py, deps.py, errors.py, services.py, schemas.py, export_schema.py,
+               routes/{misc,resumes,documents,ws}.py (more routes arrive with their milestones)
+  rendering.py render a version and queue its compile (shared by api and worker)
   worker.py    job loop for ingest + tailor
 backend/prompts/   <name>.v<N>.md (+ <name>.schema.json generated from Pydantic)
 backend/fonts/     font files + fonts.yaml (family → files, licence, metric-compatible-with)
 backend/evals/     replica.py, tailor.py, baselines/, reports/
 ```
 
-**Dependency direction:** `api` → `store`, `docmodel`, `adapters` (D-34: synchronous render/parse for the code pane). `worker` → `tailor` → `llm`, `replica`, `docmodel`, `rules`, `store`. `replica` → `adapters` → `docmodel`. `rules` → `docmodel` (D-43). `docmodel` imports nothing from the project. `compile` imports only `docmodel` types, plus `store` for its job loop and output upload. `shortlist.config` and `shortlist.logs` may be imported by anything except `docmodel`. Nothing imports `api` or `worker`. Enforce this with `import-linter` (M0-T1; the contracts are in `backend/pyproject.toml`). Where a lower layer needs a higher one (e.g. `replica` calibration needs compiles, `replica` roles need a model), the caller (the ingest graph) injects it through a protocol; the lower layer doesn't import it.
+**Dependency direction:** `api` → `store`, `docmodel`, `adapters` (D-34: synchronous render/parse for the code pane). `worker` → `tailor` → `llm`, `replica`, `docmodel`, `rules`, `store`. `replica` → `adapters` → `docmodel`. `rules` → `docmodel` (D-43). `rendering` → `adapters`, `docmodel`, `store`; `api` and `worker` import it, so the worker never imports `api`. Tiering lives in `replica/tiering.py`. `docmodel` imports nothing from the project. `compile` imports only `docmodel` types, plus `store` for its job loop and output upload. `shortlist.config` and `shortlist.logs` may be imported by anything except `docmodel`. Nothing imports `api` or `worker`. Enforce this with `import-linter` (M0-T1; the contracts are in `backend/pyproject.toml`). Where a lower layer needs a higher one (e.g. `replica` calibration needs compiles, `replica` roles need a model), the caller (the ingest graph) injects it through a protocol; the lower layer doesn't import it.
 
 **Local Postgres** is plain Postgres 16 (`infra/docker-compose.yml`) with a dev-only Supabase Auth shim mounted as an init script (D-35). The same shim is applied in CI.
 

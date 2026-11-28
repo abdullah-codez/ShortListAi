@@ -13,6 +13,7 @@ that window (D-61).
 
 import asyncio
 import contextlib
+import json
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -121,12 +122,14 @@ async def websocket(ws: WebSocket, token: str = "") -> None:
             if time.time() >= expires:  # the token ran out: the client reconnects with a new one
                 await ws.close(code=CLOSE_UNAUTHENTICATED)
                 return
-            message: Any = None
+            frame: Any = None
             with contextlib.suppress(TimeoutError):
-                message = await asyncio.wait_for(ws.receive_json(), timeout=POLL_S)
-            if message is not None:
-                try:
-                    sub = _subscription(message)
+                frame = await asyncio.wait_for(ws.receive(), timeout=POLL_S)
+            if frame is not None and frame["type"] == "websocket.disconnect":
+                return
+            if frame is not None:
+                try:  # a non-JSON or binary frame gets an error frame too (API.md)
+                    sub = _subscription(json.loads(frame.get("text") or "null"))
                 except (ValueError, TypeError, KeyError) as exc:
                     error = {"code": "invalid_input", "message": str(exc)}
                     if not await safe_send(ws, {"type": "error", "error": error}):

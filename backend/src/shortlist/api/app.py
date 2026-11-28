@@ -38,8 +38,12 @@ def spawn(app: FastAPI, coro: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
     return task
 
 
-class _TooLarge(Exception):
-    pass
+class _TooLarge(StarletteHTTPException):
+    """An HTTPException so FastAPI's body parsing re-raises it (any other error there would
+    become a 400); `http_error` maps it to 413 `file_too_large`."""
+
+    def __init__(self) -> None:
+        super().__init__(413, "the request is too large")
 
 
 class BodyLimit:
