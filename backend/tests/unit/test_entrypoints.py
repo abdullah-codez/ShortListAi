@@ -15,8 +15,13 @@ from shortlist.api.export_schema import build_schema, write_schema
 from tests.paths import REPO_ROOT
 
 
-def test_job_worker_exits_cleanly() -> None:
-    assert worker.main() == 0
+def test_job_worker_fails_loudly_without_a_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """M1-T10: the worker runs ingest now, so it needs DATABASE_URL (no implicit default)."""
+    from shortlist.config import Settings
+
+    monkeypatch.setattr(worker, "get_settings", lambda: Settings(_env_file=None, database_url=None))
+    assert worker.HANDLED_KINDS == ("ingest",)
+    assert worker.main([]) == 1
 
 
 def test_api_app_serves_openapi() -> None:

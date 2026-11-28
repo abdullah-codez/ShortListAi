@@ -50,6 +50,7 @@ from shortlist.logs import configure_logging, get_logger
 from shortlist.store.events import add_event
 from shortlist.store.jobs import Job, channel, claim, complete, fail, reap_stale
 from shortlist.store.payloads import CompilePayload
+from shortlist.store.repos import documents
 from shortlist.store.storage import LocalStorage, Storage, StorageError, output_prefix
 
 HANDLED_KINDS = ("compile",)
@@ -176,6 +177,10 @@ async def _fail(
         status = await fail(conn, job, error, retry=retry, scrub=SCRUB)
         if status == "failed" and (target := _target(job)) is not None:
             await _failed_event(conn, target, kind, message, line)
+            await documents.set_compile_result(
+                conn, user_id=target.user_id, document_id=target.document_id,
+                version=target.version, ok=False, error=kind,
+            )  # fmt: skip
     return status
 
 
@@ -248,6 +253,12 @@ async def run_once(
         if not await complete(conn, job, scrub=SCRUB):  # another worker owns it now
             log.warning("compile.lock_lost", **fields)
             return True
+        await documents.set_compile_result(  # a version that isn't stored (tests) is a no-op
+            conn, user_id=payload.user_id, document_id=payload.document_id,
+            version=payload.version, ok=True, pdf_path=f"{result.prefix}/resume.pdf",
+            tex_path=f"{result.prefix}/resume.tex",
+            layout_map=result.layout.model_dump(mode="json"), page_count=result.pages,
+        )  # fmt: skip
         await add_event(
             conn,
             user_id=payload.user_id,

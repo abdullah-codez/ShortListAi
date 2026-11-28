@@ -9,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -34,6 +35,26 @@ class Settings(BaseSettings):
     compile_max_concurrency: int = 2
     storage_backend: Literal["local", "supabase"] = "local"  # supabase lands in M1-T10
     storage_local_dir: Path = REPO_ROOT / ".data" / "storage"  # LocalStorage root (dev/tests)
+    supabase_url: str | None = None
+    supabase_service_role_key: SecretStr | None = None
+    supabase_jwt_secret: SecretStr | None = None  # verifies user tokens (HS256, SECURITY.md)
+    storage_bucket_uploads: str = "uploads"
+    storage_bucket_outputs: str = "outputs"
+    upload_max_mb: float = 5  # SECURITY.md → Uploads
+    uploads_per_hour: int = 10  # SECURITY.md → Rate limits
+    # SECURITY.md: an explicit allow-list, never "*" with credentials (v1 bug S3)
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    def require_jwt_secret(self) -> str:
+        if self.supabase_jwt_secret is None or not self.supabase_jwt_secret.get_secret_value():
+            raise ConfigError("SUPABASE_JWT_SECRET is not set: the API can't verify user tokens")
+        return self.supabase_jwt_secret.get_secret_value()
+
+    def cors_list(self) -> list[str]:
+        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        if "*" in origins:
+            raise ConfigError("CORS_ORIGINS can't contain '*' (credentials are sent)")
+        return origins
 
     def require_database_url(self) -> str:
         """Return DATABASE_URL or fail loudly; there is no implicit localhost default."""
