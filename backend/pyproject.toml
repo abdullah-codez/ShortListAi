@@ -168,9 +168,15 @@ type = "forbidden"
 source_modules = [
     "shortlist.docmodel", "shortlist.adapters", "shortlist.replica", "shortlist.compile",
     "shortlist.tailor", "shortlist.llm", "shortlist.rules", "shortlist.store",
-    "shortlist.config", "shortlist.logs",
+    "shortlist.config", "shortlist.logs", "shortlist.rendering",
 ]
 forbidden_modules = ["shortlist.api", "shortlist.worker", "shortlist.compile.worker"]
+
+[[tool.importlinter.contracts]]
+name = "the job worker never imports the API (ARCHITECTURE.md)"
+type = "forbidden"
+source_modules = ["shortlist.worker"]
+forbidden_modules = ["shortlist.api"]
 
 [[tool.importlinter.contracts]]
 name = "rules imports only docmodel (D-43)"

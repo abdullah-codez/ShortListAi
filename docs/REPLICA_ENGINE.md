@@ -58,7 +58,7 @@ Rules are evaluated in order. Thresholds live in `replica/tiering.py` and are ca
 | **A** | max over Tier A adapters of `fingerprint(page)` ≥ 0.80 |
 | **B** | Otherwise |
 
-**Multi-column test:** cluster the left x of text lines. The page is multi-column if two or more clusters each hold at least 20% of the lines and overlap vertically over at least 30% of the page height. Right-aligned date and location spans are excluded before clustering.
+**Multi-column test:** cluster the left x of text lines. The page is multi-column if two or more clusters each hold at least 20% of the lines and overlap vertically over at least 30% of the page height. Right-aligned date and location spans are excluded before clustering. Left edges within 12 pt chain into one cluster, and two clusters count as columns only when their left edges are at least 25% of the page width apart, so indented bullets are not a column (D-61).
 
 **Jake's fingerprint features** (weights are tuned in M2; the M1-T7 weights favour structure over fonts, so Jake's template in another bundled font still scores ≥ 0.80, D-58):
 

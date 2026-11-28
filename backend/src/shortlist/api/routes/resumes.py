@@ -44,16 +44,21 @@ async def upload(
     if await resumes.uploads_since(conn, user, timedelta(hours=1)) >= settings.uploads_per_hour:
         raise ApiError(429, "rate_limited", "too many uploads this hour; try again later")
     limit = int(settings.upload_max_mb * 2**20)
-    checked = check_upload(await _read_limited(file, limit), limit_bytes=limit)
+    data = await _read_limited(file, limit)
+    checked = await asyncio.to_thread(check_upload, data, limit_bytes=limit)
     resume_id = uuid4()
     path = upload_path(user, resume_id)
     await asyncio.to_thread(storage.put, "uploads", path, checked.data, "application/pdf")
-    async with conn.transaction():
-        await resumes.create(
-            conn, user_id=user, resume_id=resume_id, filename=(file.filename or "resume.pdf")[:200],
-            sha256=checked.sha256, storage_path=path,
-        )  # fmt: skip
-        await jobs.enqueue(conn, "ingest", {"user_id": str(user), "resume_id": str(resume_id)})
+    try:
+        async with conn.transaction():
+            name = (file.filename or "resume.pdf")[:200]
+            await resumes.create(conn, user_id=user, resume_id=resume_id, filename=name,
+                                 sha256=checked.sha256, storage_path=path)  # fmt: skip
+            await jobs.enqueue(conn, "ingest", {"user_id": str(user), "resume_id": str(resume_id)})
+    except BaseException:
+        # Nothing may point at the file now; never leave an unreachable upload behind (PII).
+        await asyncio.to_thread(storage.delete_prefix, "uploads", f"{user}/{resume_id}")
+        raise
     return {"resume_id": str(resume_id), "run_id": str(resume_id)}
 
 

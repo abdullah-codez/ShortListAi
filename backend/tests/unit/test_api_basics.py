@@ -167,6 +167,29 @@ def test_a_websocket_without_a_valid_token_is_closed() -> None:
     from starlette.websockets import WebSocketDisconnect
 
     client = TestClient(create_app(settings()))
-    with pytest.raises(WebSocketDisconnect) as exc, client.websocket_connect("/v1/ws?token=bad"):
-        pass
+    # Accepted, then closed with 4401: a close before accept would reach a browser as 1006.
+    with (
+        client.websocket_connect("/v1/ws?token=bad") as ws,
+        pytest.raises(WebSocketDisconnect) as exc,
+    ):
+        ws.receive_json()
     assert exc.value.code == 4401
+
+
+# ------------------------------------------------------------------ storage backends
+
+
+def test_every_process_gets_a_working_storage_backend(tmp_path: Any) -> None:
+    """The API, the ingest worker and the compile worker share `make_storage` (M1-T10 review)."""
+    from shortlist.compile import worker as compile_worker
+    from shortlist.store.storage import LocalStorage, SupabaseStorage, make_storage
+
+    remote = make_storage(settings(storage_backend="supabase", supabase_url="https://x.example",
+                                   supabase_service_role_key="k"))  # fmt: skip
+    assert isinstance(remote, SupabaseStorage)
+    local = make_storage(settings(storage_local_dir=tmp_path))
+    assert isinstance(local, LocalStorage)
+    assert local.secret != SECRET.encode()  # the dev link key is derived, not the JWT secret
+    assert compile_worker.make_storage is make_storage
+    with pytest.raises(ConfigError):
+        make_storage(settings(storage_backend="supabase"))

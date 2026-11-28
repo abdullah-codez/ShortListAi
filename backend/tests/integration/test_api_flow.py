@@ -178,10 +178,12 @@ def test_websocket_replays_ingest_and_compile_events(env: Any) -> None:
         assert compiled["layout_map"]
 
     async def bobs_view() -> list[Any]:
-        from shortlist.api.routes.ws import _events
+        from shortlist.api.routes.ws import Subscription, _events
 
         async with await AsyncConnection.connect(settings.database_url or "") as c:
-            return await _events(c, bob, {UUID(doc_id)}, {UUID(resume_id)}, 0, storage)
+            subs = [Subscription("document_id", UUID(doc_id), 0),
+                    Subscription("run_id", UUID(resume_id), 0)]  # fmt: skip
+            return [e for sub in subs for e in await _events(c, bob, sub, storage)]
 
     assert _run(bobs_view()) == []  # Bob subscribing to Alice's ids gets nothing
 
@@ -203,3 +205,116 @@ def test_studio_edits_are_rate_limited(env: Any, monkeypatch: pytest.MonkeyPatch
     second = client.put(url, headers=_token(alice), json={"base_version": 1, "tex": tex})
     assert second.status_code == 429
     assert second.json()["error"]["code"] == "rate_limited"
+
+
+def _ready_document(env: Any) -> tuple[str, dict[str, Any]]:
+    client, settings, storage, (alice, _bob) = env
+    resume_id = _upload(client, alice, PDF.read_bytes()).json()["resume_id"]
+    _run(_drain(settings, storage))
+    doc_id = client.get(f"/v1/resumes/{resume_id}", headers=_token(alice)).json()[
+        "base_document_id"
+    ]
+    return doc_id, client.get(f"/v1/documents/{doc_id}", headers=_token(alice)).json()
+
+
+def _first_bullet(node: dict[str, Any]) -> str | None:
+    if node["kind"] == "bullet":
+        return str(node["id"])
+    for child in node.get("children", []):
+        if (found := _first_bullet(child)) is not None:
+            return found
+    return None
+
+
+def _hide(base: int, node_id: str) -> dict[str, Any]:
+    return {"base_version": base, "ops": [{"op": "hide", "node_id": node_id}]}
+
+
+def test_patch_applies_ops_and_rejects_bad_ones(env: Any) -> None:
+    client, _settings, _storage, (alice, bob) = env
+    doc_id, doc = _ready_document(env)
+    bullet = _first_bullet(doc["tree"]["root"])
+    assert bullet is not None
+    url = f"/v1/documents/{doc_id}"
+    ok = client.patch(url, headers=_token(alice), json=_hide(0, bullet))
+    assert ok.json() == {"version": 1}
+    bad = client.patch(url, headers=_token(alice), json=_hide(1, "nope"))
+    assert bad.status_code == 400
+    assert bad.json()["error"]["code"] == "invalid_op"
+    assert bad.json()["error"]["detail"]["index"] == 0
+    ahead = client.patch(url, headers=_token(alice), json=_hide(7, bullet))
+    assert ahead.status_code == 409
+    assert ahead.json()["error"]["detail"] == {"current_version": 1}
+    # Bob can neither read nor change Alice's document.
+    for method, path, body in (
+        ("patch", url, {"base_version": 1, "ops": [{"op": "hide", "node_id": bullet}]}),
+        ("get", f"{url}/latex", None),
+        ("put", f"{url}/latex", {"base_version": 1, "tex": "x"}),
+    ):
+        response = client.request(method, path, headers=_token(bob), json=body)
+        assert response.status_code == 404, (method, path)
+        assert response.json()["error"]["code"] == "not_found"
+
+
+def test_a_latex_parse_error_reports_line_and_column(env: Any) -> None:
+    client, _settings, _storage, (alice, _bob) = env
+    doc_id, _doc = _ready_document(env)
+    tex = client.get(f"/v1/documents/{doc_id}/latex", headers=_token(alice)).json()["tex"]
+    body = {"base_version": 0, "tex": tex.replace(r"\end{document}", "") + "{"}
+    response = client.put(f"/v1/documents/{doc_id}/latex", headers=_token(alice), json=body)
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["code"] == "latex_parse_error"
+    assert set(error["detail"]) == {"line", "col"}
+    assert error["detail"]["line"] >= 1
+
+
+def test_an_oversized_body_is_refused_before_parsing(env: Any) -> None:
+    client, settings, _storage, (alice, _bob) = env
+    big = b"%PDF-1.4\n" + b"0" * (6 * 2**20)
+    response = _upload(client, alice, big)
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "file_too_large"
+    assert not (settings.storage_local_dir / "uploads").exists()
+
+
+def test_unknown_routes_use_the_error_envelope(env: Any) -> None:
+    client, *_ = env
+    response = client.get("/v1/nothing-here")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+
+
+def test_a_dead_ingest_job_fails_the_resume_loudly(env: Any) -> None:
+    client, settings, storage, (alice, _bob) = env
+    resume_id = _upload(client, alice, PDF.read_bytes()).json()["resume_id"]
+    with psycopg.connect(settings.database_url or "", autocommit=True) as conn:
+        conn.execute(
+            "update jobs set status = 'running', attempts = max_attempts, locked_by = 'dead',"
+            " locked_at = now() - interval '1 day' where kind = 'ingest'"
+        )
+    _run(_drain(settings, storage))
+    resume = client.get(f"/v1/resumes/{resume_id}", headers=_token(alice)).json()
+    assert resume["status"] == "failed"
+    assert resume["error"]["code"] == "internal"
+
+
+def test_a_late_commit_with_a_lower_seq_is_still_delivered(env: Any) -> None:
+    from shortlist.api.routes.ws import Subscription, _events
+
+    _client, settings, storage, (alice, _bob) = env
+    run = uuid4()
+
+    async def scenario() -> list[int]:
+        async with await AsyncConnection.connect(settings.database_url or "", autocommit=True) as c:
+            for seq in (100, 50):  # 50 commits after 100 was sent
+                await c.execute(
+                    "insert into run_events (seq, user_id, run_id, type, payload)"
+                    " values (%s, %s, %s, 'stage', '{}')",
+                    (seq, alice, run),
+                )
+            sub = Subscription("run_id", run, 99)
+            sub.sent.add(100)
+            return [e["seq"] for e in await _events(c, alice, sub, storage)]
+
+    assert _run(scenario()) == [50]

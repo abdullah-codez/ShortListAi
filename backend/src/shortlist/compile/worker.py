@@ -51,7 +51,7 @@ from shortlist.store.events import add_event
 from shortlist.store.jobs import Job, channel, claim, complete, fail, reap_stale
 from shortlist.store.payloads import CompilePayload
 from shortlist.store.repos import documents
-from shortlist.store.storage import LocalStorage, Storage, StorageError, output_prefix
+from shortlist.store.storage import Storage, StorageError, make_storage, output_prefix
 
 HANDLED_KINDS = ("compile",)
 MAX_OUTPUT_BYTES = 10 * 1024 * 1024  # SECURITY.md
@@ -189,6 +189,10 @@ async def _reap(conn: AsyncConnection) -> None:
         for job in await reap_stale(conn, "compile", scrub=SCRUB):
             if (target := _target(job)) is not None:
                 await _failed_event(conn, target, "stale", "the compile didn't finish; try again")
+                await documents.set_compile_result(
+                    conn, user_id=target.user_id, document_id=target.document_id,
+                    version=target.version, ok=False, error="stale",
+                )  # fmt: skip
             log.warning("compile.stale_exhausted", job_id=job.id)
 
 
@@ -279,12 +283,6 @@ async def run_once(
         "compile.done", pages=result.pages, ms=int((time.monotonic() - started) * 1000), **fields
     )
     return True
-
-
-def make_storage(settings: Settings) -> Storage:
-    if settings.storage_backend == "local":
-        return LocalStorage(settings.storage_local_dir)
-    raise ConfigError(f"storage backend {settings.storage_backend!r} isn't available yet (M1-T10)")
 
 
 async def serve(settings: Settings, *, once: bool = False) -> None:

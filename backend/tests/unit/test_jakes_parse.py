@@ -247,6 +247,26 @@ def test_replace_tex_studio_op_uses_the_parser() -> None:
     assert node(out.tree, "header").fields["name"] == "Jacob Ryan"
 
 
+def test_replace_tex_accepts_only_changes_to_edited_nodes() -> None:
+    """DOCUMENT_MODEL.md → Change tracking (M1-T10 review): a re-save leaves changes pending."""
+    from shortlist.docmodel.models import Change
+
+    v = version()
+    pending = [
+        Change(op_id=f"op{n}", op="rewrite_bullet", node_id=f"s2.e1.b{n}", before=None,
+               after=None, reason="r")
+        for n in (1, 2)
+    ]  # fmt: skip
+    v = v.model_copy(update={"changes": pending})
+    same = TypeAdapter(StudioOp).validate_python({"op": "replace_tex", "tex": tex_of(v)})
+    out = apply_studio_ops(v, [same], parse_tex=ADAPTER.parse_tex)
+    assert [c.status for c in out.changes] == ["pending", "pending"]
+    edited = tex_of(v).replace("Developed a REST API using FastAPI", "Built a REST API")
+    op = TypeAdapter(StudioOp).validate_python({"op": "replace_tex", "tex": edited})
+    out = apply_studio_ops(v, [op], parse_tex=ADAPTER.parse_tex)
+    assert [c.status for c in out.changes] == ["accepted", "pending"]
+
+
 def test_parse_never_mutates_the_base() -> None:
     v = version()
     before = copy.deepcopy(v.model_dump(mode="json"))

@@ -1,5 +1,7 @@
 """`/v1/documents` (API.md → Documents): read a version, apply studio ops, edit the LaTeX.
-Every mutation makes a new version and queues its compile; a stale `base_version` is 409."""
+Every mutation makes a new version and queues its compile; a `base_version` that isn't the
+latest is 409. `PUT /latex` is the `replace_tex` studio op, so one code path owns change status.
+"""
 
 import asyncio
 from typing import Any
@@ -12,36 +14,53 @@ from shortlist.adapters.jakes.parse import TexParseError
 from shortlist.api.auth import CurrentUser
 from shortlist.api.deps import Db, StorageDep
 from shortlist.api.errors import ApiError
+from shortlist.api.schemas import DocumentPatch
 from shortlist.api.services import adapter_for, queue_compile
 from shortlist.docmodel.apply import apply_studio_ops
-from shortlist.docmodel.models import DocumentVersion, StudioOp
+from shortlist.docmodel.models import DocumentVersion, ReplaceTexOp, StudioOp
+from shortlist.docmodel.tree import walk
 from shortlist.docmodel.validate import InvalidOp
 from shortlist.store.repos import documents
 
 router = APIRouter(prefix="/v1/documents", tags=["documents"])
-TEX_MAX = 500_000
 STUDIO_PER_MINUTE = 120  # SECURITY.md → Uploads: studio mutations 120/minute per user
-
-
-class PatchBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    base_version: int = Field(ge=0)
-    ops: list[StudioOp] = Field(min_length=1, max_length=200)
+MAX_OPS = 200
 
 
 class LatexBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     base_version: int = Field(ge=0)
-    tex: str = Field(min_length=1, max_length=TEX_MAX)
+    tex: str = Field(min_length=1, max_length=200_000)  # ReplaceTexOp's limit
 
 
-async def _current(conn: Any, user: UUID, document_id: UUID, version: int | None = None) -> Any:
+async def _stored(conn: Any, user: UUID, document_id: UUID, version: int | None = None) -> Any:
     stored = await documents.get(conn, user, document_id, version)
     if stored is None:
         raise ApiError(404, "not_found", "no such document or version")
     return stored
+
+
+async def _base(conn: Any, user: UUID, document_id: UUID, base_version: int) -> DocumentVersion:
+    """The latest version, which must be `base_version` (else 409 with the current one)."""
+    latest: DocumentVersion = (await _stored(conn, user, document_id)).version
+    if latest.version != base_version:
+        raise ApiError(409, "version_conflict", "the document changed; reload it",
+                       {"current_version": latest.version})  # fmt: skip
+    return latest
+
+
+def _apply(base: DocumentVersion, ops: list[StudioOp]) -> DocumentVersion:
+    try:
+        return apply_studio_ops(base, ops, parse_tex=adapter_for(base).parse_tex)
+    except InvalidOp as exc:
+        detail: dict[str, Any] = {"reason": exc.reason, "rule": str(exc.rule)}
+        if exc.index is not None:
+            detail["index"] = exc.index
+        raise ApiError(400, "invalid_op", str(exc), detail) from exc
+    except TexParseError as exc:
+        raise ApiError(400, "latex_parse_error", exc.message,
+                       {"line": exc.line, "col": exc.col}) from exc  # fmt: skip
 
 
 async def _save(conn: Any, user: UUID, new: DocumentVersion) -> int:
@@ -61,7 +80,7 @@ async def _save(conn: Any, user: UUID, new: DocumentVersion) -> int:
 async def get_document(
     document_id: UUID, user: CurrentUser, conn: Db, storage: StorageDep, version: int | None = None
 ) -> dict[str, Any]:
-    stored = await _current(conn, user, document_id, version)
+    stored = await _stored(conn, user, document_id, version)
     pdf_url = (
         await asyncio.to_thread(storage.signed_url, "outputs", stored.pdf_path)
         if stored.pdf_path else None
@@ -73,27 +92,19 @@ async def get_document(
 
 @router.patch("/{document_id}")
 async def patch_document(
-    document_id: UUID, body: PatchBody, user: CurrentUser, conn: Db
+    document_id: UUID, body: DocumentPatch, user: CurrentUser, conn: Db
 ) -> dict[str, int]:
-    stored = await _current(conn, user, document_id, body.base_version)
-    base: DocumentVersion = stored.version
-    adapter = adapter_for(base)
-    try:
-        new = apply_studio_ops(base, body.ops, parse_tex=adapter.parse_tex)
-    except InvalidOp as exc:
-        detail = {"index": exc.index, "reason": str(exc.rule)} if exc.index is not None else {}
-        raise ApiError(400, "invalid_op", str(exc), detail) from exc  # type: ignore[arg-type]
-    except TexParseError as exc:
-        raise ApiError(400, "latex_parse_error", exc.message,
-                       {"line": exc.line, "col": exc.col}) from exc  # fmt: skip
-    return {"version": await _save(conn, user, new)}
+    if len(body.ops) > MAX_OPS:
+        raise ApiError(400, "invalid_input", f"at most {MAX_OPS} ops per request")
+    base = await _base(conn, user, document_id, body.base_version)
+    return {"version": await _save(conn, user, _apply(base, list(body.ops)))}
 
 
 @router.get("/{document_id}/latex")
 async def get_latex(
     document_id: UUID, user: CurrentUser, conn: Db, version: int | None = None
 ) -> dict[str, Any]:
-    base: DocumentVersion = (await _current(conn, user, document_id, version)).version
+    base: DocumentVersion = (await _stored(conn, user, document_id, version)).version
     rendered = adapter_for(base).render(base.tree, base.style)
     return {"tex": rendered.tex, "line_map": rendered.line_map}
 
@@ -102,18 +113,12 @@ async def get_latex(
 async def put_latex(
     document_id: UUID, body: LatexBody, user: CurrentUser, conn: Db
 ) -> dict[str, Any]:
-    base: DocumentVersion = (await _current(conn, user, document_id, body.base_version)).version
-    adapter = adapter_for(base)
-    try:
-        parsed = adapter.parse(body.tex, base)
-    except TexParseError as exc:
-        raise ApiError(400, "latex_parse_error", exc.message,
-                       {"line": exc.line, "col": exc.col}) from exc  # fmt: skip
-    new = base.model_copy(update={
-        "version": base.version + 1, "parent_version": base.version, "tree": parsed.tree,
-        "style": parsed.style, "created_by": "studio",
-        "changes": [c.model_copy(update={"status": "accepted"}) if c.status == "pending" else c
-                    for c in base.changes],
-    })  # fmt: skip
-    new = DocumentVersion.model_validate(new.model_dump(mode="json"))
-    return {"version": await _save(conn, user, new), "raw_nodes": parsed.raw_nodes}
+    base = await _base(conn, user, document_id, body.base_version)
+    new = _apply(base, [ReplaceTexOp(op="replace_tex", tex=body.tex)])
+    raw_nodes = sorted(_raw_ids(new) - _raw_ids(base))
+    return {"version": await _save(conn, user, new), "raw_nodes": raw_nodes}
+
+
+def _raw_ids(version: DocumentVersion) -> set[str]:
+    """Ids of `raw` nodes: what the parser couldn't map back to the tree (API.md)."""
+    return {n.id for n in walk(version.tree.root) if n.kind == "raw"}

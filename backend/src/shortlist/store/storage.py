@@ -7,6 +7,7 @@ Paths are always built by the server from ids, never accepted from a client
 
 import hashlib
 import hmac
+import os
 import re
 import shutil
 import time
@@ -15,6 +16,8 @@ from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
 import httpx
+
+from shortlist.config import ConfigError, Settings
 
 Bucket = Literal["uploads", "outputs"]
 _SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]*$")
@@ -57,9 +60,9 @@ class Storage(Protocol):
 class LocalStorage:
     """Files under `root/<bucket>/<path>`, for development and tests."""
 
-    def __init__(self, root: Path, secret: bytes = b"dev-only") -> None:
+    def __init__(self, root: Path, secret: bytes | None = None) -> None:
         self.root = root
-        self.secret = secret
+        self.secret = secret if secret is not None else os.urandom(32)
 
     def _target(self, bucket: Bucket, path: str) -> Path:
         object_path(*path.split("/"))
@@ -82,7 +85,7 @@ class LocalStorage:
             raise StorageError(f"no object {bucket}/{path}") from exc
 
     def signed_url(self, bucket: Bucket, path: str, expires_s: int = SIGNED_URL_S) -> str:
-        """A link to the dev-only file route (`api/routes/devfiles.py`), signed and expiring."""
+        """A signed, expiring link to the dev-only `GET /v1/dev/files` (`api/routes/misc.py`)."""
         self._target(bucket, path)
         expires = int(time.time()) + expires_s
         sig = self.sign(bucket, path, expires)
@@ -162,3 +165,21 @@ class SupabaseStorage:
                 ),
                 "delete",
             )  # fmt: skip
+
+
+def make_storage(settings: Settings) -> Storage:
+    """The configured backend (`STORAGE_BACKEND`)."""
+    if settings.storage_backend == "local":
+        # The dev link key is derived from (never equal to) the JWT secret, so the API's links
+        # survive a restart; without one, a per-process random key (only the API signs links).
+        jwt_secret = settings.supabase_jwt_secret
+        key = (
+            hmac.new(jwt_secret.get_secret_value().encode(), b"dev-files", hashlib.sha256).digest()
+            if jwt_secret is not None else os.urandom(32)
+        )  # fmt: skip
+        return LocalStorage(settings.storage_local_dir, key)
+    if not settings.supabase_url or settings.supabase_service_role_key is None:
+        raise ConfigError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are needed for storage")
+    return SupabaseStorage(
+        settings.supabase_url, settings.supabase_service_role_key.get_secret_value()
+    )

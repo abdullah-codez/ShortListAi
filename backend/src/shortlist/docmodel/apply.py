@@ -262,6 +262,23 @@ def _decide_for(changes: list[Change], node_ids: set[str], status: str) -> list[
     ]
 
 
+def _edited_nodes(old: ContentTree, new: ContentTree) -> set[str]:
+    """Ids of `old`'s nodes that `new` drops, edits (own fields), re-parents or moves."""
+    before, after = index(old), index(new)
+    edited: set[str] = set()
+    for node_id, node in before.nodes.items():
+        other = after.nodes.get(node_id)
+        if (
+            other is None
+            or before.parent[node_id] != after.parent.get(node_id)
+            or node.model_dump(exclude={"children"}) != other.model_dump(exclude={"children"})
+        ):
+            edited.add(node_id)
+        elif [c.id for c in node.children] != [c.id for c in other.children]:
+            edited.update(c.id for c in node.children)  # a reorder edits the moved children
+    return edited
+
+
 def _reject(tree: ContentTree, change: Change) -> ContentTree:
     """Restore a change's `before` (D-49). validate.py has checked the target still exists."""
     before = change.before
@@ -375,11 +392,11 @@ def _apply_studio(
     elif isinstance(op, ReplaceTexOp):
         if parse_tex is None:
             raise InvalidOp(Rule.NO_TEX_PARSER, "replace_tex needs the adapter's parser")
-        tree, style = parse_tex(op.tex, version)
-        changes = [
-            c.model_copy(update={"status": "accepted"}) if c.status == "pending" else c
-            for c in changes
-        ]
+        new_tree, style = parse_tex(op.tex, version)
+        # DOCUMENT_MODEL.md → Change tracking: only a change whose node the user edited is
+        # accepted; re-saving the code unchanged leaves every change pending.
+        changes = _decide_for(changes, _edited_nodes(tree, new_tree), "accepted")
+        tree = new_tree
     elif isinstance(op, ChangeDecisionOp):
         decided = next(c for c in changes if c.op_id == op.op_id)
         if op.op == "reject_change":

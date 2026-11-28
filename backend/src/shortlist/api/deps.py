@@ -7,8 +7,8 @@ from fastapi import Depends, Request
 from psycopg import AsyncConnection
 
 from shortlist.api.auth import settings_dep
-from shortlist.config import ConfigError, Settings
-from shortlist.store.storage import LocalStorage, Storage, SupabaseStorage
+from shortlist.config import Settings
+from shortlist.store.storage import Storage, make_storage
 
 
 async def db(
@@ -20,17 +20,6 @@ async def db(
         yield conn
     finally:
         await conn.close()
-
-
-def make_storage(settings: Settings) -> Storage:
-    if settings.storage_backend == "local":
-        secret = settings.require_jwt_secret().encode()
-        return LocalStorage(settings.storage_local_dir, secret)
-    if not settings.supabase_url or settings.supabase_service_role_key is None:
-        raise ConfigError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are needed for storage")
-    return SupabaseStorage(
-        settings.supabase_url, settings.supabase_service_role_key.get_secret_value()
-    )
 
 
 def storage_dep(request: Request, settings: Annotated[Settings, Depends(settings_dep)]) -> Storage:

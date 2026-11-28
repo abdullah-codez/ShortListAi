@@ -4,7 +4,7 @@ The user id comes from the verified token (`sub`), never from the request. Token
 signed with the project's JWT secret, audience `authenticated`, and must not be expired.
 """
 
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 import jwt
@@ -17,16 +17,28 @@ AUDIENCE = "authenticated"
 LEEWAY_S = 30  # clock skew tolerated on `exp`
 
 
-def user_from_token(token: str, settings: Settings) -> UUID:
-    """The user id a valid token carries, or ApiError(401)."""
+def _decode(token: str, settings: Settings) -> dict[str, Any]:
     try:
-        claims = jwt.decode(
+        claims: dict[str, Any] = jwt.decode(
             token, settings.require_jwt_secret(), algorithms=["HS256"], audience=AUDIENCE,
             leeway=LEEWAY_S, options={"require": ["exp", "sub", "aud"]},
         )  # fmt: skip
-        return UUID(str(claims["sub"]))
-    except (jwt.PyJWTError, ValueError, KeyError) as exc:
+        UUID(str(claims["sub"]))
+        float(claims["exp"])
+        return claims
+    except (jwt.PyJWTError, ValueError, KeyError, TypeError) as exc:
         raise ApiError(401, "unauthenticated", "sign in again") from exc
+
+
+def token_claims(token: str, settings: Settings) -> tuple[UUID, float]:
+    """(user id, expiry as a Unix time) of a valid token, or ApiError(401)."""
+    claims = _decode(token, settings)
+    return UUID(str(claims["sub"])), float(claims["exp"]) + LEEWAY_S
+
+
+def user_from_token(token: str, settings: Settings) -> UUID:
+    """The user id a valid token carries, or ApiError(401)."""
+    return token_claims(token, settings)[0]
 
 
 def settings_dep(request: Request) -> Settings:
@@ -34,13 +46,18 @@ def settings_dep(request: Request) -> Settings:
     return override if isinstance(override, Settings) else get_settings()
 
 
-def current_user(
+def current_claims(
     settings: Annotated[Settings, Depends(settings_dep)],
     authorization: Annotated[str | None, Header()] = None,
-) -> UUID:
+) -> dict[str, Any]:
     if not authorization or not authorization.startswith("Bearer "):
         raise ApiError(401, "unauthenticated", "missing bearer token")
-    return user_from_token(authorization.removeprefix("Bearer ").strip(), settings)
+    return _decode(authorization.removeprefix("Bearer ").strip(), settings)
+
+
+def current_user(claims: Annotated[dict[str, Any], Depends(current_claims)]) -> UUID:
+    return UUID(str(claims["sub"]))
 
 
 CurrentUser = Annotated[UUID, Depends(current_user)]
+Claims = Annotated[dict[str, Any], Depends(current_claims)]
