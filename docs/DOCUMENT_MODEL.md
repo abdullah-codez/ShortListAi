@@ -133,7 +133,7 @@ class Adapter(Protocol):
 
     def render(self, tree: ContentTree, style: StyleSpec) -> RenderedTex: ...
     def parse(self, tex: str, base: DocumentVersion) -> ParseResult: ...
-    # Tier A only:
+    # Tier A only (PageModel lives in docmodel/pagemodel.py, D-58):
     def fingerprint(self, page: PageModel) -> float: ...          # 0..1 confidence
     def extract(self, page: PageModel) -> tuple[ContentTree, StyleSpec]: ...
 
@@ -158,7 +158,7 @@ class RenderedTex(BaseModel):
 - Lines between markers that match the adapter's macro grammar (for example `\resumeItem{…}`) update that node's fields or runs. The node becomes `origin="user"`.
 - A marked region that no longer matches the grammar becomes a `raw` node holding the user's LaTeX verbatim, and keeps the same id. It still moves as a unit. Tailoring never edits it.
 - New unmarked lines inside a section become a new `raw` node at that position.
-- Preamble changes relative to the generated preamble are stored in `style.raw_preamble`.
+- Preamble changes relative to the generated preamble are stored in `style.raw_preamble`. Only added lines are accepted: changing or deleting a generated line is rejected (the style panel owns those), D-59.
 - Unbalanced braces or environments **reject the whole edit** with line and column. The document is unchanged.
 - **Stability test:** `render(parse(render(doc))) == render(doc)` for every adapter and every corpus document.
 

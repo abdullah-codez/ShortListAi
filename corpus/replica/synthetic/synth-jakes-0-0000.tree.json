@@ -1,0 +1,456 @@
+{
+  "root": {
+    "children": [
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "555-0138-5493",
+              "type": "phone"
+            },
+            "hidden": false,
+            "id": "c1",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "caseynovak@example.com",
+              "type": "email"
+            },
+            "hidden": false,
+            "id": "c2",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "linkedin.com/in/caseynovak",
+              "type": "link"
+            },
+            "hidden": false,
+            "id": "c3",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "github.com/caseynovak",
+              "type": "link"
+            },
+            "hidden": false,
+            "id": "c4",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "name": "Casey Novak"
+        },
+        "hidden": false,
+        "id": "header",
+        "items": [],
+        "kind": "header",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {},
+            "hidden": false,
+            "id": "s1.p1",
+            "items": [],
+            "kind": "paragraph",
+            "origin": "upload",
+            "pinned": false,
+            "runs": [
+              {
+                "bold": false,
+                "italic": false,
+                "text": "Teaching Assistant with 4 years of experience in Redis and Go."
+              }
+            ]
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Summary",
+          "type": "summary"
+        },
+        "hidden": false,
+        "id": "s1",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "dates": "Feb. 2022 – July 2023",
+              "location": "Springfield, IL",
+              "org": "Lakeside State University",
+              "title": "Bachelor of Science in Computer Science"
+            },
+            "hidden": false,
+            "id": "s2.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "dates": "Dec. 2014 – Jan. 2016",
+              "location": "Fairview, OR",
+              "org": "Riverbend College",
+              "title": "Associate of Science in Information Systems"
+            },
+            "hidden": false,
+            "id": "s2.e2",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Education",
+          "type": "education"
+        },
+        "hidden": false,
+        "id": "s2",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Built a caching layer in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "Redis"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", with zero downtime"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Refactored a billing service using Java, cutting latency by 30%"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b3",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Automated a data ingestion job using TypeScript, with zero downtime"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b4",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Wrote the deployment pipeline in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "Docker"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", with zero downtime"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Mar. 2022 – Present",
+              "location": "Fairview, OR",
+              "org": "Oakridge Media",
+              "title": "QA Engineer"
+            },
+            "hidden": false,
+            "id": "s3.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e2.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Wrote the deployment pipeline in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "Kubernetes"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", cutting latency by 30%"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e2.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Refactored a data ingestion job using AWS, used by 4,000 customers"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Sep. 2021 – Nov. 2024",
+              "location": "Clayton, MO",
+              "org": "Lumen Freight",
+              "title": "Software Engineer"
+            },
+            "hidden": false,
+            "id": "s3.e2",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Experience",
+          "type": "experience"
+        },
+        "hidden": false,
+        "id": "s3",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Languages"
+            },
+            "hidden": false,
+            "id": "s4.r1",
+            "items": [
+              "GraphQL",
+              "Rust",
+              "Java",
+              "Terraform"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Frameworks"
+            },
+            "hidden": false,
+            "id": "s4.r2",
+            "items": [
+              "Linux",
+              "Redis",
+              "Kafka",
+              "Rust"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Tools"
+            },
+            "hidden": false,
+            "id": "s4.r3",
+            "items": [
+              "Kafka",
+              "FastAPI",
+              "Kubernetes",
+              "Linux"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Cloud"
+            },
+            "hidden": false,
+            "id": "s4.r4",
+            "items": [
+              "Go",
+              "Terraform",
+              "Docker",
+              "Kafka"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Technical Skills",
+          "type": "skills"
+        },
+        "hidden": false,
+        "id": "s4",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      }
+    ],
+    "evidence": [],
+    "fields": {},
+    "hidden": false,
+    "id": "doc",
+    "items": [],
+    "kind": "document",
+    "origin": "upload",
+    "pinned": false,
+    "runs": []
+  }
+}

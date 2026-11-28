@@ -1,0 +1,113 @@
+{
+  "adapter": "jakes",
+  "adapter_params": {},
+  "bullets": {
+    "bold_keywords": false,
+    "glyph": "▪",
+    "indent_pt": 10.0,
+    "item_sep_pt": 0.0
+  },
+  "colors": {
+    "heading": "#000000",
+    "link": "#000000",
+    "rule": "#000000",
+    "text": "#000000"
+  },
+  "entry_rows": [
+    {
+      "left": {
+        "bold": false,
+        "fields": [
+          "title"
+        ],
+        "italic": false,
+        "separator": ", ",
+        "smallcaps": false
+      },
+      "right": {
+        "bold": false,
+        "fields": [
+          "dates"
+        ],
+        "italic": false,
+        "separator": ", ",
+        "smallcaps": false
+      }
+    },
+    {
+      "left": {
+        "bold": false,
+        "fields": [
+          "org"
+        ],
+        "italic": false,
+        "separator": ", ",
+        "smallcaps": false
+      },
+      "right": {
+        "bold": false,
+        "fields": [
+          "location"
+        ],
+        "italic": false,
+        "separator": ", ",
+        "smallcaps": false
+      }
+    }
+  ],
+  "fonts": {
+    "base_size_pt": 9.963,
+    "body": {
+      "family": "liberation-sans",
+      "match": "chosen"
+    },
+    "heading": {
+      "family": "liberation-sans",
+      "match": "chosen"
+    },
+    "heading_size_pt": 12.0,
+    "name": {
+      "family": "liberation-sans",
+      "match": "chosen"
+    },
+    "name_size_pt": 22.0
+  },
+  "header": {
+    "align": "center",
+    "contact_lines": 1,
+    "contact_separator": " | ",
+    "name_bold": true,
+    "name_smallcaps": false
+  },
+  "heading": {
+    "bold": true,
+    "case": "upper",
+    "rule": "below",
+    "rule_weight_pt": 0.4,
+    "space_after_pt": 3.0,
+    "space_before_pt": 6.0
+  },
+  "links": {
+    "show_protocol": false,
+    "style": "plain"
+  },
+  "page": {
+    "margins_pt": {
+      "bottom": 36.0,
+      "left": 50.0,
+      "right": 50.0,
+      "top": 36.0
+    },
+    "size": "letter"
+  },
+  "skills": {
+    "label_bold": true,
+    "label_suffix": ":",
+    "separator": ", "
+  },
+  "spacing": {
+    "entry_gap_pt": 3.0,
+    "line_spread": 1.0,
+    "section_gap_pt": 6.0
+  }
+}

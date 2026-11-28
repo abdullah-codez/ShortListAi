@@ -1,0 +1,544 @@
+{
+  "root": {
+    "children": [
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "555-0192-3220",
+              "type": "phone"
+            },
+            "hidden": false,
+            "id": "c1",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "Clayton, MO",
+              "type": "location"
+            },
+            "hidden": false,
+            "id": "c2",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "kaimarchetti@example.com",
+              "type": "email"
+            },
+            "hidden": false,
+            "id": "c3",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "linkedin.com/in/kaimarchetti",
+              "type": "link"
+            },
+            "hidden": false,
+            "id": "c4",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "github.com/kaimarchetti",
+              "type": "link"
+            },
+            "hidden": false,
+            "id": "c5",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "name": "Kai Marchetti"
+        },
+        "hidden": false,
+        "id": "header",
+        "items": [],
+        "kind": "header",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "dates": "Mar. 2013 – Oct. 2014",
+              "location": "Madison, WI",
+              "org": "Lakeside State University",
+              "title": "Master of Science in Data Science"
+            },
+            "hidden": false,
+            "id": "s1.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "dates": "Apr. 2013 – Mar. 2015",
+              "location": "Georgetown, TX",
+              "org": "Lakeside State University",
+              "title": "Master of Science in Data Science"
+            },
+            "hidden": false,
+            "id": "s1.e2",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Education",
+          "type": "education"
+        },
+        "hidden": false,
+        "id": "s1",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e1.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Designed the reporting dashboard in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "Java"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", used by 4,000 customers"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e1.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Improved the onboarding wizard in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "TypeScript"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", cutting latency by 30%"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e1.b3",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Improved the reporting dashboard using TypeScript, used by 4,000 customers"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Dec. 2021 – Mar. 2023",
+              "location": "Franklin, TN",
+              "org": "Tidewater Bank",
+              "title": "Data Analyst"
+            },
+            "hidden": false,
+            "id": "s2.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e2.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Designed the deployment pipeline using Go, cutting latency by 30%"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e2.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Built the mobile checkout flow using TypeScript, used by 4,000 customers"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Nov. 2018 – Feb. 2020",
+              "location": "Madison, WI",
+              "org": "Oakridge Media",
+              "title": "Teaching Assistant"
+            },
+            "hidden": false,
+            "id": "s2.e2",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e3.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Refactored the onboarding wizard in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "React"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", saving 6 hours a week"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e3.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Shipped a caching layer in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "GraphQL"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", saving 6 hours a week"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e3.b3",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Reduced a data ingestion job using PostgreSQL, cutting latency by 30%"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Dec. 2016 – Present",
+              "location": "Springfield, IL",
+              "org": "Oakridge Media",
+              "title": "Backend Developer"
+            },
+            "hidden": false,
+            "id": "s2.e3",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Experience",
+          "type": "experience"
+        },
+        "hidden": false,
+        "id": "s2",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Reduced a billing service in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "GraphQL"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", with zero downtime"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Nov. 2022 – Mar. 2024",
+              "location": "Clayton, MO",
+              "org": "Eastfield Community College Coding Club",
+              "title": "Chapter President"
+            },
+            "hidden": false,
+            "id": "s3.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Leadership",
+          "type": "leadership"
+        },
+        "hidden": false,
+        "id": "s3",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Languages"
+            },
+            "hidden": false,
+            "id": "s4.r1",
+            "items": [
+              "Terraform",
+              "Kubernetes",
+              "TypeScript",
+              "Go"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Frameworks"
+            },
+            "hidden": false,
+            "id": "s4.r2",
+            "items": [
+              "Kafka",
+              "Rust",
+              "React",
+              "AWS"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Tools"
+            },
+            "hidden": false,
+            "id": "s4.r3",
+            "items": [
+              "Kafka",
+              "Redis",
+              "Terraform",
+              "Docker"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Technical Skills",
+          "type": "skills"
+        },
+        "hidden": false,
+        "id": "s4",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      }
+    ],
+    "evidence": [],
+    "fields": {},
+    "hidden": false,
+    "id": "doc",
+    "items": [],
+    "kind": "document",
+    "origin": "upload",
+    "pinned": false,
+    "runs": []
+  }
+}

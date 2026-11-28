@@ -325,9 +325,9 @@ def test_synth_contract() -> None:
     assert synth.item_rng(7, 3).random() != synth.item_rng(7, 4).random()
 
 
-def test_synth_skeleton_says_it_wrote_nothing(capsys: pytest.CaptureFixture[str]) -> None:
+def test_synth_without_write_writes_nothing(capsys: pytest.CaptureFixture[str]) -> None:
     assert synth.main(["--count", "2"]) == 0
-    assert "NOT IMPLEMENTED (M1-T9)" in capsys.readouterr().out
+    assert "pass --write" in capsys.readouterr().out
 
 
 def test_tree_json_resumes_get_the_absent_check(tmp_path: Path) -> None:

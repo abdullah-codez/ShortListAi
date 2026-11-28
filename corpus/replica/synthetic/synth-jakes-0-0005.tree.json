@@ -1,0 +1,523 @@
+{
+  "root": {
+    "children": [
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "555-0122-2446",
+              "type": "phone"
+            },
+            "hidden": false,
+            "id": "c1",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "harperduarte@example.com",
+              "type": "email"
+            },
+            "hidden": false,
+            "id": "c2",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "linkedin.com/in/harperduarte",
+              "type": "link"
+            },
+            "hidden": false,
+            "id": "c3",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "github.com/harperduarte",
+              "type": "link"
+            },
+            "hidden": false,
+            "id": "c4",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "name": "Harper Duarte"
+        },
+        "hidden": false,
+        "id": "header",
+        "items": [],
+        "kind": "header",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "dates": "July 2018 – June 2021",
+              "location": "Springfield, IL",
+              "org": "Riverbend College",
+              "title": "Bachelor of Arts in Mathematics"
+            },
+            "hidden": false,
+            "id": "s1.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "dates": "Nov. 2022 – Oct. 2023",
+              "location": "Springfield, IL",
+              "org": "Lakeside State University",
+              "title": "Bachelor of Science in Computer Science"
+            },
+            "hidden": false,
+            "id": "s1.e2",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Education",
+          "type": "education"
+        },
+        "hidden": false,
+        "id": "s1",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e1.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Profiled an internal search tool in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "AWS"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", for 12 internal teams"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e1.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Designed the onboarding wizard using Kubernetes, cutting latency by 30%"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e1.b3",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Improved the onboarding wizard ("
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "write-up",
+                    "url": "https://example.com/notes"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "), cutting latency by 30%"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e1.b4",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Improved a data ingestion job using Python, cutting latency by 30%"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Oct. 2015 – Oct. 2017",
+              "location": "Ashland, OH",
+              "org": "Saltmarsh Software",
+              "title": "Product Engineer"
+            },
+            "hidden": false,
+            "id": "s2.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e2.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Migrated the onboarding wizard using Kubernetes, for 12 internal teams"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e2.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Improved a billing service in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "Terraform"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", with zero downtime"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e2.b3",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Improved the mobile checkout flow using Rust, with zero downtime"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Mar. 2017 – Present",
+              "location": "Franklin, TN",
+              "org": "Northwind Labs",
+              "title": "Backend Developer"
+            },
+            "hidden": false,
+            "id": "s2.e2",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e3.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Built integration tests in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "Redis"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", used by 4,000 customers"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e3.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Wrote integration tests in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "TypeScript"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", saving 6 hours a week"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e3.b3",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Automated a caching layer in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "Python"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", reducing errors by half"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e3.b4",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Shipped a billing service using Redis, with zero downtime"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Feb. 2013 – Mar. 2015",
+              "location": "Salem, MA",
+              "org": "Bluefin Analytics",
+              "title": "Research Assistant"
+            },
+            "hidden": false,
+            "id": "s2.e3",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Experience",
+          "type": "experience"
+        },
+        "hidden": false,
+        "id": "s2",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Languages"
+            },
+            "hidden": false,
+            "id": "s3.r1",
+            "items": [
+              "Go",
+              "Terraform",
+              "Kafka",
+              "PostgreSQL"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Frameworks"
+            },
+            "hidden": false,
+            "id": "s3.r2",
+            "items": [
+              "Java",
+              "AWS",
+              "Python",
+              "Kubernetes"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Technical Skills",
+          "type": "skills"
+        },
+        "hidden": false,
+        "id": "s3",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      }
+    ],
+    "evidence": [],
+    "fields": {},
+    "hidden": false,
+    "id": "doc",
+    "items": [],
+    "kind": "document",
+    "origin": "upload",
+    "pinned": false,
+    "runs": []
+  }
+}

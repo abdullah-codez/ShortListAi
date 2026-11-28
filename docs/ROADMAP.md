@@ -39,14 +39,15 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
   *Done when:* every node in 20 synthetic docs has boxes within 2 pt of the PDF text bbox.
 - [x] **M1-T6 `pdfread`.** `PageModel` from pdfplumber (`REPLICA_ENGINE.md` §1), including links, wiring in the `fix_broken_ligatures` kerning fix and heading synonyms ported in M0-T3. Includes the v1 F9 test: short items such as "Chess" survive (D-42). Gate the kerning join on the glyph x-gap (`REPLICA_ENGINE.md` §1) and turn the known-limit `xfail` cases in `test_pdfread_port.py` into passing tests. Extend the corpus validator's absent-term check to manifest-id case resumes (D-46). Repair mis-decoded cp1252 text before it reaches `escape_latex` (U+0080-U+009F would otherwise fail the compile, and U+0085 would become a space instead of an ellipsis). Widen heading normalisation: letter-spaced ("E X P E R I E N C E"), roman numerals, "(cont.)", leading bullets or dashes.
   *Done when:* unit tests on synthetic PDFs pass.
-- [ ] **M1-T7 Jake's extract + fingerprint.** `PageModel` → tree + style for Jake's-family PDFs.
+- [x] **M1-T7 Jake's extract + fingerprint.** `PageModel` → tree + style for Jake's-family PDFs.
   *Done when:* on synthetic Jake's PDFs, the tree equals the ground truth and the style is within tolerance.
-- [ ] **M1-T8 Jake's parse.** Code-pane parser with raw-node fallback and parse-error rejection. Normalise CRLF to LF before building nodes: raw LaTeX may hold only newline line breaks (D-53). Drop comments before building raw nodes, which can't hold them (D-55).
+- [x] **M1-T8 Jake's parse.** Code-pane parser with raw-node fallback and parse-error rejection. Normalise CRLF to LF before building nodes: raw LaTeX may hold only newline line breaks (D-53). Drop comments before building raw nodes, which can't hold them (D-55).
   *Done when:* stability holds for 100% of synthetic docs, and raw/rejection tests pass.
-- [ ] **M1-T9 Synthetic generator.** `evals/synth.py` for the Jake's adapter: random trees, style variations, render, plus ground truth.
+- [x] **M1-T9 Synthetic generator.** `evals/synth.py` for the Jake's adapter: random trees, style variations, render, plus ground truth.
 - [ ] **M1-T10 Minimal API + DB.** Migrations for every table in `DATA_MODEL.md`; auth; `POST/GET /resumes`; `GET/PATCH /documents`; compile events over WebSocket. Ingest runs replica only, for Tier A Jake's. Re-implement the v1 `main.py` patterns here (upload validation before quota, CORS allow-list, WebSocket safe-send with dead-socket cleanup, background-task references), with tests for S3, S4, S7 and S8. Call `configure_logging()` in the API and route stdlib logging (uvicorn, psycopg) through structlog.
 
 **Gate M1:** `identity_roundtrip = 1.0` and `code_stable = 1.0` on synthetic Jake's; layout-map test passes; record the results here.
+  *Results (2026-11-28, before M1-T10):* on the 20 committed synthetic items (`synth-jakes-0-*`): `identity_roundtrip = 1.000`, `code_stable = 1.000`, extracted tree equal to the ground truth in 20/20; the layout-map gate (20 documents) passes. Real-world fidelity is unmeasured: the corpus is synthetic only (D-48).
 
 ---
 

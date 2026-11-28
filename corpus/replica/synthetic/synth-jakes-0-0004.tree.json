@@ -1,0 +1,417 @@
+{
+  "root": {
+    "children": [
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "555-0155-4795",
+              "type": "phone"
+            },
+            "hidden": false,
+            "id": "c1",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "kainakamura@example.com",
+              "type": "email"
+            },
+            "hidden": false,
+            "id": "c2",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "linkedin.com/in/kainakamura",
+              "type": "link"
+            },
+            "hidden": false,
+            "id": "c3",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "text": "github.com/kainakamura",
+              "type": "link"
+            },
+            "hidden": false,
+            "id": "c4",
+            "items": [],
+            "kind": "contact",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "name": "Kai Nakamura"
+        },
+        "hidden": false,
+        "id": "header",
+        "items": [],
+        "kind": "header",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "dates": "Mar. 2016 – Aug. 2019",
+              "location": "Clayton, MO",
+              "org": "Hollowbrook University",
+              "title": "Associate of Science in Information Systems"
+            },
+            "hidden": false,
+            "id": "s1.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Education",
+          "type": "education"
+        },
+        "hidden": false,
+        "id": "s1",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e1.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Led the onboarding wizard in "
+                  },
+                  {
+                    "bold": true,
+                    "italic": false,
+                    "text": "TypeScript"
+                  },
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": ", with zero downtime"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e1.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Refactored an internal search tool using Terraform, for 12 internal teams"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Sep. 2020 – Present",
+              "location": "Franklin, TN",
+              "org": "Lumen Freight",
+              "title": "Teaching Assistant"
+            },
+            "hidden": false,
+            "id": "s2.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e2.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Wrote the onboarding wizard using TypeScript, used by 4,000 customers"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e2.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Documented a billing service using Java, for 12 internal teams"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Aug. 2019 – Present",
+              "location": "Franklin, TN",
+              "org": "Kestrel Energy",
+              "title": "Machine Learning Intern"
+            },
+            "hidden": false,
+            "id": "s2.e2",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e3.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Migrated the deployment pipeline using Python, cutting latency by 30%"
+                  }
+                ]
+              },
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s2.e3.b2",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Improved the deployment pipeline using Java, used by 4,000 customers"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Feb. 2019 – Feb. 2021",
+              "location": "Springfield, IL",
+              "org": "Harborline Health",
+              "title": "Research Assistant"
+            },
+            "hidden": false,
+            "id": "s2.e3",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Experience",
+          "type": "experience"
+        },
+        "hidden": false,
+        "id": "s2",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "evidence": [],
+                "fields": {},
+                "hidden": false,
+                "id": "s3.e1.b1",
+                "items": [],
+                "kind": "bullet",
+                "origin": "upload",
+                "pinned": false,
+                "runs": [
+                  {
+                    "bold": false,
+                    "italic": false,
+                    "text": "Improved the mobile checkout flow using Java, for 12 internal teams"
+                  }
+                ]
+              }
+            ],
+            "evidence": [],
+            "fields": {
+              "dates": "Oct. 2022 – Apr. 2023",
+              "location": "Madison, WI",
+              "org": "Westmoor Institute of Technology Coding Club",
+              "title": "Chapter President"
+            },
+            "hidden": false,
+            "id": "s3.e1",
+            "items": [],
+            "kind": "entry",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Leadership",
+          "type": "leadership"
+        },
+        "hidden": false,
+        "id": "s3",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Languages"
+            },
+            "hidden": false,
+            "id": "s4.r1",
+            "items": [
+              "React",
+              "PostgreSQL",
+              "Go",
+              "Terraform"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          },
+          {
+            "children": [],
+            "evidence": [],
+            "fields": {
+              "label": "Frameworks"
+            },
+            "hidden": false,
+            "id": "s4.r2",
+            "items": [
+              "Terraform",
+              "TypeScript",
+              "AWS",
+              "Java"
+            ],
+            "kind": "skills_row",
+            "origin": "upload",
+            "pinned": false,
+            "runs": []
+          }
+        ],
+        "evidence": [],
+        "fields": {
+          "title": "Technical Skills",
+          "type": "skills"
+        },
+        "hidden": false,
+        "id": "s4",
+        "items": [],
+        "kind": "section",
+        "origin": "upload",
+        "pinned": false,
+        "runs": []
+      }
+    ],
+    "evidence": [],
+    "fields": {},
+    "hidden": false,
+    "id": "doc",
+    "items": [],
+    "kind": "document",
+    "origin": "upload",
+    "pinned": false,
+    "runs": []
+  }
+}
