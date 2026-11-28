@@ -53,7 +53,7 @@ def check_upload(data: bytes, *, limit_bytes: int) -> CheckedUpload:
 def adapter_for(version: DocumentVersion) -> Any:
     adapter = ADAPTERS.get(version.style.adapter)
     if adapter is None:
-        raise ApiError(400, "replica_unsupported", f"no adapter {version.style.adapter!r} yet")
+        raise ApiError(422, "replica_unsupported", f"no adapter {version.style.adapter!r} yet")
     return adapter
 
 

@@ -16,6 +16,10 @@ from shortlist.docmodel.models import DocumentVersion
 class VersionConflict(Exception):
     """The edit was made against a version that is no longer the latest (API.md: 409)."""
 
+    def __init__(self, current: int | None) -> None:
+        super().__init__(f"current version is {current}")
+        self.current = current
+
 
 @dataclass(frozen=True)
 class StoredVersion:
@@ -50,7 +54,13 @@ async def add_version(conn: AsyncConnection, user_id: UUID, version: DocumentVer
             )
         ).fetchone()
         if row is None:
-            raise VersionConflict(str(version.document_id))
+            now = await (
+                await conn.execute(
+                    "select current_version from documents where id = %s and user_id = %s",
+                    (version.document_id, user_id),
+                )
+            ).fetchone()
+            raise VersionConflict(int(now[0]) if now else None)
     data = version.model_dump(mode="json")
     await conn.execute(
         "insert into document_versions (document_id, version, parent_version, created_by, tree,"
@@ -60,6 +70,19 @@ async def add_version(conn: AsyncConnection, user_id: UUID, version: DocumentVer
          Jsonb(data["tree"]), Jsonb(data["style"]), Jsonb(data["changes"]),
          version.document_id, user_id),
     )  # fmt: skip
+
+
+async def studio_versions_since(conn: AsyncConnection, user_id: UUID, seconds: int) -> int:
+    """How many studio versions the user made recently (the mutation rate limit)."""
+    row = await (
+        await conn.execute(
+            "select count(*) from document_versions v join documents d on d.id = v.document_id"
+            " where d.user_id = %s and v.created_by = 'studio'"
+            " and v.created_at > now() - make_interval(secs => %s)",
+            (user_id, seconds),
+        )
+    ).fetchone()
+    return int(row[0]) if row else 0
 
 
 async def get(

@@ -20,6 +20,7 @@ from shortlist.store.repos import documents
 
 router = APIRouter(prefix="/v1/documents", tags=["documents"])
 TEX_MAX = 500_000
+STUDIO_PER_MINUTE = 120  # SECURITY.md → Uploads: studio mutations 120/minute per user
 
 
 class PatchBody(BaseModel):
@@ -44,11 +45,14 @@ async def _current(conn: Any, user: UUID, document_id: UUID, version: int | None
 
 
 async def _save(conn: Any, user: UUID, new: DocumentVersion) -> int:
+    if await documents.studio_versions_since(conn, user, 60) >= STUDIO_PER_MINUTE:
+        raise ApiError(429, "rate_limited", "too many edits; wait a moment")
     async with conn.transaction():
         try:
             await documents.add_version(conn, user, new)
         except documents.VersionConflict as exc:
-            raise ApiError(409, "version_conflict", "the document changed; reload it") from exc
+            raise ApiError(409, "version_conflict", "the document changed; reload it",
+                           {"current_version": exc.current}) from exc  # fmt: skip
         await queue_compile(conn, user, new)
     return new.version
 

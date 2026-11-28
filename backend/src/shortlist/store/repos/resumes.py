@@ -24,12 +24,14 @@ class Resume:
     page_count: int | None
     base_document_id: UUID | None
     error: Any
+    score: Any
+    fonts_substituted: Any
     created_at: datetime
 
 
 _COLUMNS = (
     "id, user_id, filename, sha256, storage_path, status, tier, adapter, page_count, "
-    "base_document_id, error, created_at"
+    "base_document_id, error, score, fonts_substituted, created_at"
 )
 
 

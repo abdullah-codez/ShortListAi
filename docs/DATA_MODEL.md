@@ -173,7 +173,7 @@ Zero rows updated → `429 quota_exceeded`. A run that fails decrements the coun
 
 ## Storage
 
-Both buckets are private. Access is through signed URLs only (10 min).
+Both buckets are private. Access is through signed URLs only (10 min). In development, `STORAGE_BACKEND=local` keeps the same paths under `STORAGE_LOCAL_DIR` and signs links with an HMAC (D-61).
 
 | Bucket | Path | Content |
 | --- | --- | --- |

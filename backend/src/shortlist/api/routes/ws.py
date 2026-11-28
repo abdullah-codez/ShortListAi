@@ -17,8 +17,10 @@ from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 
 from shortlist.api.auth import settings_dep, user_from_token
+from shortlist.api.deps import make_storage
 from shortlist.api.errors import ApiError
 from shortlist.logs import get_logger
+from shortlist.store.storage import Storage
 
 router = APIRouter(tags=["ws"])
 log = get_logger(__name__)
@@ -38,7 +40,12 @@ async def safe_send(ws: WebSocket, message: dict[str, Any]) -> bool:
 
 
 async def _events(
-    conn: AsyncConnection, user: UUID, docs: set[UUID], runs: set[UUID], after: int
+    conn: AsyncConnection,
+    user: UUID,
+    docs: set[UUID],
+    runs: set[UUID],
+    after: int,
+    storage: Storage,
 ) -> list[dict[str, Any]]:
     if not docs and not runs:
         return []
@@ -60,6 +67,9 @@ async def _events(
             event["document_id"] = str(row["document_id"])
         if row["run_id"]:
             event["run_id"] = str(row["run_id"])
+        if isinstance(event.get("pdf_path"), str):  # API.md: compiled events carry a signed URL
+            event["pdf_url"] = await asyncio.to_thread(storage.signed_url, "outputs",
+                                                       event["pdf_path"])  # fmt: skip
         out.append(event)
     return out
 
@@ -72,6 +82,9 @@ async def websocket(ws: WebSocket, token: str = "") -> None:
     except ApiError:
         await ws.close(code=CLOSE_UNAUTHENTICATED)
         return
+    storage: Storage | None = getattr(ws.app.state, "storage", None)
+    if storage is None:
+        storage = ws.app.state.storage = make_storage(settings)
     await ws.accept()
     docs: set[UUID] = set()
     runs: set[UUID] = set()
@@ -82,13 +95,13 @@ async def websocket(ws: WebSocket, token: str = "") -> None:
         while True:
             with contextlib.suppress(TimeoutError):
                 message = await asyncio.wait_for(ws.receive_json(), timeout=POLL_S)
-                if isinstance(message, dict) and message.get("op") == "subscribe":
+                if isinstance(message, dict) and message.get("type") == "subscribe":
                     for key, into in (("document_id", docs), ("run_id", runs)):
                         if key in message:
                             into.add(UUID(str(message[key])))
                     if "after_seq" in message:  # replay from here (API.md: resubscribe with seq)
                         after = int(message["after_seq"])
-            for event in await _events(conn, user, docs, runs, after):
+            for event in await _events(conn, user, docs, runs, after, storage):
                 if not await safe_send(ws, event):
                     return
                 after = max(after, int(event["seq"]))

@@ -69,4 +69,5 @@ async def get_resume(resume_id: UUID, user: CurrentUser, conn: Db) -> dict[str, 
         raise ApiError(404, "not_found", "no such resume")
     return {**_summary(r), "page_count": r.page_count, "adapter": r.adapter,
             "base_document_id": str(r.base_document_id) if r.base_document_id else None,
+            "score": r.score, "fonts_substituted": r.fonts_substituted or [],
             "error": r.error}  # fmt: skip
