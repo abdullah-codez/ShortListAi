@@ -20,6 +20,21 @@ _TEX_BOLD = ("BX", "B", "BXSL", "BXTI", "SSBX", "BI", "BL", "BXCC")
 _TEX_ITALIC = ("TI", "SL", "BXTI", "BXSL", "MI", "SSI", "ITT", "BI", "BL", "SI")
 
 
+# Icon fonts (the phone, envelope and LinkedIn marks in a contact line). Their glyphs have no text
+# mapping, but they carry no text either: nothing is lost when a replica leaves them out (M2-T1).
+_ICON_FONT = re.compile(
+    r"^(?:font-?awesome|fa-?(?:brands|solid|regular)|material-?(?:icons|symbols)|ionicons|"
+    r"octicons|fontello|glyphicons|academicons|simple-?icons|bootstrap-?icons|icomoon|"
+    r"devicons|linea(?![a-z])|typicons|entypo|elusive)",
+    re.IGNORECASE,
+)
+
+
+def is_icon_font(fontname: str) -> bool:
+    """Whether the font is a decorative icon font, from its name."""
+    return bool(_ICON_FONT.match(base_name(fontname)))
+
+
 def base_name(fontname: str) -> str:
     """The font name without its subset prefix (`ABCDEF+`)."""
     return _SUBSET.sub("", fontname)

@@ -53,14 +53,14 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 ## M2: Replica engine
 
-- [ ] **M2-T1 Tiering** (`REPLICA_ENGINE.md` §2): rules plus multi-column detection. Tune the thresholds on the corpus.
+- [x] **M2-T1 Tiering** (`REPLICA_ENGINE.md` §2): rules plus multi-column detection. Tune the thresholds on the corpus. *Done on the 24 real resumes (D-62): icon-font glyphs no longer trigger C (the icon-font name list is a name-based allow-list, not measured; icons over 2% of glyphs still give C); thresholds otherwise unchanged. Template-synthetic multi-column positives arrive with M2-T9.*
 - [ ] **M2-T2 Generic adapter:** `shortlist-generic.cls` + template driven entirely by `StyleSpec` (every field has an effect), plus 2 presets.
-- [ ] **M2-T3 Generic content extraction:** role rules, tree assembly and the coverage gate.
+- [ ] **M2-T3 Generic content extraction:** role rules, tree assembly and the coverage gate. *Also: the gate reports "N icon glyphs not reproduced" from `Page.icon_glyphs` (D-62), and icon fonts that do have a ToUnicode map arrive as private-use characters (U+E000-F8FF), which extraction must keep out of nodes or report, never emit as text.*
 - [ ] **M2-T4 Minimal ModelPort** (DeepSeek, structured output, retries, `llm_calls`) and the `replica_roles` prompt v1, for ambiguous lines only.
 - [ ] **M2-T5 Style extraction** (§4) and the font mapper (§5) with substitution reporting.
 - [ ] **M2-T6 Scorer** (§6): line alignment + SSIM; HTML side-by-side report.
 - [ ] **M2-T7 Calibration loop** (§7), capped at 8 compiles.
-- [ ] **M2-T8 Review flow API:** `/resumes/{id}/review|accept|template`; statuses.
+- [ ] **M2-T8 Review flow API:** `/resumes/{id}/review|accept|template`; statuses. *The review payload lists icon glyphs the replica doesn't reproduce (D-62).*
 - [ ] **M2-T9 Replica eval runner** (`make eval-replica`); set the SSIM threshold `T` from the corpus; write the first baseline.
 
 **Gate M2:** (corpus per D-48: synthetic, including template-synthetic items for other LaTeX and Word-style layouts, built in M2) `tier_accuracy ≥ 0.95`, `text_roundtrip = 1.0`, `line_tol_A ≥ 95%` at ±1 pt, `line_tol_B ≥ 95%` at ±3 pt, `ingest_p50_s ≤ 20`, on synthetic plus whatever real corpus exists. Review with the `fidelity-reviewer` subagent.

@@ -21,9 +21,10 @@ def chars(n: int) -> list[Char]:
 
 
 def page(lines: list[Line], *, images: list[ImageBox] | None = None, glyphs: int = 400,
-         rotated: int = 0) -> Page:  # fmt: skip
+         rotated: int = 0, unreadable: int = 0, icons: int = 0) -> Page:  # fmt: skip
     return Page(number=0, width=W, height=H, chars=chars(glyphs), lines=lines, graphics=[],
-                links=[], images=images or [], rotated_glyphs=rotated)  # fmt: skip
+                links=[], images=images or [], rotated_glyphs=rotated,
+                unreadable_glyphs=unreadable, icon_glyphs=icons)  # fmt: skip
 
 
 def model(*pages: Page) -> PageModel:
@@ -80,3 +81,18 @@ def test_indented_bullets_and_flush_right_dates_are_not_columns() -> None:
 def test_a_sidebar_only_at_the_top_is_not_a_column() -> None:
     lines = [line(50, 60 + i * 22) for i in range(30)] + [line(330, 60 + i * 10) for i in range(8)]
     assert not is_multi_column(page(lines))  # 8 of 38 lines, overlapping 10% of the height
+
+
+def test_icon_font_glyphs_do_not_make_a_resume_unreadable() -> None:
+    """FontAwesome marks in a contact line have no text to lose (real resumes, M2-T1); an
+    unmapped glyph in a text font still does."""
+    jakes = [Fixed(0.95)]
+    assert tier_of(model(page(one_column(), icons=3)), jakes).tier == "A"
+    assert tier_of(model(page(one_column(), icons=3, unreadable=1)), jakes).tier == "C"
+
+
+def test_a_page_mostly_in_an_icon_font_is_not_trusted() -> None:
+    jakes = [Fixed(0.95)]
+    result = tier_of(model(page(one_column(), glyphs=400, icons=60)), jakes)
+    assert result.tier == "C"
+    assert "icon font" in (result.reason or "")
