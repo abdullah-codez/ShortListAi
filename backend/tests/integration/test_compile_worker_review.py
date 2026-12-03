@@ -103,6 +103,12 @@ class ExplodingStorage:
     def get(self, bucket: str, path: str) -> bytes:
         raise RuntimeError("a bug in our own code")
 
+    def signed_url(self, bucket: str, path: str, expires_s: int = 600) -> str:
+        raise RuntimeError("a bug in our own code")
+
+    def delete_prefix(self, bucket: str, prefix: str) -> None:
+        raise RuntimeError("a bug in our own code")
+
 
 def test_our_own_errors_are_retried_then_reported(
     db: str, tectonic_bin: str, tmp_path: Path

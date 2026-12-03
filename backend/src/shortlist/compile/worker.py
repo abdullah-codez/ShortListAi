@@ -50,7 +50,8 @@ from shortlist.logs import configure_logging, get_logger
 from shortlist.store.events import add_event
 from shortlist.store.jobs import Job, channel, claim, complete, fail, reap_stale
 from shortlist.store.payloads import CompilePayload
-from shortlist.store.storage import LocalStorage, Storage, StorageError, output_prefix
+from shortlist.store.repos import documents
+from shortlist.store.storage import Storage, StorageError, make_storage, output_prefix
 
 HANDLED_KINDS = ("compile",)
 MAX_OUTPUT_BYTES = 10 * 1024 * 1024  # SECURITY.md
@@ -176,6 +177,10 @@ async def _fail(
         status = await fail(conn, job, error, retry=retry, scrub=SCRUB)
         if status == "failed" and (target := _target(job)) is not None:
             await _failed_event(conn, target, kind, message, line)
+            await documents.set_compile_result(
+                conn, user_id=target.user_id, document_id=target.document_id,
+                version=target.version, ok=False, error=kind,
+            )  # fmt: skip
     return status
 
 
@@ -184,6 +189,10 @@ async def _reap(conn: AsyncConnection) -> None:
         for job in await reap_stale(conn, "compile", scrub=SCRUB):
             if (target := _target(job)) is not None:
                 await _failed_event(conn, target, "stale", "the compile didn't finish; try again")
+                await documents.set_compile_result(
+                    conn, user_id=target.user_id, document_id=target.document_id,
+                    version=target.version, ok=False, error="stale",
+                )  # fmt: skip
             log.warning("compile.stale_exhausted", job_id=job.id)
 
 
@@ -248,6 +257,12 @@ async def run_once(
         if not await complete(conn, job, scrub=SCRUB):  # another worker owns it now
             log.warning("compile.lock_lost", **fields)
             return True
+        await documents.set_compile_result(  # a version that isn't stored (tests) is a no-op
+            conn, user_id=payload.user_id, document_id=payload.document_id,
+            version=payload.version, ok=True, pdf_path=f"{result.prefix}/resume.pdf",
+            tex_path=f"{result.prefix}/resume.tex",
+            layout_map=result.layout.model_dump(mode="json"), page_count=result.pages,
+        )  # fmt: skip
         await add_event(
             conn,
             user_id=payload.user_id,
@@ -268,12 +283,6 @@ async def run_once(
         "compile.done", pages=result.pages, ms=int((time.monotonic() - started) * 1000), **fields
     )
     return True
-
-
-def make_storage(settings: Settings) -> Storage:
-    if settings.storage_backend == "local":
-        return LocalStorage(settings.storage_local_dir)
-    raise ConfigError(f"storage backend {settings.storage_backend!r} isn't available yet (M1-T10)")
 
 
 async def serve(settings: Settings, *, once: bool = False) -> None:

@@ -165,6 +165,12 @@ class BrokenStorage:
     def get(self, bucket: str, path: str) -> bytes:
         raise StorageError("bucket unavailable")
 
+    def signed_url(self, bucket: str, path: str, expires_s: int = 600) -> str:
+        raise StorageError("bucket unavailable")
+
+    def delete_prefix(self, bucket: str, prefix: str) -> None:
+        raise StorageError("bucket unavailable")
+
 
 def test_storage_trouble_is_retried_with_backoff(
     db: str, tectonic_bin: str, tmp_path: Path

@@ -247,6 +247,112 @@ def test_replace_tex_studio_op_uses_the_parser() -> None:
     assert node(out.tree, "header").fields["name"] == "Jacob Ryan"
 
 
+def test_replace_tex_accepts_only_changes_to_edited_nodes() -> None:
+    """DOCUMENT_MODEL.md → Change tracking (M1-T10 review): a re-save leaves changes pending."""
+    from shortlist.docmodel.models import Change
+
+    v = version()
+    pending = [
+        Change(op_id=f"op{n}", op="rewrite_bullet", node_id=f"s2.e1.b{n}", before=None,
+               after=None, reason="r")
+        for n in (1, 2)
+    ]  # fmt: skip
+    v = v.model_copy(update={"changes": pending})
+    same = TypeAdapter(StudioOp).validate_python({"op": "replace_tex", "tex": tex_of(v)})
+    out = apply_studio_ops(v, [same], parse_tex=ADAPTER.parse_tex)
+    assert [c.status for c in out.changes] == ["pending", "pending"]
+    edited = tex_of(v).replace("Developed a REST API using FastAPI", "Built a REST API")
+    op = TypeAdapter(StudioOp).validate_python({"op": "replace_tex", "tex": edited})
+    out = apply_studio_ops(v, [op], parse_tex=ADAPTER.parse_tex)
+    assert [c.status for c in out.changes] == ["accepted", "pending"]
+
+
+def _pending(v: DocumentVersion, *changes: Any) -> DocumentVersion:
+    return v.model_copy(update={"changes": list(changes)})
+
+
+def _save(v: DocumentVersion, tex: str) -> DocumentVersion:
+    op = TypeAdapter(StudioOp).validate_python({"op": "replace_tex", "tex": tex})
+    return apply_studio_ops(v, [op], parse_tex=ADAPTER.parse_tex)
+
+
+def _rewrite(node_id: str, n: int, text: str) -> Any:
+    from shortlist.docmodel.models import Change
+
+    return Change(op_id=f"op{n}", op="rewrite_bullet", node_id=node_id,
+                  before={"runs": [{"text": text}]}, after=None, reason="r")  # fmt: skip
+
+
+def _drop_line(tex: str, marker: str) -> str:
+    return "\n".join(ln for ln in tex.split("\n") if marker not in ln)
+
+
+def test_deleting_a_sibling_leaves_the_others_pending() -> None:
+    """Truth audit: an insert or delete among siblings moves nobody."""
+    v = _pending(version(), _rewrite("s2.e1.b1", 1, "Old one"), _rewrite("s2.e1.b2", 2, "Old two"))
+    out = _save(v, _drop_line(tex_of(v), "%@n:s2.e1.b3"))
+    assert [c.status for c in out.changes] == ["pending", "pending"]
+    # ... and a surviving change still rejects back to its `before`.
+    reject = TypeAdapter(StudioOp).validate_python({"op": "reject_change", "op_id": "op2"})
+    back = apply_studio_ops(out, [reject], parse_tex=ADAPTER.parse_tex)
+    assert [r.text for r in node(back.tree, "s2.e1.b2").runs] == ["Old two"]
+
+
+def test_adding_a_raw_line_leaves_the_siblings_pending() -> None:
+    v = _pending(version(), _rewrite("s2.e1.b1", 1, "Old one"), _rewrite("s2.e1.b2", 2, "Old two"))
+    lines = tex_of(v).split("\n")
+    at = next(i for i, ln in enumerate(lines) if "%@n:s2.e1.b1" in ln)
+    out = _save(v, "\n".join([*lines[: at + 1], r"\vspace{2pt}", *lines[at + 1 :]]))
+    assert [c.status for c in out.changes] == ["pending", "pending"]
+
+
+def test_a_real_reorder_accepts_only_the_moved_node() -> None:
+    v = _pending(version(), _rewrite("s2.e1.b1", 1, "Old one"), _rewrite("s2.e1.b3", 3, "Old 3"))
+    lines = tex_of(v).split("\n")
+    b1 = next(i for i, ln in enumerate(lines) if "%@n:s2.e1.b1" in ln)
+    b3 = next(i for i, ln in enumerate(lines) if "%@n:s2.e1.b3" in ln)
+    moved = [*lines[:b1], *lines[b1 + 1 : b3 + 1], lines[b1], *lines[b3 + 1 :]]  # b1 to the end
+    out = _save(v, "\n".join(moved))
+    assert [c.status for c in out.changes] == ["accepted", "pending"]
+
+
+def test_editing_a_bullet_leaves_its_entrys_change_pending() -> None:
+    """Truth audit: an edited child doesn't make its entry the user's, or accept its change."""
+    from shortlist.docmodel.models import Change
+
+    tech = Change(op_id="t", op="rewrite_tech", node_id="s3.e1",
+                  before={"items": ["Python"]}, after=None, reason="r")  # fmt: skip
+    v = _pending(version(), tech)
+    edited = tex_of(v).replace("Visualized GitHub data", "Charted GitHub data")
+    out = _save(v, edited)
+    assert out.changes[0].status == "pending"
+    assert node(out.tree, "s3.e1").origin == node(v.tree, "s3.e1").origin
+    assert [
+        b.origin
+        for b in node(out.tree, "s3.e1").children
+        if "Charted" in "".join(r.text for r in b.runs)
+    ] == ["user"]
+
+
+def test_a_move_whose_anchor_sibling_is_deleted_is_settled() -> None:
+    from shortlist.docmodel.models import Change
+
+    before = {"parent_id": "s2.e1", "after_id": "s2.e1.b3"}
+    move = Change(op_id="m", op="move", node_id="s2.e1.b1", before=before, after=None, reason="r")
+    v = _pending(version(), move)
+    out = _save(v, _drop_line(tex_of(v), "%@n:s2.e1.b3"))
+    assert out.changes[0].status == "accepted"
+
+
+def test_swapping_two_siblings_accepts_exactly_one_of_them() -> None:
+    """Truth audit note: a swap is one move; which side counts is the LCS tie-break, pinned here."""
+    from shortlist.docmodel.apply import _moved
+
+    assert len(_moved(["a", "b", "c"], ["b", "a", "c"])) == 1
+    assert _moved(["a", "b", "c"], ["a", "c"]) == set()  # a delete moves nobody
+    assert _moved(["a", "b", "c"], ["b", "c", "a"]) == {"a"}
+
+
 def test_parse_never_mutates_the_base() -> None:
     v = version()
     before = copy.deepcopy(v.model_dump(mode="json"))

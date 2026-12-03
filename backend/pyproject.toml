@@ -6,13 +6,16 @@ readme = "../README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.165.0",
+    "httpx>=0.29.0",
     "jinja2>=3.1.6",
     "numpy>=2.5.5",
     "pdfplumber>=0.11.11",
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
     "pypdfium2>=5.15.2",
+    "python-multipart>=0.0.34",
     "pyyaml>=6.0.4",
     "structlog>=26.1.0",
     "uvicorn>=0.54.0",
@@ -165,9 +168,15 @@ type = "forbidden"
 source_modules = [
     "shortlist.docmodel", "shortlist.adapters", "shortlist.replica", "shortlist.compile",
     "shortlist.tailor", "shortlist.llm", "shortlist.rules", "shortlist.store",
-    "shortlist.config", "shortlist.logs",
+    "shortlist.config", "shortlist.logs", "shortlist.rendering",
 ]
 forbidden_modules = ["shortlist.api", "shortlist.worker", "shortlist.compile.worker"]
+
+[[tool.importlinter.contracts]]
+name = "the job worker never imports the API (ARCHITECTURE.md)"
+type = "forbidden"
+source_modules = ["shortlist.worker"]
+forbidden_modules = ["shortlist.api"]
 
 [[tool.importlinter.contracts]]
 name = "rules imports only docmodel (D-43)"

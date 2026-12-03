@@ -368,7 +368,7 @@ class _Parser:
         if base.kind == "raw":
             return {**self.raw(base.id, inner, region.start), "origin": "user"}
         try:
-            return self.parse_node(region, base, section)
+            data = self.parse_node(region, base, section)
         except _NoMatch as exc:
             if base.kind in ("paragraph", "skills_row") or (
                 base.kind == "bullet" and self.parent.get(base.id, "") == "section"
@@ -384,6 +384,12 @@ class _Parser:
                     "this part holds hidden items; unhide them before rewriting it", region.start
                 ) from exc
             return self.raw(base.id, inner, region.start)
+        # Only a node whose own fields the user changed becomes theirs: editing a bullet changes
+        # its entry's region, but not the entry (provenance; DOCUMENT_MODEL.md → Change tracking).
+        own = base.model_dump(mode="json", exclude_none=True, exclude={"children", "origin"})
+        if {k: v for k, v in data.items() if k not in ("children", "origin")} == own:
+            data["origin"] = base.origin
+        return data
 
     def parse_node(self, region: _Region, base: Node, section: Node | None) -> dict[str, Any]:
         data = base.model_dump(mode="json", exclude_none=True)

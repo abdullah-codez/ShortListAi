@@ -77,6 +77,8 @@ The envelope is `ErrorEnvelope` in `backend/src/shortlist/api/errors.py`, export
 {"type": "subscribe", "document_id": "…", "after_seq": 0}
 ```
 
+Each subscription replays from its own `after_seq` (at most 20 per socket). A malformed message gets `{"type": "error", "error": {"code": "invalid_input", "message": "…"}}` and the socket stays open.
+
 The server sends events in `seq` order, replaying from `after_seq`:
 
 ```json
@@ -86,8 +88,12 @@ The server sends events in `seq` order, replaying from `after_seq`:
 {"seq": 21, "type": "failed", "run_id": "…", "error": {"code": "model_unavailable", "message": "…"}}
 ```
 
-The server pings every 20 s. On reconnect, the client resubscribes with its last `seq`.
+The server pings every 20 s. On reconnect, the client resubscribes with its last `seq`. A token that doesn't verify, or one that expires while connected, closes the socket with code 4401 (after the handshake, so browsers see the code). `compiled` events carry a signed `pdf_url` (10 min) made when the event is sent.
 
 ## Health
 
 `GET /v1/health` → `{status, db, storage, compiler, llm: {provider, reachable}}`. No auth. No secrets in the output.
+
+## Development only
+
+`GET /v1/dev/files/{bucket}/{path}?expires=&sig=` serves files for the signed links that local storage makes (`STORAGE_BACKEND=local`, D-61). With Supabase Storage it answers 404.

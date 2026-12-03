@@ -40,3 +40,22 @@ class ErrorEnvelope(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     error: ErrorBody
+
+
+class ApiError(Exception):
+    """An error the API returns as the envelope above, with its HTTP status (API.md → Errors)."""
+
+    def __init__(
+        self, status: int, code: ErrorCode, message: str, detail: dict[str, JsonValue] | None = None
+    ) -> None:
+        super().__init__(f"{status} {code}: {message}")
+        self.status = status
+        self.code = code
+        self.message = message
+        self.detail = detail or {}
+
+    def envelope(self) -> dict[str, JsonValue]:
+        body = ErrorEnvelope(
+            error=ErrorBody(code=self.code, message=self.message, detail=self.detail)
+        )
+        return body.model_dump(mode="json")
