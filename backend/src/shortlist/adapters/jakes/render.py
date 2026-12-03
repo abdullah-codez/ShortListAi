@@ -20,7 +20,7 @@ from shortlist.adapters.escape import escape_latex, href_display, href_target, m
 from shortlist.adapters.fontspec import font_declaration
 from shortlist.adapters.jakes import extract as jakes_extract
 from shortlist.adapters.jakes import parse as jakes_parse
-from shortlist.adapters.jakes.params import JakesParams
+from shortlist.adapters.jakes.params import JakesParams, RowParams
 from shortlist.docmodel.fonts import FontFamily, catalogue
 from shortlist.docmodel.kinds import SectionType
 from shortlist.docmodel.models import (
@@ -97,7 +97,11 @@ def _class_size(base: float) -> str:
 
 
 class _Renderer:
-    def __init__(self, style: StyleSpec, params: JakesParams) -> None:
+    # Hooks the generic adapter overrides: its class styles the entry cells, so the body is plain.
+    plain_cells = False  # entry cells carry no \textbf or \emph; the slot's own style does that
+    list_options = "leftmargin=0.15in, label={}"  # paragraph and skills lists
+
+    def __init__(self, style: StyleSpec, params: RowParams) -> None:
         self.style = style
         self.params = params
         self.spans: dict[str, tuple[int, int]] = {}
@@ -236,13 +240,13 @@ class _Renderer:
             ]
             return [*out, "  \\resumeItemListEnd"]
         if kind == "paragraph":
-            out = ["  \\begin{itemize}[leftmargin=0.15in, label={}]"]
+            out = [f"  \\begin{{itemize}}[{self.list_options}]"]
             out += [
                 self.line_node(p.id, "    \\small{\\item{", self.runs(p.runs), "}} ") for p in nodes
             ]
             return [*out, "  \\end{itemize}"]
         if kind == "skills_row":
-            out = [" \\begin{itemize}[leftmargin=0.15in, label={}]", "    \\small{\\item{"]
+            out = [f" \\begin{{itemize}}[{self.list_options}]", "    \\small{\\item{"]
             for k, row in enumerate(nodes):
                 end = "" if k == len(nodes) - 1 else " \\\\"
                 out.append(self.line_node(row.id, "     ", self.skills_row(row), f"{end} "))
@@ -263,6 +267,13 @@ class _Renderer:
         return f"{label}{{{escape_latex(spec.label_suffix)} {items}}}"
 
     # ------------------------------------------------------------------ entries
+
+    def layout(self, section_type: SectionType) -> str:
+        return self.params.layouts.get(section_type, "subheading")
+
+    def url_text(self, url: str) -> str:
+        """Readable, escaped text for a link that has none of its own."""
+        return href_display(url)
 
     def rows(self, section_type: SectionType) -> list[EntryRow]:
         return self.params.entry_rows.get(section_type, self.style.entry_rows)
@@ -302,18 +313,18 @@ class _Renderer:
         url = node.fields.get("url")
         title_shown = "title" in slotted and node.fields.get("title", "").strip()
         if url and not title_shown and (target := href_target(url)):
-            parts.append(self.link(target, href_display(url)))
+            parts.append(self.link(target, self.url_text(url)))
         return ", ".join(parts)
 
     def entry(self, section: Node, node: Node) -> list[str]:
         section_type = self._section_type(section)
-        layout = self.params.layouts.get(section_type, "subheading")
+        layout = self.layout(section_type)
         rows = self.rows(section_type)
         lines = [f"%@begin:{node.id}"]
         if layout == "project" or len(rows) == 1:
             left = self.slot(node, rows[0].left, project=layout == "project")
             right = self.slot(node, rows[0].right, project=False)
-            if layout != "project":
+            if layout != "project" and not self.plain_cells:
                 left = f"\\textbf{{{left}}}" if left else ""
             lines.append(f"    \\resumeProjectHeading{{{left}}}{{{right}}}")
             used = rows[:1]
@@ -434,10 +445,15 @@ class JakesAdapter:
     def params(self, style: StyleSpec) -> JakesParams:
         return JakesParams.model_validate(style.adapter_params)
 
+    def renderer(self, style: StyleSpec) -> _Renderer:
+        """The body renderer the code-pane parser reads LaTeX back through."""
+        return _Renderer(style, self.params(style))
+
     def render(self, tree: ContentTree, style: StyleSpec) -> RenderedTex:
         if style.adapter != self.id:
             raise UnsupportedStyle(f"style is for adapter {style.adapter!r}, not {self.id!r}")
-        r = _Renderer(style, self.params(style))
+        params = self.params(style)
+        r = _Renderer(style, params)
         margins = style.page.margins_pt
         heading_format, heading_after = r.heading_format()
         tex = self._env.get_template(TEMPLATE).render(
@@ -461,7 +477,7 @@ class JakesAdapter:
             heading_format=heading_format,
             heading_shape="[block]" if style.heading.rule == "above" else "",
             heading_after=heading_after,
-            width=_num(r.params.subheading_width),
+            width=_num(params.subheading_width),
             item_list_options=_BULLET_OPTIONS[style.bullets.glyph],
             raw_preamble=style.raw_preamble or "",
             body=r.body(tree),

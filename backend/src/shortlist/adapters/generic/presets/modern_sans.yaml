@@ -1,0 +1,25 @@
+# "Modern sans": left-aligned bold name, coloured upper-case headings with a rule above.
+id: modern_sans
+title: Modern sans
+style:
+  adapter: generic
+  page: {size: letter, margins_pt: {top: 40, bottom: 40, left: 48, right: 48}}
+  fonts:
+    body: {family: carlito, match: chosen}
+    heading: {family: carlito, match: chosen}
+    name: {family: carlito, match: chosen}
+    base_size_pt: 10.5
+    name_size_pt: 24
+    heading_size_pt: 11
+  colors: {text: "#222222", heading: "#1f4e79", rule: "#1f4e79", link: "#1f4e79"}
+  header: {align: left, name_bold: true, name_smallcaps: false, contact_separator: " · ", contact_lines: 1}
+  heading: {case: upper, bold: true, rule: below, rule_weight_pt: 0.75, space_before_pt: 2, space_after_pt: 3}
+  entry_rows:
+    - left: {fields: [title], bold: true}
+      right: {fields: [dates]}
+    - left: {fields: [org], italic: true}
+      right: {fields: [location]}
+  bullets: {glyph: "•", indent_pt: 8, item_sep_pt: 1, bold_keywords: false}
+  skills: {label_bold: true, label_suffix: ":", separator: ", "}
+  links: {style: colored, show_protocol: false}
+  spacing: {line_spread: 1.0, section_gap_pt: 7, entry_gap_pt: 4}

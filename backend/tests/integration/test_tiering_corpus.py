@@ -2,7 +2,7 @@
 
 import pytest
 
-from shortlist.rendering import ADAPTERS
+from shortlist.rendering import JAKES
 from shortlist.replica.pdfread import read_pdf
 from shortlist.replica.tiering import tier_of
 from tests.paths import REPO_ROOT
@@ -16,7 +16,7 @@ def test_synthetic_jakes_is_tier_a(pdf: object) -> None:
     from pathlib import Path
 
     assert isinstance(pdf, Path)
-    result = tier_of(read_pdf(pdf.read_bytes()), [ADAPTERS["jakes"]])
+    result = tier_of(read_pdf(pdf.read_bytes()), [JAKES])
     assert (result.tier, result.reason) == ("A", None)
 
 

@@ -142,6 +142,8 @@ class RenderedTex(BaseModel):
     line_map: dict[str, tuple[int, int]]   # node id -> (first_line, last_line), 1-based
 ```
 
+The **generic adapter** (`adapters/generic/`, D-63) is the Tier B target: single-column layouts that match no known template. It renders through `shortlist-generic.cls` and every StyleSpec field except `bullets.bold_keywords` changes its output. Its body grammar is Jake's, so one parser reads both.
+
 ### Rendering contract
 
 1. **Markers.** Every bullet, paragraph, skills row and contact is rendered on **one line** ending in `%@n:<id>`. Entries and sections are wrapped in `%@begin:<id>` … `%@end:<id>` lines. The compile worker uses these to build the layout map. **Spans:** for every one-line node the adapter also reports the columns of the node's content on its marker line (`RenderedTex.spans`, carried in the compile payload). The worker wraps exactly that content in position marks; the content must not start or end with a space and must not contain the marker (D-56).
