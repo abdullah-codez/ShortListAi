@@ -111,7 +111,8 @@ class Page(BaseModel):
     links: list[Link]
     images: list[ImageBox]
     rotated_glyphs: int = 0  # glyphs not set horizontally (left out of `lines`)
-    unreadable_glyphs: int = 0  # glyphs with no text mapping, `(cid:N)`
+    unreadable_glyphs: int = 0  # glyphs with no text mapping, `(cid:N)`, in a text font
+    icon_glyphs: int = 0  # unmapped glyphs of icon fonts (decorative, no text; left out of `lines`)
 
 
 class PdfMeta(BaseModel):

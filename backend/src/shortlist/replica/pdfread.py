@@ -39,7 +39,7 @@ from shortlist.docmodel.pagemodel import (
     PdfMeta,
     Span,
 )
-from shortlist.replica.fonts import base_name, is_bold, is_italic
+from shortlist.replica.fonts import base_name, is_bold, is_icon_font, is_italic
 
 # Short standalone words that legitimately follow a single capital letter
 # ("Plan B for growth", "Vitamin C and", "Type T is"). They are never glued on.
@@ -431,7 +431,9 @@ def _page(number: int, page: Any) -> Page:
     # fake bold draws each glyph twice; the tolerance scales with the text so that real doubled
     # letters ("ll" at 4 pt) are never taken for duplicates
     raw = _dedupe(page.chars)
-    unreadable = sum(1 for c in raw if str(c.get("text", "")).startswith("(cid:"))
+    unmapped = [c for c in raw if str(c.get("text", "")).startswith("(cid:")]
+    icons = sum(1 for c in unmapped if is_icon_font(str(c.get("fontname", ""))))
+    unreadable = len(unmapped) - icons
     readable = [c for c in raw if not str(c.get("text", "")).startswith("(cid:")]
     upright = [c for c in readable if c.get("upright", True) and rotation == 0]
     chars = [_char(c) for c in upright]
@@ -444,6 +446,7 @@ def _page(number: int, page: Any) -> Page:
         images=[ImageBox(x0=float(i["x0"]), x1=float(i["x1"]), top=float(i["top"]),
                          bottom=float(i["bottom"])) for i in page.images],
         rotated_glyphs=len(readable) - len(upright), unreadable_glyphs=unreadable,
+        icon_glyphs=icons,
     )  # fmt: skip
 
 

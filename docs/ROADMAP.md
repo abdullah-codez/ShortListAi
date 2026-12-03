@@ -53,7 +53,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 ## M2: Replica engine
 
-- [ ] **M2-T1 Tiering** (`REPLICA_ENGINE.md` §2): rules plus multi-column detection. Tune the thresholds on the corpus.
+- [x] **M2-T1 Tiering** (`REPLICA_ENGINE.md` §2): rules plus multi-column detection. Tune the thresholds on the corpus. *Done on the 24 real resumes (D-62): icon-font glyphs no longer trigger C; thresholds otherwise unchanged. Template-synthetic multi-column positives arrive with M2-T9.*
 - [ ] **M2-T2 Generic adapter:** `shortlist-generic.cls` + template driven entirely by `StyleSpec` (every field has an effect), plus 2 presets.
 - [ ] **M2-T3 Generic content extraction:** role rules, tree assembly and the coverage gate.
 - [ ] **M2-T4 Minimal ModelPort** (DeepSeek, structured output, retries, `llm_calls`) and the `replica_roles` prompt v1, for ambiguous lines only.

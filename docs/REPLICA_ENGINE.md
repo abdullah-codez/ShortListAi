@@ -52,7 +52,7 @@ Rules are evaluated in order. Thresholds live in `replica/tiering.py` and are ca
 | Result | Condition |
 | --- | --- |
 | **C: scanned** | Fewer than 200 text chars on page 1 |
-| **C: unreadable glyphs** | Any rotated glyphs or glyphs with no text mapping (`PageModel` `rotated_glyphs`, `unreadable_glyphs`; D-57): their text isn't in the lines, so a replica would drop it |
+| **C: unreadable glyphs** | Any rotated glyphs or glyphs with no text mapping (`PageModel` `rotated_glyphs`, `unreadable_glyphs`; D-57): their text isn't in the lines, so a replica would drop it. Unmapped glyphs of an icon font (FontAwesome and similar) are decorative: they are counted in `icon_glyphs` and do not trigger this rule (D-62) |
 | **C: too long** | More than 2 pages |
 | **C: designed** | Images cover more than 5% of the page area, or **multi-column** (see below) |
 | **A** | max over Tier A adapters of `fingerprint(page)` ≥ 0.80 |
