@@ -15,6 +15,10 @@ SCANNED_CHARS = 200  # §2 "C: scanned": fewer text chars on page 1
 MAX_PAGES = 2  # §2 "C: too long"
 IMAGE_SHARE = 0.05  # §2 "C: designed": images over 5% of the page area
 TIER_A_MIN = 0.80  # §2 "A": best Tier A fingerprint
+# Not in §2 (D-62): a page whose unmapped icon-font glyphs exceed this share of all its glyphs is
+# C, so a text face mislabelled as an icon font can't lose most of the text silently. The real
+# resumes have 2-3 icons in ~3000 glyphs (0.1%); a contact line holds about 4 to 6.
+ICON_SHARE_MAX = 0.02
 COLUMN_LINE_SHARE = 0.20  # §2 multi-column: each cluster holds ≥ 20% of the lines
 COLUMN_OVERLAP = 0.30  # §2 multi-column: clusters overlap over ≥ 30% of the page height
 # Not in §2 (D-61): left edges closer than CLUSTER_GAP_PT chain into one cluster, and two
@@ -46,6 +50,11 @@ def _image_share(page: Page) -> float:
         h = max(0.0, min(im.bottom, page.height) - max(im.top, 0.0))
         area += w * h
     return area / (page.width * page.height) if page.width and page.height else 0.0
+
+
+def _icon_share(page: Page) -> float:
+    total = len(page.chars) + page.icon_glyphs
+    return page.icon_glyphs / total if total else 0.0
 
 
 def _column_lines(page: Page) -> list[Line]:
@@ -90,6 +99,8 @@ def tier_of(model: PageModel, adapters: Sequence[Fingerprinter]) -> TierResult:
         return TierResult("C", "it looks scanned (no text layer to read)")
     if any(p.rotated_glyphs or p.unreadable_glyphs for p in model.pages):
         return TierResult("C", "some text is rotated or can't be read")
+    if any(_icon_share(p) > ICON_SHARE_MAX for p in model.pages):
+        return TierResult("C", "too much of the text is in an icon font")
     if model.meta.pages > MAX_PAGES:
         return TierResult("C", f"it has {model.meta.pages} pages (at most {MAX_PAGES} for now)")
     if any(_image_share(p) > IMAGE_SHARE for p in model.pages):

@@ -25,7 +25,7 @@ _TEX_ITALIC = ("TI", "SL", "BXTI", "BXSL", "MI", "SSI", "ITT", "BI", "BL", "SI")
 _ICON_FONT = re.compile(
     r"^(?:font-?awesome|fa-?(?:brands|solid|regular)|material-?(?:icons|symbols)|ionicons|"
     r"octicons|fontello|glyphicons|academicons|simple-?icons|bootstrap-?icons|icomoon|"
-    r"devicons|linea|typicons|entypo|elusive)",
+    r"devicons|linea(?![a-z])|typicons|entypo|elusive)",
     re.IGNORECASE,
 )
 

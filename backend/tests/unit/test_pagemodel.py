@@ -197,7 +197,8 @@ def test_short_letter_runs_are_not_mistaken_for_headings(heading: str) -> None:
     ("font", "icon"),
     [("LTKMLF+FontAwesome5Free-Solid", True), ("PNYVII+FontAwesome5Brands-Regular", True),
      ("MaterialIcons-Regular", True), ("LMRoman10-Regular", False), ("Carlito", False),
-     ("Iconic-Sans", False)],
+     ("Iconic-Sans", False), ("Lineal-Regular", False), ("LinearSans", False),
+     ("Linea-Basic", True)],
 )  # fmt: skip
 def test_icon_fonts_are_told_from_text_fonts(font: str, icon: bool) -> None:
     assert is_icon_font(font) is icon

@@ -89,3 +89,10 @@ def test_icon_font_glyphs_do_not_make_a_resume_unreadable() -> None:
     jakes = [Fixed(0.95)]
     assert tier_of(model(page(one_column(), icons=3)), jakes).tier == "A"
     assert tier_of(model(page(one_column(), icons=3, unreadable=1)), jakes).tier == "C"
+
+
+def test_a_page_mostly_in_an_icon_font_is_not_trusted() -> None:
+    jakes = [Fixed(0.95)]
+    result = tier_of(model(page(one_column(), glyphs=400, icons=60)), jakes)
+    assert result.tier == "C"
+    assert "icon font" in (result.reason or "")
