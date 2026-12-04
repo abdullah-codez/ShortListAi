@@ -65,6 +65,7 @@ WRAP_SLACK = 0.15  # a line ending within this share of the text width of its ed
 PARAGRAPH_STEP = 1.5  # x the size: a larger baseline step starts a new paragraph
 INDENT_TOLERANCE = 2.0  # pt
 MAX_ENTRY_ROWS = 3
+MIN_LINES = 3  # fewer lines than this is not a resume
 SUBROW_WORDS = 14  # a line this short under an entry row may be the entry's next row
 ENTRY_ROW_WORDS = 14  # a bold-led line this short may be an entry row
 LABEL_MAX = 60  # characters in a skills label
@@ -816,19 +817,24 @@ def _tree_chars(node: Any, out: Counter[str]) -> None:
         _tree_chars(child, out)
 
 
-def extract_content(model: PageModel, overrides: Mapping[int, Role] | None = None) -> ContentResult:
-    """The tree and report for `model`. `overrides` maps a line index to a role the caller
-    settled for an ambiguous line (M2-T4); every other role comes from the rules."""
-    icons = sum(p.icon_glyphs for p in model.pages)
-    right_edge = max((ln.x1 for p in model.pages for ln in p.lines), default=0.0)
+def _right_edge(model: PageModel) -> float:
+    return max((ln.x1 for p in model.pages for ln in p.lines), default=0.0)
+
+
+def _label(
+    model: PageModel, overrides: Mapping[int, Role] | None
+) -> tuple[list[_Line], int, list[int], float, float] | None:
+    """Features and roles for every line: (lines, first heading index, heading indices, left edge,
+    right edge), or None when the page has too little text. Raises ValueError on a bad override."""
+    right_edge = _right_edge(model)
     lines = _features(model, right_edge)
     for index, role in (overrides or {}).items():
         if not 0 <= index < len(lines):
             raise ValueError(f"override for line {index}: the page has {len(lines)} lines")
         if not isinstance(role, Role):
             raise ValueError(f"override for line {index}: {role!r} is not a Role")
-    if len(lines) < 3:
-        return _failed(lines, icons, ["too little text"])
+    if len(lines) < MIN_LINES:
+        return None
     body = _body_size(lines)
     rules = _rules(model)
     lines[0].role, lines[0].conf = Role.NAME, CONF_HIGH
@@ -838,8 +844,7 @@ def extract_content(model: PageModel, overrides: Mapping[int, Role] | None = Non
     for ln in lines[1:first]:
         ln.role, ln.conf = Role.CONTACT, CONF_FAIR
     for index, role in (overrides or {}).items():
-        if 0 <= index < len(lines):
-            lines[index].role, lines[index].conf = role, 1.0
+        lines[index].role, lines[index].conf = role, 1.0
     headings = [ln.i for ln in lines if ln.role is Role.SECTION_HEADING]
     if overrides:
         first = headings[0] if headings else first
@@ -848,6 +853,39 @@ def extract_content(model: PageModel, overrides: Mapping[int, Role] | None = Non
     for ln in lines:
         if overrides and ln.i in overrides:
             ln.role, ln.conf = overrides[ln.i], 1.0
+    return lines, first, headings, left, right_edge
+
+
+@dataclass(frozen=True)
+class LineInfo:
+    """One line as the role-labelling prompt sees it (M2-T4): its text and the rules' guess."""
+
+    index: int
+    text: str
+    role: Role
+    confidence: float
+
+
+def inspect_lines(model: PageModel, overrides: Mapping[int, Role] | None = None) -> list[LineInfo]:
+    """Every line with the role the rules gave it. Empty when the page has too little text."""
+    labelled = _label(model, overrides)
+    if labelled is None:
+        return []
+    return [
+        LineInfo(ln.i, (ln.line.text if ln.glyph is None else f"{ln.glyph} {ln.text}").strip(),
+                 ln.role, ln.conf)
+        for ln in labelled[0]
+    ]  # fmt: skip
+
+
+def extract_content(model: PageModel, overrides: Mapping[int, Role] | None = None) -> ContentResult:
+    """The tree and report for `model`. `overrides` maps a line index to a role the caller
+    settled for an ambiguous line (M2-T4); every other role comes from the rules."""
+    icons = sum(p.icon_glyphs for p in model.pages)
+    labelled = _label(model, overrides)
+    if labelled is None:
+        return _failed(_features(model, _right_edge(model)), icons, ["too little text"])
+    lines, first, headings, left, right_edge = labelled
     asm = _Assembler(model, lines, left, right_edge)
     asm.header_lines = first - 1
     asm.ignored = [i for i in (overrides or {}) if i < first]  # the header is read by position
@@ -987,4 +1025,7 @@ def _failed(
     return ContentResult(tree=None, report=report)
 
 
-__all__ = ["CONFIDENT", "ContentReport", "ContentResult", "Role", "extract_content"]
+__all__ = [
+    "CONFIDENT", "ContentReport", "ContentResult", "LineInfo", "Role", "extract_content",
+    "inspect_lines",
+]  # fmt: skip

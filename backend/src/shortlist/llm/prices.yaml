@@ -1,0 +1,11 @@
+# Model prices (docs/LLM.md → Prices and cost accounting). Never hard-code prices elsewhere.
+checked_on: 2026-12-04
+source_url: https://api-docs.deepseek.com/quick_start/pricing
+# Peak windows (UTC, Monday to Friday); off-peak is half price. DeepSeek also excludes Chinese
+# public holidays from peak, which this file does not model, so costs may be over-estimated.
+peak_hours_utc: ["01:00-04:00", "06:00-10:00"]
+off_peak_factor: 0.5
+# USD per 1M tokens at peak.
+models:
+  deepseek-flash: {in_hit: 0.006, in_miss: 0.30, out: 1.20}
+  deepseek-v4-pro: {in_hit: 0.044, in_miss: 1.32, out: 3.96}
