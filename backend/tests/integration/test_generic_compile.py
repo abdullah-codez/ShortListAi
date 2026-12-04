@@ -13,6 +13,7 @@ from tests import jakes_sample
 
 pytestmark = pytest.mark.integration
 ADAPTER = GenericAdapter()
+CLASSIC_PRESET = "classic_serif"
 
 
 def compile_generic(style: StyleSpec, tectonic: str) -> bytes:
@@ -32,3 +33,11 @@ def test_a_preset_renders_the_sample_on_one_page(preset_id: str, tectonic_bin: s
     assert page_count(pdf) == 1
     for word in ("Jake Ryan", "Southwestern University", "Gitlytics"):
         assert word in text
+
+
+@pytest.mark.parametrize("glyph", [chr(0x2013), chr(0x25E6), chr(0x25AA), "none"])
+def test_every_bullet_glyph_and_a_small_bullet_size_compile(glyph: str, tectonic_bin: str) -> None:
+    style = preset_style(CLASSIC_PRESET).model_dump(mode="json")
+    style["bullets"] = {**style["bullets"], "glyph": glyph, "size_pt": 9}
+    pdf = compile_generic(StyleSpec.model_validate(style), tectonic_bin)
+    assert page_count(pdf) == 1

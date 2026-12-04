@@ -59,7 +59,9 @@
   \item[]\vspace{\slentrygap}%
   \noindent\slrow{\slcellaL}{\slcellaR}{#1}{#2}\par}
 
-\newcommand{\resumeItem}[1]{\item{\slbulletsize #1}}
+% \par inside the group: TeX takes \baselineskip when the paragraph ends, so a smaller bullet size
+% must still be in force then.
+\newcommand{\resumeItem}[1]{\item{\slbulletsize #1\par}}
 \newcommand{\resumeItemListStart}{%
   \begin{itemize}[leftmargin=\dimexpr\slbulletindent+\slbulletgap\relax,
     labelindent=\slbulletindent, labelwidth=\slbulletgap, labelsep=0pt, align=left,

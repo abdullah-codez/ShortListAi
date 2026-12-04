@@ -3,10 +3,10 @@
 By default every section uses `StyleSpec.entry_rows`. `entry_rows` overrides them per section type
 (an education entry that leads with the school), as in Jake's. `layouts` is accepted and ignored
 so one parser serves both adapters: the generic class styles each cell from its slot, so there is
-no separate project layout.
+no separate project layout. Overrides carry no styling (a validator rejects it).
 """
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from shortlist.adapters.jakes.params import EntryLayout
 from shortlist.docmodel.kinds import SectionType
@@ -18,3 +18,17 @@ class GenericParams(BaseModel):
 
     entry_rows: dict[SectionType, list[EntryRow]] = Field(default_factory=dict)
     layouts: dict[SectionType, EntryLayout] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _plain_overrides(self) -> "GenericParams":
+        """The class styles cells from `style.entry_rows` only (D-63), so a per-section override
+        that carries its own bold, italic, small caps or size would be silently ignored."""
+        for section_type, rows in self.entry_rows.items():
+            for row in rows:
+                for slot in (row.left, row.right):
+                    if slot and (slot.bold or slot.italic or slot.smallcaps or slot.size_pt):
+                        raise ValueError(
+                            f"{section_type}: an entry_rows override sets which fields a row "
+                            "shows; its styling comes from style.entry_rows"
+                        )
+        return self

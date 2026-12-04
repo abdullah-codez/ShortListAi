@@ -247,3 +247,15 @@ def test_preamble_additions_are_kept_and_edits_refused() -> None:
     assert ADAPTER.parse(added, v).style.raw_preamble == r"\newcommand{\slmine}{1}"
     with pytest.raises(TexParseError):
         ADAPTER.parse(tex.replace(r"\slsetbase{10.5}", r"\slsetbase{11}", 1), v)
+
+
+def test_a_per_section_override_cannot_carry_styling() -> None:
+    style = style_data()
+    plain = {"left": {"fields": ["org"]}, "right": {"fields": ["location"]}}
+    style["adapter_params"] = {"entry_rows": {"education": [plain]}}
+    assert "Jake Ryan" in render(style=style)
+    style["adapter_params"] = {
+        "entry_rows": {"education": [{**plain, "left": {"fields": ["org"], "bold": True}}]}
+    }
+    with pytest.raises(ValueError, match="styling comes from"):
+        render(style=style)
