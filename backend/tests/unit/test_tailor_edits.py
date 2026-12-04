@@ -177,3 +177,18 @@ def test_the_writer_sees_only_met_claims_and_visible_nodes() -> None:
     ]
     assert "none" in render_claims(REQS, items, FACTS)
     assert "[s2.e1.b1] bullet:" in render_document(base().tree)
+
+
+def test_a_side_project_yes_cannot_be_written_under_a_job() -> None:
+    yes = Fact.model_validate({"id": "x_1", "kind": "skill_use", "source": "answer",
+                               "text": "Have you used Kubernetes, even in a side project? yes",
+                               "skills": ["Kubernetes"]})  # fmt: skip
+    facts = {**FACTS, "x_1": yes}
+    add = EditOp(op_id="a", op="add_bullet", parent_id="s2.e1", reason="x",
+                 text="Deployed services on Kubernetes",
+                 cites={"text": ["x_1"]})  # fmt: skip
+    mixed = rewrite("b", "s2.e1.b1", "Built a FastAPI API on Kubernetes", ["f_1", "x_1"])
+    elsewhere = rewrite("c", "s2.e2.b3", "Maintained 200 printers with FastAPI", ["f_1"])
+    kept, dropped = vet([add, mixed, elsewhere], base().tree, facts, REQS)
+    assert kept == []
+    assert dict(dropped) == {"a": "unanchored", "b": "unanchored", "c": "unanchored"}

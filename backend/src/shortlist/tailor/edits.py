@@ -59,7 +59,7 @@ class SupportOutput(BaseModel):
 
 Dropped = Literal[
     "not_allowed", "unknown_fact", "no_cite", "number", "skill", "drift", "rules", "unsupported",
-    "invalid", "no_change", "removes_item",
+    "invalid", "no_change", "removes_item", "unanchored",
 ]  # fmt: skip
 
 
@@ -192,6 +192,10 @@ def _vet_one(
     parent = op.parent_id if op.op == "add_bullet" else op.node_id
     entry = checks.entry_of(tree, parent) if parent else None
     entry_id = entry.id if entry is not None else (parent if parent else None)
+    if any(f.source == "answer" and f.kind == "skill_use" and f.node_id is None for f in cited):
+        return "unanchored"  # a side-project yes belongs in the skills row, never under a job
+    if not any(_in_entry(tree, f, entry) for f in cited):
+        return "unanchored"  # context and card facts may add to, never replace, this entry's own
     if checks.number_problem(text, cited, origin):
         return "number"
     if checks.skill_problem(text, cited, vocab, origin):
@@ -201,6 +205,14 @@ def _vet_one(
     if checks.writing_problem(text):
         return "rules"
     return None
+
+
+def _in_entry(tree: ContentTree, fact: Fact, entry: Node | None) -> bool:
+    """Whether the fact quotes a node inside the same entry (or, for no entry, the same level)."""
+    if fact.node_id is None:
+        return False
+    found = checks.entry_of(tree, fact.node_id)
+    return (found.id if found else None) == (entry.id if entry else None)
 
 
 def _vet_skills_row(op: EditOp, target: Node | None, facts: Mapping[str, Fact]) -> Dropped | None:
@@ -227,25 +239,36 @@ def _vet_skills_row(op: EditOp, target: Node | None, facts: Mapping[str, Fact]) 
 # ---------------------------------------------------------------------------- support check (T8)
 
 
-def render_for_support(ops: Sequence[EditOp], facts: Mapping[str, Fact]) -> str:
+def render_for_support(ops: Sequence[EditOp], facts: Mapping[str, Fact], tree: ContentTree) -> str:
     blocks = []
     for op in ops:
-        lines = [f"[{op.op_id}] new text: {op.text}"]
-        lines += [f"  fact: {facts[i].text}" for i in dict.fromkeys(op.cites.get("text", []))]
+        parent = op.parent_id if op.op == "add_bullet" else op.node_id
+        entry = checks.entry_of(tree, parent)
+        where = (
+            " at ".join(x for x in (entry.fields.get("title"), entry.fields.get("org")) if x)
+            if entry is not None
+            else "(no job)"
+        )
+        lines = [f"[{op.op_id}] under: {where}", f"  new text: {op.text}"]
+        for i in dict.fromkeys(op.cites.get("text", [])):
+            f = facts[i]
+            place = "in this entry" if _in_entry(tree, f, entry) else "elsewhere"
+            lines.append(f"  fact ({f.source}, {place}): {f.text}")
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
 
 
 async def unsupported(
-    port: ModelPort, ops: Sequence[EditOp], facts: Mapping[str, Fact], *, run: RunCtx
-) -> set[str]:
+    port: ModelPort, ops: Sequence[EditOp], facts: Mapping[str, Fact], tree: ContentTree, *,
+    run: RunCtx,
+) -> set[str]:  # fmt: skip
     """Op ids the verifier says say more than their cited facts. Text ops only; a model that
     doesn't answer for an op leaves it unsupported (strict)."""
     texted = [op for op in ops if op.op in TEXT_OPS]
     if not texted:
         return set()
     out = await port.structured(
-        "verify", SUPPORT, {"ops": render_for_support(texted, facts)}, SupportOutput, run=run
+        "verify", SUPPORT, {"ops": render_for_support(texted, facts, tree)}, SupportOutput, run=run
     )
     ok = {r.op_id for r in out.results if r.supported}
     return {op.op_id for op in texted if op.op_id not in ok}
@@ -300,7 +323,7 @@ async def tailor_edits(
     by_id = {f.id: f for f in facts}
     proposed = await propose(port, base.tree, reqs, items, facts, run=run)
     kept, dropped = vet(proposed, base.tree, by_id, reqs)
-    weak = await unsupported(port, kept, by_id, run=run)
+    weak = await unsupported(port, kept, by_id, base.tree, run=run)
     dropped += [(op_id, "unsupported") for op_id in sorted(weak)]
     kept = [op for op in kept if op.op_id not in weak]
     start = start_document(base, run_id)

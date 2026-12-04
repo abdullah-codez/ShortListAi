@@ -111,7 +111,9 @@ async def fit(
     touched = {o.node_id for o in applied if o.node_id}
     victims = hide_candidates(version.tree, items, by_id, touched)[:MAX_HIDES]
     hides = [
-        EditOp(op_id=f"h{n}", op="hide", node_id=node_id, reason="Hidden to keep the page limit.")
+        EditOp(
+            op_id=f"hide_{n}", op="hide", node_id=node_id, reason="Hidden to keep the page limit."
+        )
         for n, node_id in enumerate(victims, 1)
     ]
     hidden_version, hidden_applied = _build(start, [*applied, *hides], by_id, run_id)
@@ -162,6 +164,6 @@ async def _tighten(
         # the shorter text keeps the old op's identity and is vetted against the *original* wording
         candidate = old.model_copy(update={"text": new.text, "cites": new.cites})
         kept, _ = edits.vet([candidate], tree, by_id, reqs)
-        if kept and not await edits.unsupported(port, kept, by_id, run=run):
+        if kept and not await edits.unsupported(port, kept, by_id, tree, run=run):
             replaced[old.op_id] = kept[0]
     return replaced
