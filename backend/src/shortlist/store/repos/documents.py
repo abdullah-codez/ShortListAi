@@ -34,11 +34,12 @@ class StoredVersion:
 
 
 async def create(
-    conn: AsyncConnection, *, user_id: UUID, document_id: UUID, resume_id: UUID, kind: str
-) -> None:
+    conn: AsyncConnection, *, user_id: UUID, document_id: UUID, resume_id: UUID, kind: str,
+    run_id: UUID | None = None,
+) -> None:  # fmt: skip
     await conn.execute(
-        "insert into documents (id, user_id, resume_id, kind) values (%s, %s, %s, %s)",
-        (document_id, user_id, resume_id, kind),
+        "insert into documents (id, user_id, resume_id, kind, run_id) values (%s, %s, %s, %s, %s)",
+        (document_id, user_id, resume_id, kind, run_id),
     )
 
 
