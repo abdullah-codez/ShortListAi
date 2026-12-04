@@ -100,3 +100,47 @@ def split_date_range(text: str) -> DateRange | None:
 def is_current(dates: str) -> bool:
     """Whether an entry's dates end in Present, Current, Now, … (WRITING_RULES.md → tense)."""
     return _CURRENT_END.search(dates) is not None
+
+
+# ---------------------------------------------------------------------------- the small linter
+# REVISED.md §6: only the error-level rules that catch real problems. Warnings (line count,
+# orphans, metric placement) and the document-convention detection are not in v1.
+
+PLACEHOLDER = re.compile(
+    r"\[[^\]]{0,40}\]|\{[^}]{0,40}\}|\bTBD\b|\bTODO\b|\bXX+%?|\bX%|\bN/A\b|lorem ipsum|\?\?+",
+    re.IGNORECASE,
+)
+BROKEN_NUMBER = re.compile(
+    r"(?<![\d)\w])%|\bNaN\b|\bnull\b|\bundefined\b|\b\d+\s*%{2,}|\b\d+\.\.\d+\b|\bInfinity\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class LintIssue:
+    rule: str  # B1 (empty) B2 B3 B4 B5 B8, P1 (placeholder), N1 (broken number)
+    message: str
+
+
+def lint_bullet(text: str) -> list[LintIssue]:
+    """Error-level problems in text the AI wrote for a bullet. An empty list means it may stand."""
+    from shortlist.rules.canon import spelling_issues  # local: canon imports nothing from here
+
+    issues: list[LintIssue] = []
+    if not text.strip():
+        return [LintIssue("B1", "the bullet is empty")]
+    if PLACEHOLDER.search(text):
+        issues.append(LintIssue("P1", "contains a placeholder"))
+    if BROKEN_NUMBER.search(text):
+        issues.append(LintIssue("N1", "contains a broken number"))
+    if PRONOUN.search(text):
+        issues.append(LintIssue("B2", "uses a personal pronoun"))
+    if WEAK_OPENER.search(text):
+        issues.append(LintIssue("B3", "opens with a weak verb"))
+    if BUZZWORD_VERB.search(text):
+        issues.append(LintIssue("B4", "uses a buzzword verb"))
+    if FILLER.search(text):
+        issues.append(LintIssue("B5", "uses filler or self-praise"))
+    if spelling_issues(text, context="prose"):
+        issues.append(LintIssue("B8", "uses a non-canonical spelling"))
+    return issues

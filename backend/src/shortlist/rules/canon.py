@@ -19,8 +19,8 @@ Ported from v1 (docs/MIGRATION_FROM_V1.md):
   identity, so GitHub, GitLab and Git stay three different skills (D-10), and "GitHub Actions"
   and URLs are never rewritten.
 
-These functions only find and suggest; the linter decides what to apply (M3-T4). The
-skill-equivalence table (`EQUIVALENTS`) arrives in M3-T4.
+These functions only find and suggest; the linter decides what to apply. The skill-equivalence
+table (`EQUIVALENTS`) is at the end of the file.
 """
 
 import re
@@ -242,3 +242,45 @@ def skills_row_display(token: str) -> tuple[str, ...]:
     if _SKILLS_ONLY_GIT.match(token.strip()):
         return ("Git",)
     return canonical_skills(token)
+
+
+# ---------------------------------------------------------------------------- equivalents
+# A requirement skill counts as `equivalent` to a fact skill only when both are the same
+# canonical id, or the pair is listed here **specific -> general** (docs/TAILORING_PIPELINE.md →
+# Allowed equivalence). General -> specific is never equivalent: "vector database" doesn't imply
+# Pinecone, and a sideways pair (Docker -> Kubernetes) is never listed. Keys are the specific
+# skill the *fact* shows; values are the general terms it is allowed to satisfy. Seed of about 20
+# obvious pairs (REVISED.md §6); each addition needs a one-line reason here and a truth review.
+EQUIVALENTS: dict[str, tuple[str, ...]] = {
+    "pinecone": ("vector database", "vector databases"),  # a vector DB product
+    "qdrant": ("vector database", "vector databases"),
+    "milvus": ("vector database", "vector databases"),
+    "weaviate": ("vector database", "vector databases"),
+    "faiss": ("vector search", "similarity search"),  # a similarity-search library
+    "fastapi": ("rest apis", "rest api", "web apis"),  # builds REST APIs by design
+    "django rest framework": ("rest apis", "rest api", "web apis"),
+    "pytorch": ("deep learning", "deep learning frameworks"),
+    "tensorflow": ("deep learning", "deep learning frameworks"),
+    "scikit-learn": ("machine learning",),  # a machine learning library
+    "postgresql": ("sql", "relational databases", "relational database"),
+    "mysql": ("sql", "relational databases", "relational database"),
+    "sqlite": ("sql", "relational databases", "relational database"),
+    "github actions": ("ci/cd", "continuous integration"),  # a CI/CD service
+    "jenkins": ("ci/cd", "continuous integration"),
+    "gitlab ci": ("ci/cd", "continuous integration"),
+    "kubernetes": ("container orchestration",),  # the container orchestrator
+    "docker": ("containerization", "containers"),
+    "terraform": ("infrastructure as code",),  # an IaC tool
+    "ansible": ("infrastructure as code",),
+    "ec2": ("aws",),  # an AWS service
+    "next.js": ("react",),  # a React framework
+    "langchain": ("llm frameworks", "llm application frameworks"),
+    "openai api": ("llm apis", "llm integration"),
+}
+
+
+def equivalent(requirement_skill: str, fact_skill: str) -> bool:
+    """Whether a fact showing `fact_skill` may satisfy a requirement for `requirement_skill`: the
+    same skill, or a listed specific -> general pair (never the other way round)."""
+    want, have = requirement_skill.strip().lower(), fact_skill.strip().lower()
+    return bool(want) and (want == have or want in EQUIVALENTS.get(have, ()))

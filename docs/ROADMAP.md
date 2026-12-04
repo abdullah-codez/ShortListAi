@@ -78,10 +78,10 @@ Line tolerance and SSIM may be printed in the report but are **not** gates.
 
 ## M3: Tailoring
 
-- [ ] **M3-T1** Extend the existing ModelPort only as needed.
-- [ ] **M3-T2** Facts: `extract_facts` + anchoring; context facts.
-- [ ] **M3-T3** JD analysis.
-- [ ] **M3-T4** Small linter + `canon`.
+- [x] **M3-T1** Extend the existing ModelPort only as needed. *Nothing needed yet; the M2-T4 port covers it.*
+- [x] **M3-T2** Facts: `extract_facts` + anchoring; context facts. *`tailor/facts.py`, prompt `extract_facts` v1 (D-72). Storing facts lands with the plan job (T6).*
+- [x] **M3-T3** JD analysis. *`tailor/jd.py`, prompt `analyze_jd` v1.*
+- [x] **M3-T4** Small linter + `canon`. *`rules/linter.py::lint_bullet`, `canon.EQUIVALENTS` (23 pairs).*
 - [ ] **M3-T5** Claim map + `guard_claims` + a small `EQUIVALENTS` seed (about 20 pairs).
 - [ ] **M3-T6** Plan / cards / tailor jobs + cards API.
 - [ ] **M3-T6b** 5 held-out cases (written before prompt tuning).
