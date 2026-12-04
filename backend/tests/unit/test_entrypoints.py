@@ -47,10 +47,11 @@ def test_export_schema_includes_registered_models() -> None:
     assert schema["$defs"]["Example"]["properties"]["name"]["type"] == "string"
 
 
-def test_eval_stubs_run_on_committed_inputs(capsys: pytest.CaptureFixture[str]) -> None:
+def test_eval_runners_run_on_committed_inputs(capsys: pytest.CaptureFixture[str]) -> None:
     manifest = REPO_ROOT / "corpus" / "replica" / "manifest.yaml"
-    assert eval_replica.main(["--manifest", str(manifest)]) == 0
-    assert eval_tailor.main(["--cases", str(REPO_ROOT / "corpus" / "tailoring")]) == 0
+    assert eval_replica.main(["--manifest", str(manifest), "--validate-only"]) == 0
+    assert "manifest valid" in capsys.readouterr().out
+    assert eval_tailor.main(["--cases", str(REPO_ROOT / "corpus" / "tailoring")]) == 0  # stub
     assert "NOT IMPLEMENTED" in capsys.readouterr().out
 
 

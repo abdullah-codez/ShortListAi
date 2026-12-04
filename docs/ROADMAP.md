@@ -58,10 +58,10 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 - [x] **M2-T3 Generic content extraction:** role rules, tree assembly and the coverage gate. *D-64; icon-glyph counts are in the report, private-use characters in node text fail the gate.* *Also: the gate reports "N icon glyphs not reproduced" from `Page.icon_glyphs` (D-62), and icon fonts that do have a ToUnicode map arrive as private-use characters (U+E000-F8FF), which extraction must keep out of nodes or report, never emit as text.*
 - [x] **M2-T4 Minimal ModelPort** (DeepSeek, structured output, retries, `llm_calls`) and the `replica_roles` prompt v1, for ambiguous lines only. *D-65. Verified against DeepSeek's docs, not memory. No live call was made (no key in this environment); tests use a mocked transport and `FakeModelPort`.*
 - [x] **M2-T5 Style extraction** (§4) and the font mapper (§5) with substitution reporting. *D-66.*
-- [ ] **M2-T5r** Minimal style extraction (REVISED.md §2) and the 4-font mapper with substitution notes.
-- [ ] **M2-T6r** The one-pass page-count adjustment (at most 2 compiles) and the HTML side-by-side report (original vs replica PNGs, page counts, missing lines). No scorer.
-- [ ] **M2-T7r** The review flow API: `ready` / `needs_review` / `unsupported`, accept, pick template.
-- [ ] **M2-T8r** `make eval-replica`: run the corpus, print the Gate M2 table and write the HTML report. Record the results, then move on.
+- [x] **M2-T5r** Minimal style extraction (REVISED.md §2) and the 4-font mapper with substitution notes. *D-69; the fuller extraction from M2-T5 stays (it is a superset of the minimum).*
+- [x] **M2-T6r** The one-pass page-count adjustment (at most 2 compiles) and the HTML side-by-side report (original vs replica PNGs, page counts, missing lines). No scorer. *`replica/build.py`, `replica/report.py`; no new decision beyond REVISED.md §2.*
+- [x] **M2-T7r** The review flow API: `ready` / `needs_review` / `unsupported`, accept, pick template. *D-70.*
+- [x] **M2-T8r** `make eval-replica`: run the corpus, print the Gate M2 table and write the HTML report. Record the results, then move on. *`backend/evals/replica.py`; results recorded under Gate M2 below. The CI eval workflow is unchanged: with no Tectonic there, the runner reports NOT RUN as before.*
 
 **Gate M2** (REVISED.md §8). Run on the 24 real resumes plus the existing synthetic set:
 - No resume crashes ingest.
@@ -71,6 +71,8 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 - The user eyeballs an HTML side-by-side report (original vs replica PNGs) for 10 resumes and calls at least 7 acceptable.
 
 Line tolerance and SSIM may be printed in the report but are **not** gates.
+
+*Result (2026-12-04, `make eval-replica`; 20 synthetic + 24 real): crashes 0; silent text loss 0; page count matches 98% of the replicas that compiled; ingest p50 4.9 s (real resumes 5.2 s). Statuses: 40 ready, 4 needs_review (a prose document with no headings and 42 lines unplaced; two resumes with a Greek letter Latin Modern lacks, so the replica can't be built; one resume whose replica is a page shorter). The eyeball check (7 of 10 acceptable) is for the user: `backend/evals/reports/replica.html`.*
 
 ---
 

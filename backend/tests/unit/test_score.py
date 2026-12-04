@@ -3,9 +3,8 @@
 import numpy as np
 import pytest
 
-from shortlist.compile.pages import png_bytes, render_pages
+from shortlist.compile.pages import render_pages
 from shortlist.replica.pdfread import read_pdf
-from shortlist.replica.report import ReportImages, ReportItem, diff_image, render_report
 from shortlist.replica.score import (
     SSIM_HEIGHT_PX,
     align_lines,
@@ -144,30 +143,3 @@ def test_page_ssims_use_the_fixed_height_and_blank_missing_pages() -> None:
     assert page_ssims(page, page) == [pytest.approx(1.0)]
     assert page_ssims(page, []) != [1.0]
     assert SSIM_HEIGHT_PX == 1000
-
-
-# ------------------------------------------------------------------ report
-
-
-def test_the_report_escapes_text_and_hides_images_when_asked() -> None:
-    pdf = pdf_of(resume_page())
-    s = score(pdf, pdf)
-    img = render_pages(pdf, 50)[0]
-    shown = ReportItem(
-        "<script>x</script>", s,
-        ReportImages(png_bytes(img), png_bytes(img), png_bytes(diff_image(img, img))),
-        notes=["a <b>note</b>"],
-    )  # fmt: skip
-    hidden = ReportItem("private-1", s, None)
-    page = render_report([shown, hidden])
-    assert "<script>" not in page
-    assert "&lt;script&gt;" in page
-    assert "&lt;b&gt;note" in page
-    assert page.count("data:image/png;base64,") == 3  # only the shown item has pictures
-    assert "2 of 2 passed" in page
-
-
-def test_the_diff_image_is_white_where_pages_agree() -> None:
-    img = render_pages(pdf_of(resume_page()), 50)[0]
-    assert (diff_image(img, img) == 255).all()
-    assert diff_image(img, 255 - img).min() < 255

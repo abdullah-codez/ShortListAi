@@ -8,7 +8,7 @@ from shortlist.replica.fontmap import family_name, guess_class, map_font
 @pytest.mark.parametrize(
     ("pdf_font", "family"),
     [("ABCDEF+LMRoman10-Regular", "latin-modern-roman"), ("CMR10", "latin-modern-roman"),
-     ("XCharter-Roman", "xcharter"), ("Carlito-Bold", "carlito")],
+     ("Carlito-Bold", "carlito")],
 )  # fmt: skip
 def test_an_exact_match_is_not_a_substitution(pdf_font: str, family: str) -> None:
     choice = map_font(pdf_font)
@@ -20,8 +20,7 @@ def test_an_exact_match_is_not_a_substitution(pdf_font: str, family: str) -> Non
 @pytest.mark.parametrize(
     ("pdf_font", "family"),
     [("ArialMT", "liberation-sans"), ("Arial-BoldMT", "liberation-sans"),
-     ("TimesNewRomanPSMT", "liberation-serif"), ("Calibri", "carlito"),
-     ("CourierNewPSMT", "liberation-mono")],
+     ("TimesNewRomanPSMT", "liberation-serif"), ("Calibri", "carlito")],
 )  # fmt: skip
 def test_a_metric_match_is_reported_as_one(pdf_font: str, family: str) -> None:
     choice = map_font(pdf_font)
@@ -34,8 +33,10 @@ def test_a_metric_match_is_reported_as_one(pdf_font: str, family: str) -> None:
 
 @pytest.mark.parametrize(
     ("pdf_font", "family"),
-    [("Montserrat-Regular", "source-sans-3"), ("Garamond", "xcharter"),
-     ("Consolas", "liberation-mono"), ("SomethingUnknown", "source-sans-3")],
+    [("Montserrat-Regular", "liberation-sans"), ("Garamond", "liberation-serif"),
+     ("Consolas", "liberation-sans"), ("SomethingUnknown", "liberation-sans"),
+     ("CourierNewPSMT", "liberation-sans"), ("XCharter-Roman", "liberation-serif"),
+     ("Lato-Regular", "liberation-sans"), ("Cambria", "liberation-serif")],
 )  # fmt: skip
 def test_an_unknown_font_gets_the_closest_of_its_class_and_is_flagged(
     pdf_font: str, family: str
@@ -86,3 +87,12 @@ def test_weights_the_bundle_has_no_face_for_are_not_passed_off_as_exact(name: st
     choice = map_font(name)
     assert choice.ref.match == "closest"
     assert choice.substitution is not None
+
+
+def test_only_the_four_fonts_are_ever_chosen() -> None:
+    from shortlist.replica.fontmap import ACTIVE_FAMILIES
+
+    names = ["CMR10", "Arial", "Times", "Calibri", "Georgia", "Courier", "Lato", "XCharter",
+             "Cambria", "Roboto-Light", "Mystery", "SourceSansPro-Regular"]  # fmt: skip
+    for name in names:
+        assert map_font(name).ref.family in ACTIVE_FAMILIES, name

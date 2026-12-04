@@ -30,10 +30,10 @@ The envelope is `ErrorEnvelope` in `backend/src/shortlist/api/errors.py`, export
 | --- | --- | --- |
 | `POST /resumes` | multipart `file` (PDF) | `201 {resume_id, run_id}`; ingest is queued |
 | `GET /resumes` | — | `[{resume_id, filename, status, tier, created_at}]` |
-| `GET /resumes/{id}` | — | `{resume_id, status: ingesting\|ready\|needs_review\|unsupported\|failed, tier, score: ReplicaScore, fonts_substituted[], base_document_id}` |
-| `GET /resumes/{id}/review` | — | `{original_pages: [url], replica_pages: [url], score, reasons[]}` (signed URLs, 10 min) |
-| `POST /resumes/{id}/accept` | — | `{status: "ready"}` |
-| `POST /resumes/{id}/template` | `{adapter, preset?}` | `{status: "ready", base_document_id}` |
+| `GET /resumes/{id}` | — | `{resume_id, status: ingesting\|ready\|needs_review\|unsupported\|failed, tier, score: {original_pages, replica_pages, reasons[], missing_lines[], can_accept} (D-70), fonts_substituted[], base_document_id}` |
+| `GET /resumes/{id}/review` | — | `{status, tier, original_pages: [url], replica_pages: [url], replica_ready, reasons[], missing_lines[], fonts_substituted[], can_accept, base_document_id}` (signed URLs, 10 min; D-70) |
+| `POST /resumes/{id}/accept` | — | `{status: "ready"}`; `409 not_ready` when there is no replica with every line placed |
+| `POST /resumes/{id}/template` | `{adapter: "generic", preset}` | `{status: "ready", base_document_id}`; a new studio version with the preset's style and the same content |
 | `DELETE /resumes/{id}` | — | `204`; deletes files, documents, facts and runs (`SECURITY.md`) |
 
 ## Tailor runs
