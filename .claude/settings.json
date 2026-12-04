@@ -21,15 +21,15 @@
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git switch *)",
-      "Bash(git checkout -b *)"
+      "Bash(git checkout -b *)",
+      "Edit(docs/DECISIONS.md)"
     ],
     "ask": [
       "Bash(git push *)",
       "Bash(docker *)",
       "Bash(curl *)",
       "Edit(supabase/migrations/**)",
-      "Edit(backend/evals/baselines/**)",
-      "Edit(docs/DECISIONS.md)"
+      "Edit(backend/evals/baselines/**)"
     ],
     "deny": [
       "Bash(rm -rf *)",

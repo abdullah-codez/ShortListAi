@@ -1,3 +1,5 @@
+REVISED.md (repo root) overrides everything below where they conflict. Read it first.
+
 # ShortListAI v2
 
 ShortListAI tailors a job seeker's resume to one job description (JD) at a time. The output keeps the **visual style of the PDF the user uploaded**, and it never contains a claim the user hasn't backed with evidence or confirmed. The output is LaTeX compiled to PDF. Users edit it in a studio: drag to reorder, click to edit, change fonts, and see the code.
@@ -28,7 +30,7 @@ The specs in `docs/` are the source of truth. Read the one(s) for the area you t
 
 ## Do not assume
 
-- If the docs don't specify something, check `docs/DECISIONS.md`. If it isn't there either, **stop and ask the user**. Don't pick silently. Record the answer in `DECISIONS.md` before implementing.
+- If the docs don't specify something, check `docs/DECISIONS.md` (grep the D-ids you need). If it isn't there either, pick the simplest sensible default, log it as a one-to-three-line entry in `DECISIONS.md`, and continue (REVISED.md §10). Ask the user only for: anything touching REVISED.md §1, an irreversible DB schema choice, anything that costs money, or deleting user data.
 - If code and a spec disagree, the spec wins. If you believe the spec is wrong, say so and propose an edit to the spec. Don't diverge quietly.
 - Never invent model IDs, prices, library APIs or CLI flags. Verify them against current docs, or ask.
 - Work happens in roadmap order. Take tasks from `docs/ROADMAP.md` (use `/next-task`). Don't start a later milestone's work early.

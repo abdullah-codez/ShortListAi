@@ -1,3 +1,5 @@
+Partly superseded by REVISED.md.
+
 # Web app and studio
 
 The web app has two parts: the **flow** (upload → review → JD → cards → result) and the **studio** (editing a document). It talks only to the API (`API.md`). Types come from `web/src/api/types.gen.ts`, which is generated and never hand-edited.
