@@ -72,6 +72,8 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 
 Line tolerance and SSIM may be printed in the report but are **not** gates.
 
+*Result (2026-12-04, `make eval-replica`; 20 synthetic + 24 real): crashes 0; silent text loss 0; page count matches 98% of the replicas that compiled; ingest p50 4.9 s (real resumes 5.2 s). Statuses: 40 ready, 4 needs_review (a prose document with no headings and 42 lines unplaced; two resumes with a Greek letter Latin Modern lacks, so the replica can't be built; one resume whose replica is a page shorter). The eyeball check (7 of 10 acceptable) is for the user: `backend/evals/reports/replica.html`.*
+
 ---
 
 ## M3: Tailoring
