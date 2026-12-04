@@ -157,7 +157,8 @@ def vet(
     kept: list[EditOp] = []
     dropped: list[tuple[str, Dropped]] = []
     seen: set[str] = set()
-    for op in ops:
+    for proposed in ops:
+        op = _tidy_row(proposed, tree)
         reason = _vet_one(op, tree, facts, vocab)
         if op.op_id in seen:
             reason = "invalid"  # a repeated op id can't be told apart in the change list
@@ -187,7 +188,7 @@ def _vet_one(
         return "no_cite"
     text = op.text or ""
     origin = node_text(target) if target is not None and op.op == "rewrite_bullet" else ""
-    if origin and text.strip() == origin.strip():
+    if origin and _bare(text) == _bare(origin):  # only a full stop or spacing differs
         return "no_change"
     parent = op.parent_id if op.op == "add_bullet" else op.node_id
     entry = checks.entry_of(tree, parent) if parent else None
@@ -207,12 +208,32 @@ def _vet_one(
     return None
 
 
+def _bare(text: str) -> str:
+    return " ".join(text.split()).rstrip(".").lower()
+
+
 def _in_entry(tree: ContentTree, fact: Fact, entry: Node | None) -> bool:
     """Whether the fact quotes a node inside the same entry (or, for no entry, the same level)."""
     if fact.node_id is None:
         return False
     found = checks.entry_of(tree, fact.node_id)
     return (found.id if found else None) == (entry.id if entry else None)
+
+
+def _tidy_row(op: EditOp, tree: ContentTree) -> EditOp:
+    """A skills row keeps every item it had (a reorder or an addition is the only change), and
+    cites only the items it adds. This repairs form, never content: the added items are still
+    checked against their cited facts."""
+    target = _node(tree, op.node_id)
+    if op.op != "rewrite_skills_row" or target is None or op.items is None:
+        return op
+    items: list[str] = []
+    for item in [*(i.strip() for i in op.items), *target.items]:
+        if item and item.lower() not in {i.lower() for i in items}:
+            items.append(item)
+    old = {i.lower() for i in target.items}
+    cites = {k: v for k, v in op.cites.items() if k.lower() not in old and k in items}
+    return op.model_copy(update={"items": items, "cites": cites})
 
 
 def _vet_skills_row(op: EditOp, target: Node | None, facts: Mapping[str, Fact]) -> Dropped | None:

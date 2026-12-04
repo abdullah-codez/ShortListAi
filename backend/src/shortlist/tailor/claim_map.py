@@ -191,7 +191,9 @@ def skill_shown(skill: str, fact: Fact) -> bool:
 
 def _supported(req: Requirement, cited: Sequence[Fact]) -> bool:
     if req.skills:
-        return all(any(skill_shown(s, f) for f in cited) for s in req.skills)  # every skill
+        # a posting's skill list is mostly alternatives and examples, so one shown is enough; the
+        # page still names only what a cited fact shows (edits.vet)
+        return any(skill_shown(s, f) for s in req.skills for f in cited)
     wanted = {
         "education": {"education"},
         "credential": {"credential"},

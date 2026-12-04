@@ -89,7 +89,7 @@ Line tolerance and SSIM may be printed in the report but are **not** gates.
 - [x] **M3-T8** Verify (original text on failure). *`tailor/checks.py` (numbers, skills, drift, rules) + `verify_support` v1; an op that fails is dropped.*
 - [x] **M3-T9** Fit. *`tailor/fit.py`, prompt `tailor_tighten` v1: one tighten pass, then up to 6 hides.*
 - [x] **M3-T10** Gap note, saved answers, simple daily quota. *`tailor/summary.py`; saved answers and quota landed with T6.*
-- [x] **M3-T11** `make eval-tailor` with the deterministic checks. *`evals/tailor.py`; it calls the real model only with `--live` (it costs money). Gate M3 itself is not yet run.*
+- [x] **M3-T11** `make eval-tailor` with the deterministic checks. *`evals/tailor.py`; it calls the real model only with `--live` (it costs money). Gate M3 result below.*
 
 **Gate M3** (REVISED.md §8). On 5 held-out cases plus the 3 dev cases:
 - `fabrications = 0`, `trap_hits = 0`, `locked_drift = 0` (deterministic checks only).
@@ -97,6 +97,8 @@ Line tolerance and SSIM may be printed in the report but are **not** gates.
 - p50 at most 90 s.
 - Mean cost at most $0.10.
 - The user reads 3 outputs and says they're usable.
+
+*Result, real DeepSeek model, 2026-12-04, 8 cases (3 dev, 5 held-out run once at the end):* fabrications 0, trap_hits 0, locked_drift 0, rule_errors 0, errors 0; page count unchanged 8/8; p50 24 s; mean cost $0.005 per run (about $0.35 spent on the whole tuning session). Expectations 7/8: dev case c3 flips between runs (its LangGraph expectation passed in 3 of 4 runs); all 5 held-out cases met their expectations. Edits are conservative (0 to 5 per run): most gains are skill-row additions, reordering and wording that mirrors the posting. Reading 3 outputs: pending the user (`backend/evals/reports/tailor.md` after `make eval-tailor ARGS=--live`).
 
 ---
 
