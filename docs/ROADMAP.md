@@ -61,7 +61,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 - [x] **M2-T5r** Minimal style extraction (REVISED.md §2) and the 4-font mapper with substitution notes. *D-69; the fuller extraction from M2-T5 stays (it is a superset of the minimum).*
 - [x] **M2-T6r** The one-pass page-count adjustment (at most 2 compiles) and the HTML side-by-side report (original vs replica PNGs, page counts, missing lines). No scorer. *`replica/build.py`, `replica/report.py`; no new decision beyond REVISED.md §2.*
 - [x] **M2-T7r** The review flow API: `ready` / `needs_review` / `unsupported`, accept, pick template. *D-70.*
-- [ ] **M2-T8r** `make eval-replica`: run the corpus, print the Gate M2 table and write the HTML report. Record the results, then move on.
+- [x] **M2-T8r** `make eval-replica`: run the corpus, print the Gate M2 table and write the HTML report. Record the results, then move on. *`backend/evals/replica.py`; results recorded under Gate M2 below. The CI eval workflow is unchanged: with no Tectonic there, the runner reports NOT RUN as before.*
 
 **Gate M2** (REVISED.md §8). Run on the 24 real resumes plus the existing synthetic set:
 - No resume crashes ingest.
