@@ -118,15 +118,23 @@ async def test_context_facts_are_anchored_in_the_context_text() -> None:
     assert got.dropped == 1
 
 
-def test_an_answer_becomes_a_fact_and_a_skip_makes_none() -> None:
+def test_an_answer_becomes_a_fact_but_a_no_or_a_skip_makes_none() -> None:
     card = Card(id="c1", type="yes_no", question="Have you used Kubernetes?", why="x",
                 key="skill:Kubernetes")  # fmt: skip
     fact = answer_fact(card, True, fact_id="f_9", answer_id="a1")
+    assert fact is not None
     assert fact.source == "answer"
     assert fact.skills == ["Kubernetes"]
-    assert answer_fact(card, False, fact_id="f_10", answer_id="a2").skills == []
+    for nothing in (False, None, "", "  "):  # REVISED.md §1: skipped means "do not claim"
+        assert answer_fact(card, nothing, fact_id="f_10", answer_id="a2") is None
     number = Card(id="c2", type="number", question="How many users?", why="x", key="metric:r:n")
-    assert answer_fact(number, 2000, fact_id="f_11", answer_id="a3").numbers == ["2000"]
+    got = answer_fact(number, 2000, fact_id="f_11", answer_id="a3")
+    assert got is not None
+    assert got.numbers == ["2000"]
+    pct = Card(id="c3", type="number", question="By how much?", why="x", key="m:r:n", unit="%")
+    pct_fact = answer_fact(pct, 40, fact_id="f_12", answer_id="a4")
+    assert pct_fact is not None
+    assert pct_fact.numbers == ["40%"]  # the unit travels with the number
 
 
 def test_numbers_are_read_as_written() -> None:
@@ -221,3 +229,32 @@ def test_each_error_rule_catches_its_problem(text: str, rule: str) -> None:
 )
 def test_clean_bullets_pass(text: str) -> None:
     assert lint_bullet(text) == []
+
+
+@sync
+async def test_a_skills_row_fact_claims_only_whole_items() -> None:
+    """A substring is not a skill: "R" is not in "Redis", "Go" not in "Google Cloud"."""
+    row = ContentTree.model_validate({"root": {"id": "doc", "kind": "document", "children": [
+        {"id": "header", "kind": "header", "fields": {"name": "A B"}, "children": []},
+        {"id": "s1", "kind": "section", "fields": {"type": "skills", "title": "Skills"},
+         "children": [{"id": "s1.r1", "kind": "skills_row", "fields": {"label": "Tools"},
+                       "items": ["R", "Go", "C", "Docker", "Redis", "Google Cloud"]}]},
+    ]}})  # fmt: skip
+    port = FakeModelPort([FactsOutput(facts=[
+        RawFact(node_id="s1.r1", quote="Docker Redis Google Cloud", kind="skill_use"),
+    ])])  # fmt: skip
+    (fact,) = (await extract_resume_facts(port, row, run=RUN)).facts
+    assert set(fact.skills) == {"Docker", "Redis", "Google Cloud"}  # not R, Go or C
+
+
+@sync
+async def test_context_that_says_what_the_user_lacks_or_is_learning_is_not_a_fact() -> None:
+    context = "No Kubernetes experience. I'm learning Rust. I used Docker for two years."
+    port = FakeModelPort([FactsOutput(facts=[
+        RawFact(node_id="context", quote="No Kubernetes experience", skills=["Kubernetes"]),
+        RawFact(node_id="context", quote="I'm learning Rust", skills=["Rust"]),
+        RawFact(node_id="context", quote="I used Docker for two years", skills=["Docker"]),
+    ])])  # fmt: skip
+    got = await extract_context_facts(port, context, first_id=1, run=RUN)
+    assert [f.text for f in got.facts] == ["I used Docker for two years"]
+    assert got.dropped == 2

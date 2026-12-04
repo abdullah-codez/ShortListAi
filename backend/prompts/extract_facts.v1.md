@@ -21,6 +21,8 @@ Rules for facts:
 - One fact per distinct claim. A bullet with two achievements gives two facts with different quotes.
 - Quote only what the line says. Never add a skill, number, employer or date that is not in the line.
 - Skip lines that state no claim (section headings, contact details).
+- Skip anything the person says they lack, are learning, or want or plan to do. Quote only things
+  they say they did or have.
 
 Hard rules:
 - Use only the provided facts. If a claim isn't supported by a cited fact id, don't write it.

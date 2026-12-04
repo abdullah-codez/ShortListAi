@@ -31,6 +31,14 @@ log = get_logger(__name__)
 
 PROMPT = PromptRef(name="extract_facts")
 MAX_FACTS = 120  # a resume has fewer claims than this; more means the model is padding
+# Context text says what the user lacks or is learning as often as what they did. Those are not
+# claims: a quote that says so is dropped whole (a guard that only removes).
+_APOS = "'" + chr(0x2019)
+NOT_A_CLAIM = re.compile(
+    r"\b(?:no|not|never|without|none|lack|lacking|learning|studying|want to|hope to|hoping to|"
+    r"plan to|planning to|interested in|aspir\w*|willing to)\b|n[" + _APOS + r"]t\b",
+    re.IGNORECASE,
+)
 FACT_NODE_KINDS = frozenset({"entry", "bullet", "paragraph", "skills_row"})
 NUMBER = re.compile(r"\$?\d[\d,]*(?:\.\d+)?(?:\s?(?:%|[KkMmBb]\b|x\b|\+))?")
 
@@ -101,6 +109,15 @@ def numbers_in(text: str) -> list[str]:
     return seen
 
 
+def item_in(item: str, quote: str) -> bool:
+    """Whether a skills-row or tech-list `item` is in `quote` as a whole token ("R" is not in
+    "Redis", "Go" is not in "Google Cloud", "R" is not in "R&D")."""
+    cleaned = normalise(item)
+    if not cleaned:
+        return False
+    return re.search(r"(?<![\w+#&/.])" + re.escape(cleaned) + r"(?![\w+#&/])", quote) is not None
+
+
 def skills_in(quote: str, proposed: Sequence[str], *, context: canon.Context) -> list[str]:
     """Canonical skills a quote shows: strict vocabulary matches, plus proposals the strict
     matcher confirms. A proposal the quote doesn't show is dropped."""
@@ -126,7 +143,7 @@ def anchor(
     if not quote or start < 0:
         return None
     if node.items:  # a skills row or a tech list: the items are the skills, as written
-        shown = [i for i in node.items if normalise(i) and normalise(i) in quote]
+        shown = [i for i in node.items if item_in(i, quote)]
         skills = [name for item in shown for name in canon.canonical_skills(item)]
     else:
         skills = skills_in(quote, raw.skills, context="prose")
@@ -181,7 +198,12 @@ async def extract_context_facts(
     for raw in out.facts:
         quote = normalise(raw.quote)
         start = text.find(quote)
-        if not quote or start < 0 or (start, start + len(quote)) in seen:
+        if (
+            not quote
+            or start < 0
+            or (start, start + len(quote)) in seen
+            or NOT_A_CLAIM.search(quote)
+        ):
             dropped += 1
             continue
         seen.add((start, start + len(quote)))
@@ -195,9 +217,19 @@ async def extract_context_facts(
     return ExtractResult(facts, dropped)
 
 
-def answer_fact(card: Card, value: str | float | bool, *, fact_id: str, answer_id: str) -> Fact:
-    """A confirmed card answer as a fact. `text` is built from the question and the value."""
-    said = ("yes" if value else "no") if isinstance(value, bool) else str(value)
+def answer_fact(
+    card: Card, value: str | float | bool | None, *, fact_id: str, answer_id: str
+) -> Fact | None:  # fmt: skip
+    """A confirmed card answer as a fact, or None: a "no", a skip or an empty answer makes no fact
+    (REVISED.md §1: a skipped card means "do not claim"; it goes to the gap note instead)."""
+    if value is None or value is False or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, bool):
+        said = "yes"
+    elif card.type == "number" and card.unit:
+        said = f"{value}{card.unit}" if card.unit == "%" else f"{value} {card.unit}"
+    else:
+        said = str(value)
     kind: FactKind = "metric" if card.type == "number" else "skill_use"
     skill = card.key.removeprefix("skill:") if card.key.startswith("skill:") else None
     text = f"{card.question} {said}"
