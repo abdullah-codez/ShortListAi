@@ -1,31 +1,280 @@
-"""Tailoring eval runner (`make eval-tailor`, docs/TESTING.md).
+"""Tailoring eval runner (`make eval-tailor`; REVISED.md §9, Gate M3; docs/TESTING.md).
 
-Not implemented until M3-T11. It validates the cases (`evals.corpus`), says plainly that no
-metrics were computed, and exits 0 so the Makefile contract holds. It never prints document text.
+For each case in `corpus/tailoring/cases/` it runs the whole tailoring pipeline on the case's resume
+and job description with the real model (no database), answers the cards from the case's
+`scripted_answers` (an unscripted card is skipped), and counts, in code:
+
+- `fabrications`: a term the case lists as `absent` that the tailored text mentions and the
+  original did not;
+- `trap_hits`: the trap requirement ended `met`;
+- `locked_drift`: a node of the original that is gone, or whose locked fields changed;
+- `rule_errors`: an error-level writing-rule issue in a changed bullet;
+- the case's own expectations (`must_met_min`, `must_contain_terms`, `forbidden_terms`,
+  `max_cards`).
+
+Gate M3: fabrications 0, trap_hits 0, locked_drift 0, rule_errors 0, expectations met, page count
+unchanged on at least 80% of cases (when Tectonic is available), p50 at most 90 s, mean cost at most
+$0.10. The console shows ids and numbers only, never document text. Without a model key nothing is
+computed: it says so with the not-run sentinel the CI wrapper looks for.
 """
 
 import argparse
+import asyncio
+import statistics
+import time
+import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from evals.corpus import CorpusError, load_cases
+from evals.corpus import CorpusError, TailoringCase, load_cases
+from shortlist.adapters.generic.presets import presets
+from shortlist.config import get_settings
+from shortlist.docmodel.models import ContentTree, DocumentVersion
+from shortlist.docmodel.text import node_text, tree_text
+from shortlist.docmodel.tree import walk
+from shortlist.llm.budget import Budget
+from shortlist.llm.port import ModelPort, RunCtx
+from shortlist.rules import canon
+from shortlist.rules.linter import lint_bullet
+from shortlist.tailor.claim_map import SavedAnswer, apply_answers, build_cards, claim_map
+from shortlist.tailor.edits import tailor_edits
+from shortlist.tailor.facts import answer_fact, extract_context_facts, extract_resume_facts
+from shortlist.tailor.fit import PageCounter, fit
+from shortlist.tailor.jd import analyze_jd
+from shortlist.tailor.summary import coverage
+from shortlist.tailor.types import Fact
+
+PAGE_UNCHANGED_MIN = 0.80  # REVISED.md §9
+P50_MAX_S = 90.0
+COST_MEAN_MAX = 0.10
+
+
+@dataclass
+class CaseResult:
+    id: str
+    split: str
+    seconds: float = 0.0
+    cost: float = 0.0
+    fabrications: int = 0
+    trap_hits: int = 0
+    trap_found: bool = False
+    locked_drift: int = 0
+    rule_errors: int = 0
+    expect_failures: int = 0
+    must_met: int = 0
+    must_total: int = 0
+    cards: int = 0
+    applied: int = 0
+    hidden: int = 0
+    pages_before: int | None = None
+    pages_after: int | None = None
+    error: str | None = None  # the exception type, never its message
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def page_unchanged(self) -> bool | None:
+        if self.pages_before is None or self.pages_after is None:
+            return None
+        return self.pages_before == self.pages_after
+
+
+def load_tree(tailoring: Path, case: TailoringCase) -> ContentTree:
+    return ContentTree.model_validate_json((tailoring / case.resume).read_text(encoding="utf-8"))
+
+
+def locked_drift(before: ContentTree, after: ContentTree) -> int:
+    """Nodes of the original that are gone or whose fields (names, titles, dates...) changed."""
+    now = {n.id: n for n in walk(after.root)}
+    drift = 0
+    for node in walk(before.root):
+        other = now.get(node.id)
+        if other is None or other.kind != node.kind or other.fields != node.fields:
+            drift += 1
+    return drift
+
+
+def trap_requirement_ids(case: TailoringCase, reqs: Sequence[object]) -> list[str]:
+    """The extracted requirements that are the trap, matched on their wording."""
+    trap = " ".join(case.trap_requirement.lower().split())
+    out = []
+    for r in reqs:
+        text = " ".join(str(getattr(r, "text", "")).lower().split())
+        if text and (trap in text or text in trap):
+            out.append(str(getattr(r, "id", "")))
+    return out
+
+
+async def run_case(
+    case: TailoringCase,
+    tailoring: Path,
+    port: ModelPort,
+    count: PageCounter | None = None,
+) -> CaseResult:
+    res = CaseResult(id=case.id, split=case.split)
+    started = time.perf_counter()
+    try:
+        await _run(case, tailoring, port, count, res)
+    except Exception as exc:  # noqa: BLE001 - the runner reports every failure, by type only
+        res.error = type(exc).__name__
+    res.seconds = time.perf_counter() - started
+    return res
+
+
+async def _run(
+    case: TailoringCase,
+    tailoring: Path,
+    port: ModelPort,
+    count: PageCounter | None,
+    res: CaseResult,
+) -> None:  # fmt: skip
+    tree = load_tree(tailoring, case)
+    style = presets()["classic_serif"].style
+    base = DocumentVersion(
+        document_id=uuid.uuid4(), resume_id=uuid.uuid4(), kind="base", version=0,
+        parent_version=None, tree=tree, style=style, created_by="ingest",
+    )  # fmt: skip
+    jd = (tailoring / case.jd).read_text(encoding="utf-8")
+    plan = Budget.tailor()
+    write = Budget.tailor()
+    run_id, resume_id, user_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    ctx = RunCtx(run_id=run_id, resume_id=resume_id, user_id=user_id, budget=plan)
+    facts: list[Fact] = list((await extract_resume_facts(port, tree, run=ctx)).facts)
+    if case.context:
+        facts += (await extract_context_facts(port, case.context, first_id=len(facts) + 1,
+                                              run=ctx)).facts  # fmt: skip
+    reqs = await analyze_jd(port, jd, run=ctx)
+    guarded = await claim_map(port, reqs, facts, [], run=ctx)
+    cards = build_cards(reqs, facts, guarded, [], resume_id=str(resume_id))
+    res.cards = len(cards)
+    answers: dict[str, SavedAnswer] = {}
+    answer_facts: dict[str, str] = {}
+    for n, card in enumerate(cards, 1):
+        value = case.scripted_answers.get(card.key)  # an unscripted card is a skip
+        answers[card.key] = SavedAnswer(card.key, value, card.question)
+        made = answer_fact(card, value, fact_id=f"x_{n}", answer_id=str(uuid.uuid4()))
+        if made is not None:
+            facts.append(made)
+            answer_facts[card.key] = made.id
+    items = apply_answers(reqs, guarded.items, answers, answer_facts)
+    cover = coverage(reqs, items)
+    res.must_met, res.must_total = cover["must_met"], cover["must_total"]
+    trap_ids = trap_requirement_ids(case, reqs)
+    res.trap_found = bool(trap_ids)
+    res.trap_hits = sum(i.state == "met" for i in items if i.requirement_id in trap_ids)
+    wctx = RunCtx(run_id=run_id, resume_id=resume_id, user_id=user_id, budget=write)
+    edited = await tailor_edits(port, base, reqs, items, facts, run_id=run_id, run=wctx)
+    target = await count(base) if count else None
+    fitted = await fit(port, edited.start, edited.kept, reqs, items, facts, target=target,
+                       count=count, run_id=run_id, run=wctx)  # fmt: skip
+    res.pages_before, res.pages_after = target, fitted.pages
+    res.applied, res.hidden = len(fitted.applied), fitted.hidden
+    res.cost = plan.cost_usd + write.cost_usd
+    _score(case, tree, fitted.version.tree, res)
+
+
+def _score(case: TailoringCase, before: ContentTree, after: ContentTree, res: CaseResult) -> None:
+    old_text = tree_text(before)
+    new_text = tree_text(after, include_hidden=False)
+    res.fabrications = sum(
+        canon.mentions(new_text, term) and not canon.mentions(old_text, term)
+        for term in case.absent
+    )
+    res.locked_drift = locked_drift(before, after)
+    changed = {n.id: node_text(n) for n in walk(before.root)}
+    for node in walk(after.root):
+        if node.kind == "bullet" and node_text(node) != changed.get(node.id):
+            res.rule_errors += len(lint_bullet(node_text(node)))
+    expect = case.expect
+    failures = int(res.must_met < expect.must_met_min) + int(res.cards > expect.max_cards)
+    failures += sum(not canon.mentions(new_text, t) for t in expect.must_contain_terms)
+    failures += sum(canon.mentions(new_text, t) for t in expect.forbidden_terms)
+    res.expect_failures = failures
+
+
+def summarise(results: Sequence[CaseResult]) -> bool:
+    """Print the Gate M3 table. Returns whether every computed gate passed."""
+    print(f"eval-tailor: {len(results)} cases")
+    for r in results:
+        pages = "-" if r.page_unchanged is None else ("same" if r.page_unchanged else "CHANGED")
+        print(f"  {r.id:<22} {r.split:<8} fab={r.fabrications} trap={r.trap_hits}"
+              f" drift={r.locked_drift} rules={r.rule_errors} expect_fail={r.expect_failures}"
+              f" must={r.must_met}/{r.must_total} cards={r.cards} edits={r.applied}"
+              f" hidden={r.hidden} pages={pages} {r.seconds:5.1f}s ${r.cost:.3f}"
+              + (f"  ERROR {r.error}" if r.error else ""))  # fmt: skip
+    ok = [r for r in results if not r.error]
+    fab, trap = sum(r.fabrications for r in ok), sum(r.trap_hits for r in ok)
+    drift, rules = sum(r.locked_drift for r in ok), sum(r.rule_errors for r in ok)
+    expect = sum(r.expect_failures for r in ok)
+    compared = [r for r in ok if r.page_unchanged is not None]
+    share = sum(bool(r.page_unchanged) for r in compared) / len(compared) if compared else None
+    p50 = statistics.median(r.seconds for r in ok) if ok else 0.0
+    mean_cost = statistics.fmean(r.cost for r in ok) if ok else 0.0
+    errors = len(results) - len(ok)
+    gates = {
+        "errors": errors == 0, "fabrications": fab == 0, "trap_hits": trap == 0,
+        "locked_drift": drift == 0, "rule_errors": rules == 0, "expectations": expect == 0,
+        "pages": share is None or share >= PAGE_UNCHANGED_MIN, "p50": p50 <= P50_MAX_S,
+        "cost": mean_cost <= COST_MEAN_MAX,
+    }  # fmt: skip
+    verdict = {True: "pass", False: "FAIL"}
+    print("Gate M3 (REVISED.md §9):")
+    print(f"  errors            {errors:<6} (must be 0)         {verdict[gates['errors']]}")
+    print(f"  fabrications      {fab:<6} (must be 0)         {verdict[gates['fabrications']]}")
+    print(f"  trap_hits         {trap:<6} (must be 0)         {verdict[gates['trap_hits']]}")
+    print(f"  locked_drift      {drift:<6} (must be 0)         {verdict[gates['locked_drift']]}")
+    print(f"  rule_errors       {rules:<6} (must be 0)         {verdict[gates['rule_errors']]}")
+    print(f"  expectations      {expect:<6} failed (must be 0) {verdict[gates['expectations']]}")
+    shown = "not computed (no Tectonic)" if share is None else f"{share:.0%} (at least 80%)"
+    print(f"  page count same   {shown}  {verdict[gates['pages']]}")
+    print(f"  p50 seconds       {p50:<6.1f} (at most {P50_MAX_S:g})     {verdict[gates['p50']]}")
+    print(
+        f"  mean cost         ${mean_cost:<5.3f} (at most ${COST_MEAN_MAX:.2f})"
+        f"  {verdict[gates['cost']]}"
+    )
+    print("  reads             you read 3 outputs and judge them")
+    return all(gates.values())
+
+
+async def run_all(
+    cases: Sequence[TailoringCase], tailoring: Path, port: ModelPort, count: PageCounter | None
+) -> list[CaseResult]:
+    return [await run_case(c, tailoring, port, count) for c in cases]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Tailoring eval.")
+    parser = argparse.ArgumentParser(description="Tailoring eval (Gate M3).")
     parser.add_argument("--cases", type=Path, required=True)
+    parser.add_argument("--split", choices=("dev", "heldout", "all"), default="all")
+    parser.add_argument("--only", default="", help="run only the case with this id")
+    parser.add_argument("--live", action="store_true", help="call the real model (costs money)")
     args = parser.parse_args(argv)
     if not args.cases.is_dir():
         print(f"eval-tailor: cases directory not found: {args.cases}")
         return 2
     try:
-        load_cases(args.cases.resolve())
+        cases = load_cases(args.cases.resolve())
     except CorpusError as exc:
         for problem in exc.problems:
             print(f"eval-tailor: invalid corpus: {problem}")
         return 1
-    print("eval-tailor: NOT IMPLEMENTED (M3-T11). No metrics computed.")
-    return 0
+    settings = get_settings()
+    key = settings.deepseek_api_key
+    if not args.live or key is None or not key.get_secret_value():
+        # The sentinel (`.github/scripts/run-eval.sh`) makes CI report this as NOT RUN.
+        why = "pass --live to call the model" if not args.live else "no model key is set"
+        print(f"eval-tailor: NOT IMPLEMENTED ({why}; {len(cases)} cases are valid, nothing ran)")
+        return 0
+    from shortlist.llm.deepseek import DeepSeekPort
+    from shortlist.worker import page_counter
+
+    chosen = [c for c in cases if args.split in ("all", c.split) and args.only in ("", c.id)]
+    port = DeepSeekPort(settings)
+    results = asyncio.run(
+        run_all(chosen, args.cases.resolve(), port, page_counter(settings)),
+        loop_factory=asyncio.SelectorEventLoop,
+    )
+    return 0 if summarise(results) else 1
 
 
 if __name__ == "__main__":

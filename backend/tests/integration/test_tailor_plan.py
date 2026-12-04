@@ -13,6 +13,7 @@ from shortlist import worker
 from shortlist.compile import worker as compile_worker
 from shortlist.llm.fake import FakeModelPort
 from shortlist.tailor.claim_map import ClaimMapOutput, ModelClaim
+from shortlist.tailor.edits import EditsOutput
 from shortlist.tailor.facts import FactsOutput, RawFact
 from shortlist.tailor.jd import RawRequirement, RequirementsOutput
 from tests.integration import test_api_flow
@@ -53,6 +54,7 @@ def script(node_id: str, quote: str) -> FakeModelPort:
             ModelClaim(requirement_id="q_1", state="confirm", match="adjacent", fact_ids=["f_1"]),
             ModelClaim(requirement_id="q_2", state="gap"),
         ]),
+        EditsOutput(ops=[]),
     ])  # fmt: skip
 
 
@@ -103,11 +105,18 @@ def test_plan_parks_on_cards_and_answers_are_saved(env: Any) -> None:
     _run(drain(settings, storage, port))
     saved = client.get("/v1/profile/answers", headers=headers).json()
     assert [(a["key"], a["value"]) for a in saved] == [("skill:kubernetes", True)]
-    # the write stage isn't built yet (M3-T7): the run fails loudly and the quota is refunded
+    # the write stage ran: a tailored document, coverage, and a gap note; the quota stays spent
     final = client.get(f"/v1/tailor-runs/{run_id}", headers=headers).json()
-    assert final["status"] == "failed"
-    assert final["error"]["code"] == "internal"
-    assert usage(settings, alice) == 0
+    assert final["status"] == "done", final
+    counts = {k: final["coverage"][k] for k in ("must_met", "must_total", "nice_met", "nice_total")}
+    assert counts == {"must_met": 1, "must_total": 2, "nice_met": 0, "nice_total": 0}
+    if "over_pages" in final["coverage"]:  # with a compiler the fit step reports the page count
+        assert final["coverage"]["over_pages"] == 0
+    assert [g["requirement"] for g in final["gap_note"]["must"]] == ["Python"]
+    doc = client.get(f"/v1/documents/{final['document_id']}", headers=headers).json()
+    assert doc["kind"] == "tailored"
+    assert [c.role for c in port.calls] == ["extract", "extract", "plan", "write"]
+    assert usage(settings, alice) == 1
     # a saved answer can be changed and deleted
     answer_id = saved[0]["id"]
     assert client.patch(f"/v1/profile/answers/{answer_id}", headers=headers,

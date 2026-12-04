@@ -13,7 +13,7 @@ here writes LaTeX or page text.
 """
 
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
@@ -25,6 +25,7 @@ from shortlist.llm.budget import Budget
 from shortlist.llm.errors import LLMError
 from shortlist.llm.port import ModelPort, RunCtx
 from shortlist.logs import get_logger
+from shortlist.rendering import queue_compile
 from shortlist.store import jobs
 from shortlist.store.events import add_event
 from shortlist.store.repos import documents, resumes
@@ -37,13 +38,16 @@ from shortlist.tailor.claim_map import (
     claim_map,
     skill_key,
 )
+from shortlist.tailor.edits import tailor_edits
 from shortlist.tailor.facts import (
     answer_fact,
     answer_fits_key,
     extract_context_facts,
     extract_resume_facts,
 )
+from shortlist.tailor.fit import PageCounter, fit
 from shortlist.tailor.jd import JdTooLong, analyze_jd
+from shortlist.tailor.summary import coverage, gap_note
 from shortlist.tailor.types import Card, ClaimItem, Fact, Requirement
 
 log = get_logger(__name__)
@@ -271,7 +275,49 @@ async def apply_card_answers(
     return settled
 
 
-async def run_write(conn: AsyncConnection, port: ModelPort, *, user_id: UUID, run_id: UUID) -> None:
+async def _write(
+    conn: AsyncConnection, port: ModelPort, run: repo.Run, reqs: list[Requirement],
+    items: list[ClaimItem], count: PageCounter | None,
+) -> None:  # fmt: skip
+    """Write, verify and apply the edits, store the tailored document and finish the run."""
+    base = await _base_version(conn, run)
+    budget = Budget.tailor()
+    ctx = RunCtx(run_id=run.id, resume_id=run.resume_id, user_id=run.user_id, budget=budget)
+    await _stage(conn, run, "writing")
+    rows = await repo.list_facts(conn, run.user_id, run.resume_id, None)
+    rows += await repo.list_facts(conn, run.user_id, run.resume_id, run.id)
+    facts = [_fact(r) for r in rows]
+    edited = await tailor_edits(port, base, reqs, items, facts, run_id=run.id, run=ctx)
+    resume = await resumes.get(conn, run.user_id, run.resume_id)
+    fitted = await fit(
+        port, edited.start, edited.kept, reqs, items, facts,
+        target=resume.page_count if resume else None, count=count, run_id=run.id, run=ctx,
+    )  # fmt: skip
+    cards = [Card.model_validate(c) for c in (run.cards or [])]
+    note = gap_note(reqs, items, cards, card_values(run))
+    async with conn.transaction():
+        await documents.create(conn, user_id=run.user_id, document_id=edited.start.document_id,
+                               resume_id=run.resume_id, kind="tailored", run_id=run.id)  # fmt: skip
+        await documents.add_version(conn, run.user_id, edited.start)
+        if fitted.version.version > 0:
+            await documents.add_version(conn, run.user_id, fitted.version)
+        await queue_compile(conn, run.user_id, fitted.version)
+        finished = await repo.update_run(
+            conn, run.user_id, run.id, from_status=("running",), status="done", stage="done",
+            document_id=edited.start.document_id, coverage=coverage(reqs, items, fitted),
+            gap_note=note,
+            cost_usd=run.cost_usd + budget.cost_usd, finished_at=datetime.now(UTC),
+        )  # fmt: skip
+        if not finished:  # failed or finished meanwhile: keep nothing from this attempt
+            raise RunFailed("internal", "the run changed while it was being written")
+        await add_event(conn, user_id=run.user_id, run_id=run.id, type="done",
+                        payload={"document_id": str(edited.start.document_id)})  # fmt: skip
+
+
+async def run_write(
+    conn: AsyncConnection, port: ModelPort, *, user_id: UUID, run_id: UUID,
+    count: PageCounter | None = None,
+) -> None:  # fmt: skip
     """Apply the answers, then write, verify and apply the edits. The edit stages arrive in
     M3-T7..T10; until then a run that reaches here ends `failed` rather than pretend."""
     run = await repo.get_run(conn, user_id, run_id)
@@ -280,8 +326,8 @@ async def run_write(conn: AsyncConnection, port: ModelPort, *, user_id: UUID, ru
     try:
         reqs = [Requirement.model_validate(r) for r in (run.requirements or [])]
         items = [ClaimItem.model_validate(i) for i in (run.claim_map or {}).get("items", [])]
-        await apply_card_answers(conn, run, reqs, items)
-        raise RunFailed("internal", "tailoring edits are not available yet")
+        items = await apply_card_answers(conn, run, reqs, items)
+        await _write(conn, port, run, reqs, items, count)
     except (RunFailed, ValidationError, json.JSONDecodeError) as exc:
         code = exc.code if isinstance(exc, RunFailed) else "internal"
         await fail_run(
@@ -306,7 +352,9 @@ class CardsPayload(BaseModel):
     run_id: UUID
 
 
-async def handle_job(conn: AsyncConnection, job: jobs.Job, port: ModelPort | None) -> None:
+async def handle_job(
+    conn: AsyncConnection, job: jobs.Job, port: ModelPort | None, count: PageCounter | None = None
+) -> None:  # fmt: skip
     """Run one claimed `tailor` or `resume_cards` job and settle it. A transient error retries the
     job; when the retries are used up the run fails loudly (never hangs)."""
     target: CardsPayload | TailorPayload
@@ -324,7 +372,9 @@ async def handle_job(conn: AsyncConnection, job: jobs.Job, port: ModelPort | Non
             elif payload.phase == "plan":
                 await run_plan(conn, port, user_id=payload.user_id, run_id=payload.run_id)
             else:
-                await run_write(conn, port, user_id=payload.user_id, run_id=payload.run_id)
+                await run_write(
+                    conn, port, user_id=payload.user_id, run_id=payload.run_id, count=count
+                )
     except ValidationError:
         async with conn.transaction():
             await jobs.fail(conn, job, "invalid_payload", retry=False)

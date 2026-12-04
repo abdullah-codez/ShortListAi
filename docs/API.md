@@ -41,7 +41,7 @@ The envelope is `ErrorEnvelope` in `backend/src/shortlist/api/errors.py`, export
 | Method + path | Body | Returns |
 | --- | --- | --- |
 | `POST /tailor-runs` | `{resume_id, jd_text, context_text?}` | `201 {run_id}`. Charges quota; refunded if the run fails |
-| `GET /tailor-runs/{id}` | — | `{run_id, status: queued\|running\|awaiting_cards\|done\|failed, stage, document_id?, coverage?, gap_note?, error?, cost_usd}` |
+| `GET /tailor-runs/{id}` | — | `{run_id, status: queued\|running\|awaiting_cards\|done\|failed, stage, document_id?, coverage?, gap_note?, error?, cost_usd}`. `coverage` is `{must_met, must_total, nice_met, nice_total}` plus, when the page count was checked, `{pages, target_pages, over_pages, hidden, tightened}`; `over_pages > 0` means the result is still over the original's length |
 | `GET /tailor-runs/{id}/cards` | — | `{cards: Card[]}` (only while `awaiting_cards`) |
 | `POST /tailor-runs/{id}/cards` | `{answers: [{card_id, value: str \| number \| bool \| null}]}` (`null` = skip) | `202`; the graph resumes |
 

@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import contextlib
 import os
+import shutil
 import signal
 import socket
 from collections.abc import AsyncIterator, Sequence
@@ -43,9 +44,11 @@ from shortlist.store.jobs import Job, JobKind
 from shortlist.store.repos import documents, resumes
 from shortlist.store.storage import Storage, make_storage, review_page_path
 from shortlist.tailor import runner as tailor_runner
+from shortlist.tailor.fit import PageCounter
 
 HANDLED_KINDS: tuple[JobKind, ...] = ("ingest", "tailor", "resume_cards")
 IDLE_WAIT_S = 5.0
+COUNT_TIMEOUT_S = 60.0  # one compile while fitting a tailored document to its page limit
 log = get_logger(__name__)
 TIER_A = (rendering.JAKES,)  # Tier A adapters, by index in TierResult.adapter
 
@@ -234,7 +237,7 @@ async def _reap(conn: AsyncConnection) -> None:
 
 async def run_once(
     conn: AsyncConnection, *, worker: str, storage: Storage, settings: Settings,
-    port: ModelPort | None = None,
+    port: ModelPort | None = None, count: PageCounter | None = None,
 ) -> bool:  # fmt: skip
     """Process one job (ingest first, then tailor and card timeouts) if there is one. Returns
     whether a job was taken. `port` is the model; none means tailor jobs fail loudly."""
@@ -246,7 +249,9 @@ async def run_once(
             async with conn.transaction():
                 other = await jobs.claim(conn, kind, worker)
             if other is not None:
-                await tailor_runner.handle_job(conn, other, port or model_port(settings))
+                await tailor_runner.handle_job(
+                    conn, other, port or model_port(settings), count or page_counter(settings)
+                )
                 return True
         return False
     try:
@@ -276,6 +281,24 @@ async def run_once(
     log.info("ingest.done", resume_id=str(payload.resume_id), tier=out.tier, status=out.status,
              lost=not recorded)  # fmt: skip
     return True
+
+
+def page_counter(settings: Settings) -> PageCounter | None:
+    """Compile a version and count its pages (the fit step), or None when there is no Tectonic."""
+    if shutil.which(settings.tectonic_bin) is None:
+        return None
+
+    async def count(version: DocumentVersion) -> int:
+        adapter = rendering.adapter_for(version)
+        tex = adapter.render(version.tree, version.style).tex
+        assets = {**adapter.assets(version.style), **SUPPORT_ASSETS}
+        out = await asyncio.to_thread(
+            compile_tex, tex, tectonic=settings.tectonic_bin, timeout_s=COUNT_TIMEOUT_S,
+            env=compile_env(), assets=assets,
+        )  # fmt: skip
+        return page_count(out.pdf)
+
+    return count
 
 
 def model_port(settings: Settings) -> ModelPort | None:

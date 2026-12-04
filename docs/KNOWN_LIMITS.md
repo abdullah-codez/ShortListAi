@@ -12,3 +12,5 @@ Exotic edge cases we know about and have decided not to fix or test (REVISED.md 
 - Icons (GitHub, LinkedIn, phone marks) are dropped, not redrawn.
 - `canon.supports` still matches an ordinary-word skill outside the denylist in any prose case (O-12: "Fluent in Spanish" shows Fluent); a card settles it when it matters.
 - JD `years` and `priority` are the model's reading of the posting; only `terms` are checked against it.
+- Write checks: a number written as a word ("3 million") can match a bare "3" in a fact (only the support check catches it); rounding down applies to every number, so "10 engineers" may become "9"; a technology outside the canonical, posting and fact vocabulary, or a new employer or school, is checked only by the support check.
+- Fit: a hide can take an AI-added bullet; a tightened bullet that fails to apply reverts that bullet to the user's text.
