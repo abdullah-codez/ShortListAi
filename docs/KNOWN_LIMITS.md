@@ -14,3 +14,4 @@ Exotic edge cases we know about and have decided not to fix or test (REVISED.md 
 - JD `years` and `priority` are the model's reading of the posting; only `terms` are checked against it.
 - Write checks: a number written as a word ("3 million") can match a bare "3" in a fact (only the support check catches it); rounding down applies to every number, so "10 engineers" may become "9"; a technology outside the canonical, posting and fact vocabulary, or a new employer or school, is checked only by the support check.
 - Fit: a hide can take an AI-added bullet; a tightened bullet that fails to apply reverts that bullet to the user's text.
+- Card notes: a note that names the skill but is weak evidence ("only read about it", "did a tutorial") counts as a yes (skills row only); a denial worded in a way the lexicon doesn't know could pass.

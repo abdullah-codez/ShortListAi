@@ -94,7 +94,7 @@ def test_plan_parks_on_cards_and_answers_are_saved(env: Any) -> None:
     assert cards[0]["question"] == "Have you used Kubernetes, even in a side project?"
     # answers are validated, then saved; a wrong type is refused
     bad = client.post(f"/v1/tailor-runs/{run_id}/cards", headers=headers,
-                      json={"answers": [{"card_id": "c1", "value": "yes"}]})  # fmt: skip
+                      json={"answers": [{"card_id": "c1", "value": 5}]})  # fmt: skip
     assert bad.status_code == 400
     ok = client.post(f"/v1/tailor-runs/{run_id}/cards", headers=headers,
                      json={"answers": [{"card_id": "c1", "value": True}]})  # fmt: skip

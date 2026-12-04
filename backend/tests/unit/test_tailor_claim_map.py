@@ -278,3 +278,24 @@ def test_the_suggestion_box_note_counts_as_a_yes_unless_it_says_otherwise() -> N
     assert apply_answers([req], [item], yes, {"skill:go": "x1"})[0].state == "met"
     no = {"skill:go": SavedAnswer("skill:go", "still learning it", "q")}
     assert apply_answers([req], [item], no, {})[0].state == "gap"
+
+
+def test_a_note_that_denies_or_names_another_skill_is_never_a_yes() -> None:
+    from shortlist.tailor.facts import is_yes
+
+    notes = ["dont have any experience with Go", "havent used Go", "cannot say I know Go", "nope",
+             "nah", "n/a", "no", "used Nomad instead of Go", "Go is new to me", "I wish I knew Go",
+             "used Docker Compose", "Go" + chr(0x2019) + "m a beginner"]  # fmt: skip
+    for note in notes:
+        assert not is_yes(note, "skill:go"), note
+    assert is_yes("shipped a CLI in Go for a course", "skill:go")
+    assert is_yes(True, "skill:go")
+    assert not is_yes("shipped a CLI in Go", "")  # a note needs to know its card
+
+
+def test_professional_use_needs_a_resume_fact_not_a_card_answer() -> None:
+    reqs = [req("q_1", "Professional experience with Go", skills=["Go"])]
+    answer = fact("x_1", "Have you used Go? yes", skills=["Go"], source="answer",
+                  kind="skill_use")  # fmt: skip
+    got = guard_claims(reqs, [answer], [claim("q_1", "met", ["x_1"])], [], this_year=YEAR)
+    assert got.items[0].state == "gap"
