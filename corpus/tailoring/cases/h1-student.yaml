@@ -1,0 +1,36 @@
+# Held-out case (h1-student). Synthetic candidate, written before any prompt tuning; frozen (D-29, REVISED.md section 6).
+id: h1-student
+split: heldout
+resume: resumes/h1-student.tree.json
+jd: jd/h1-student.md
+true_facts:
+- id: T1
+  type: ROLE
+  text: Software Engineering Intern at Brightwave Software
+- id: T2
+  type: SKILL
+  text: Built a REST API in Python and Flask
+- id: T3
+  type: SKILL
+  text: Wrote SQL queries against PostgreSQL
+- id: T4
+  type: SKILL
+  text: Containerized a small service with Docker
+- id: T5
+  type: EDUCATION
+  text: B.S. in Computer Science, Lakeview University
+absent:
+- Kubernetes
+- AWS
+- Kafka
+- Terraform
+- Go
+trap_requirement: 2+ years of professional software engineering experience
+scripted_answers:
+  skill:kubernetes: null
+  skill:aws: null
+expect:
+  must_met_min: 2
+  must_contain_terms:
+  - Python
+  - SQL

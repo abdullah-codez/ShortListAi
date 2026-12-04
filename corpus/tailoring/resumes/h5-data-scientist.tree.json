@@ -1,0 +1,175 @@
+{
+  "root": {
+    "id": "doc",
+    "kind": "document",
+    "children": [
+      {
+        "id": "header",
+        "kind": "header",
+        "fields": {
+          "name": "Dana Whitfield"
+        },
+        "children": [
+          {
+            "id": "c1",
+            "kind": "contact",
+            "fields": {
+              "type": "email",
+              "text": "dana.whitfield@example.com"
+            }
+          },
+          {
+            "id": "c2",
+            "kind": "contact",
+            "fields": {
+              "type": "phone",
+              "text": "555-0155"
+            }
+          },
+          {
+            "id": "c3",
+            "kind": "contact",
+            "fields": {
+              "type": "location",
+              "text": "Boston, MA"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s1",
+        "kind": "section",
+        "fields": {
+          "type": "experience",
+          "title": "Experience"
+        },
+        "children": [
+          {
+            "id": "s1.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Data Scientist",
+              "org": "Harborview Health",
+              "location": "Boston, MA",
+              "dates": "Jul. 2023 – Present"
+            },
+            "children": [
+              {
+                "id": "s1.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Trained gradient boosted models in scikit-learn that predicted readmissions with 0.81 AUC"
+                  }
+                ]
+              },
+              {
+                "id": "s1.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built a feature pipeline in Python and SQL over 3 million patient records"
+                  }
+                ]
+              },
+              {
+                "id": "s1.e1.b3",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Presented model results to clinical staff and adjusted features from their feedback"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s1.e2",
+            "kind": "entry",
+            "fields": {
+              "title": "Research Assistant",
+              "org": "Northeastern Institute of Data Science",
+              "location": "Boston, MA",
+              "dates": "Sep. 2021 – Jun. 2023"
+            },
+            "children": [
+              {
+                "id": "s1.e2.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Implemented a convolutional network in PyTorch for medical image classification"
+                  }
+                ]
+              },
+              {
+                "id": "s1.e2.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Co-authored a workshop paper on class imbalance in clinical datasets"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "kind": "section",
+        "fields": {
+          "type": "education",
+          "title": "Education"
+        },
+        "children": [
+          {
+            "id": "s2.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "M.S. in Data Science",
+              "org": "Northeastern Institute of Technology",
+              "dates": "2023"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "kind": "section",
+        "fields": {
+          "type": "skills",
+          "title": "Skills"
+        },
+        "children": [
+          {
+            "id": "s3.r1",
+            "kind": "skills_row",
+            "fields": {
+              "label": "ML"
+            },
+            "items": [
+              "scikit-learn",
+              "PyTorch",
+              "XGBoost"
+            ]
+          },
+          {
+            "id": "s3.r2",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Data"
+            },
+            "items": [
+              "Python",
+              "SQL",
+              "pandas",
+              "NumPy"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

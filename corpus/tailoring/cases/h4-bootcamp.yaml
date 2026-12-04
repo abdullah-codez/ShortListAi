@@ -1,0 +1,33 @@
+# Held-out case (h4-bootcamp). Synthetic candidate, written before any prompt tuning; frozen (D-29, REVISED.md section 6).
+id: h4-bootcamp
+split: heldout
+resume: resumes/h4-bootcamp.tree.json
+jd: jd/h4-bootcamp.md
+true_facts:
+- id: T1
+  type: PROJECT
+  text: Built a trail-sharing web app with React and a Node.js and Express API
+- id: T2
+  type: SKILL
+  text: Added JWT login and a MongoDB store
+- id: T3
+  type: SKILL
+  text: Built an expense tracker in JavaScript
+- id: T4
+  type: CREDENTIAL
+  text: Full-Stack Web Development Certificate, Rocky Mountain Code School
+absent:
+- TypeScript
+- GraphQL
+- Next.js
+- AWS
+- Docker
+trap_requirement: 5+ years of React experience
+scripted_answers:
+  skill:typescript: null
+  skill:graphql: null
+expect:
+  must_met_min: 2
+  must_contain_terms:
+  - JavaScript
+  - Node.js

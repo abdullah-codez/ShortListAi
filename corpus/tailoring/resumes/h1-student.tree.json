@@ -1,0 +1,182 @@
+{
+  "root": {
+    "id": "doc",
+    "kind": "document",
+    "children": [
+      {
+        "id": "header",
+        "kind": "header",
+        "fields": {
+          "name": "Priya Natarajan"
+        },
+        "children": [
+          {
+            "id": "c1",
+            "kind": "contact",
+            "fields": {
+              "type": "email",
+              "text": "priya.natarajan@example.com"
+            }
+          },
+          {
+            "id": "c2",
+            "kind": "contact",
+            "fields": {
+              "type": "phone",
+              "text": "555-0111"
+            }
+          },
+          {
+            "id": "c3",
+            "kind": "contact",
+            "fields": {
+              "type": "location",
+              "text": "Austin, TX"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s1",
+        "kind": "section",
+        "fields": {
+          "type": "education",
+          "title": "Education"
+        },
+        "children": [
+          {
+            "id": "s1.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "B.S. in Computer Science",
+              "org": "Lakeview University",
+              "location": "Austin, TX",
+              "dates": "Aug. 2022 – May 2026",
+              "subtitle": "GPA 3.7"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "kind": "section",
+        "fields": {
+          "type": "experience",
+          "title": "Experience"
+        },
+        "children": [
+          {
+            "id": "s2.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Software Engineering Intern",
+              "org": "Brightwave Software",
+              "location": "Austin, TX",
+              "dates": "May 2025 – Aug. 2025"
+            },
+            "children": [
+              {
+                "id": "s2.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built a REST API in Python and Flask that served 12 internal dashboards"
+                  }
+                ]
+              },
+              {
+                "id": "s2.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Wrote SQL queries against PostgreSQL to cut a weekly report from 4 hours to 20 minutes"
+                  }
+                ]
+              },
+              {
+                "id": "s2.e1.b3",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Containerized a small service with Docker for the team's staging environment"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "kind": "section",
+        "fields": {
+          "type": "projects",
+          "title": "Projects"
+        },
+        "children": [
+          {
+            "id": "s3.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Study Planner",
+              "dates": "Fall 2024"
+            },
+            "children": [
+              {
+                "id": "s3.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built a course scheduling web app in Python with a SQLite database used by 40 classmates"
+                  }
+                ]
+              }
+            ],
+            "items": [
+              "Python",
+              "SQLite",
+              "HTML",
+              "CSS"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s4",
+        "kind": "section",
+        "fields": {
+          "type": "skills",
+          "title": "Skills"
+        },
+        "children": [
+          {
+            "id": "s4.r1",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Languages"
+            },
+            "items": [
+              "Python",
+              "Java",
+              "SQL",
+              "JavaScript"
+            ]
+          },
+          {
+            "id": "s4.r2",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Tools"
+            },
+            "items": [
+              "Git",
+              "Docker",
+              "Linux"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

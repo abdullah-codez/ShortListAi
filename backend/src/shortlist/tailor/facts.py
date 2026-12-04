@@ -217,6 +217,17 @@ async def extract_context_facts(
     return ExtractResult(facts, dropped)
 
 
+def answer_fits_key(key: str, value: object) -> bool:
+    """A saved answer has the type its card asked for: skill = yes, metric = number, own = text."""
+    if key.startswith("skill:"):
+        return value is True
+    if key.startswith("metric:"):
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if key.startswith("own:"):
+        return isinstance(value, str)
+    return False
+
+
 def answer_fact(
     card: Card, value: str | float | bool | None, *, fact_id: str, answer_id: str
 ) -> Fact | None:  # fmt: skip
@@ -224,6 +235,8 @@ def answer_fact(
     (REVISED.md §1: a skipped card means "do not claim"; it goes to the gap note instead)."""
     if value is None or value is False or (isinstance(value, str) and not value.strip()):
         return None
+    if not answer_fits_key(card.key, value):
+        return None  # a text or number can't stand in for a yes (a hand-edited saved answer)
     if isinstance(value, bool):
         said = "yes"
     elif card.type == "number" and card.unit:

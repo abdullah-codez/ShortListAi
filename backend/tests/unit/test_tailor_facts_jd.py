@@ -131,7 +131,7 @@ def test_an_answer_becomes_a_fact_but_a_no_or_a_skip_makes_none() -> None:
     got = answer_fact(number, 2000, fact_id="f_11", answer_id="a3")
     assert got is not None
     assert got.numbers == ["2000"]
-    pct = Card(id="c3", type="number", question="By how much?", why="x", key="m:r:n", unit="%")
+    pct = Card(id="c3", type="number", question="By how much?", why="x", key="metric:r:n", unit="%")
     pct_fact = answer_fact(pct, 40, fact_id="f_12", answer_id="a4")
     assert pct_fact is not None
     assert pct_fact.numbers == ["40%"]  # the unit travels with the number

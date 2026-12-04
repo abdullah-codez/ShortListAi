@@ -39,13 +39,20 @@ def channel(kind: JobKind) -> str:
 
 
 async def enqueue(
-    conn: AsyncConnection, kind: JobKind, payload: JsonValue, *, max_attempts: int = 3
+    conn: AsyncConnection,
+    kind: JobKind,
+    payload: JsonValue,
+    *,
+    max_attempts: int = 3,
+    run_after: timedelta | None = None,
 ) -> int:
-    """Insert a queued job and wake listeners. Runs in the caller's transaction."""
+    """Insert a queued job and wake listeners. Runs in the caller's transaction. `run_after` delays
+    the job (the card timeout)."""
     row = await (
         await conn.execute(
-            "insert into jobs (kind, payload, max_attempts) values (%s, %s, %s) returning id",
-            (kind, Jsonb(payload), max_attempts),
+            "insert into jobs (kind, payload, max_attempts, run_after)"
+            " values (%s, %s, %s, now() + %s) returning id",
+            (kind, Jsonb(payload), max_attempts, run_after or timedelta(0)),
         )
     ).fetchone()
     assert row is not None

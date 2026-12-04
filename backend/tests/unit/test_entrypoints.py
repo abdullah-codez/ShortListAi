@@ -20,7 +20,7 @@ def test_job_worker_fails_loudly_without_a_database(monkeypatch: pytest.MonkeyPa
     from shortlist.config import Settings
 
     monkeypatch.setattr(worker, "get_settings", lambda: Settings(_env_file=None, database_url=None))
-    assert worker.HANDLED_KINDS == ("ingest",)
+    assert worker.HANDLED_KINDS == ("ingest", "tailor", "resume_cards")
     assert worker.main([]) == 1
 
 

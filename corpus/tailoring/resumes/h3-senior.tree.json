@@ -1,0 +1,194 @@
+{
+  "root": {
+    "id": "doc",
+    "kind": "document",
+    "children": [
+      {
+        "id": "header",
+        "kind": "header",
+        "fields": {
+          "name": "Elena Vasquez"
+        },
+        "children": [
+          {
+            "id": "c1",
+            "kind": "contact",
+            "fields": {
+              "type": "email",
+              "text": "elena.vasquez@example.com"
+            }
+          },
+          {
+            "id": "c2",
+            "kind": "contact",
+            "fields": {
+              "type": "phone",
+              "text": "555-0133"
+            }
+          },
+          {
+            "id": "c3",
+            "kind": "contact",
+            "fields": {
+              "type": "location",
+              "text": "Seattle, WA"
+            }
+          },
+          {
+            "id": "c4",
+            "kind": "contact",
+            "fields": {
+              "type": "link",
+              "text": "github.com/evasquez"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s1",
+        "kind": "section",
+        "fields": {
+          "type": "experience",
+          "title": "Experience"
+        },
+        "children": [
+          {
+            "id": "s1.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Senior Software Engineer",
+              "org": "Cascade Payments",
+              "location": "Seattle, WA",
+              "dates": "Mar. 2020 – Present"
+            },
+            "children": [
+              {
+                "id": "s1.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Led a team of 5 engineers building a payment routing service in Go that handles 3,000 requests per second"
+                  }
+                ]
+              },
+              {
+                "id": "s1.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Migrated 14 services to Kubernetes, cutting deploy time from 40 minutes to 6 minutes"
+                  }
+                ]
+              },
+              {
+                "id": "s1.e1.b3",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Designed PostgreSQL schemas and read replicas that reduced p99 latency by 35%"
+                  }
+                ]
+              },
+              {
+                "id": "s1.e1.b4",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Mentored 4 junior engineers through code review and weekly design sessions"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s1.e2",
+            "kind": "entry",
+            "fields": {
+              "title": "Software Engineer",
+              "org": "Pine Street Systems",
+              "location": "Seattle, WA",
+              "dates": "Jun. 2016 – Feb. 2020"
+            },
+            "children": [
+              {
+                "id": "s1.e2.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built a metrics pipeline in Python that processed 2 TB of logs per day"
+                  }
+                ]
+              },
+              {
+                "id": "s1.e2.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Introduced CI with Jenkins, raising automated test coverage from 30% to 78%"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "kind": "section",
+        "fields": {
+          "type": "education",
+          "title": "Education"
+        },
+        "children": [
+          {
+            "id": "s2.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "B.S. in Computer Engineering",
+              "org": "Puget Sound University",
+              "dates": "2016"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "kind": "section",
+        "fields": {
+          "type": "skills",
+          "title": "Skills"
+        },
+        "children": [
+          {
+            "id": "s3.r1",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Languages"
+            },
+            "items": [
+              "Go",
+              "Python",
+              "SQL",
+              "Bash"
+            ]
+          },
+          {
+            "id": "s3.r2",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Infrastructure"
+            },
+            "items": [
+              "Kubernetes",
+              "Docker",
+              "PostgreSQL",
+              "AWS",
+              "Jenkins"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -82,9 +82,9 @@ Line tolerance and SSIM may be printed in the report but are **not** gates.
 - [x] **M3-T2** Facts: `extract_facts` + anchoring; context facts. *`tailor/facts.py`, prompt `extract_facts` v1 (D-72). Storing facts lands with the plan job (T6).*
 - [x] **M3-T3** JD analysis. *`tailor/jd.py`, prompt `analyze_jd` v1.*
 - [x] **M3-T4** Small linter + `canon`. *`rules/linter.py::lint_bullet`, `canon.EQUIVALENTS` (23 pairs).*
-- [ ] **M3-T5** Claim map + `guard_claims` + a small `EQUIVALENTS` seed (about 20 pairs).
-- [ ] **M3-T6** Plan / cards / tailor jobs + cards API.
-- [ ] **M3-T6b** 5 held-out cases (written before prompt tuning).
+- [x] **M3-T5** Claim map + `guard_claims` + a small `EQUIVALENTS` seed (about 20 pairs). *`tailor/claim_map.py`, prompt `claim_map` v1 (D-73).*
+- [x] **M3-T6** Plan / cards / tailor jobs + cards API. *`tailor/runner.py`, `api/routes/tailor.py`, `api/routes/profile.py` (D-73). The write stage lands with T7..T10.*
+- [x] **M3-T6b** 5 held-out cases (written before prompt tuning). *`corpus/tailoring/cases/h1..h5`: student, career changer, senior, bootcamp, junior data scientist; all `split: heldout`, frozen, validated by `python -m evals.corpus`. Not to be used while iterating on prompts (D-29).*
 - [ ] **M3-T7** Edits.
 - [ ] **M3-T8** Verify (original text on failure).
 - [ ] **M3-T9** Fit.
