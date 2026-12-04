@@ -14,7 +14,7 @@ import contextlib
 import os
 import signal
 import socket
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
@@ -32,17 +32,19 @@ from shortlist.compile.support import SUPPORT_ASSETS
 from shortlist.compile.tectonic import CompileFailed, FailureKind, compile_tex
 from shortlist.config import ConfigError, Settings, compile_env, get_settings
 from shortlist.docmodel.models import ContentTree, DocumentVersion, StyleSpec
+from shortlist.llm.port import ModelPort
 from shortlist.logs import configure_logging, get_logger
 from shortlist.replica.build import build_tier_b
 from shortlist.replica.pdfread import UnreadablePdf, read_pdf
 from shortlist.replica.tiering import tier_of
 from shortlist.store import jobs
 from shortlist.store.events import add_event
-from shortlist.store.jobs import Job
+from shortlist.store.jobs import Job, JobKind
 from shortlist.store.repos import documents, resumes
 from shortlist.store.storage import Storage, make_storage, review_page_path
+from shortlist.tailor import runner as tailor_runner
 
-HANDLED_KINDS: tuple[str, ...] = ("ingest",)
+HANDLED_KINDS: tuple[JobKind, ...] = ("ingest", "tailor", "resume_cards")
 IDLE_WAIT_S = 5.0
 log = get_logger(__name__)
 TIER_A = (rendering.JAKES,)  # Tier A adapters, by index in TierResult.adapter
@@ -231,13 +233,21 @@ async def _reap(conn: AsyncConnection) -> None:
 
 
 async def run_once(
-    conn: AsyncConnection, *, worker: str, storage: Storage, settings: Settings
-) -> bool:
-    """Process one ingest job if there is one. Returns whether a job was taken."""
+    conn: AsyncConnection, *, worker: str, storage: Storage, settings: Settings,
+    port: ModelPort | None = None,
+) -> bool:  # fmt: skip
+    """Process one job (ingest first, then tailor and card timeouts) if there is one. Returns
+    whether a job was taken. `port` is the model; none means tailor jobs fail loudly."""
     await _reap(conn)
     async with conn.transaction():
         job = await jobs.claim(conn, "ingest", worker)
     if job is None:
+        for kind in HANDLED_KINDS[1:]:
+            async with conn.transaction():
+                other = await jobs.claim(conn, kind, worker)
+            if other is not None:
+                await tailor_runner.handle_job(conn, other, port or model_port(settings))
+                return True
         return False
     try:
         payload = IngestPayload.model_validate(job.payload)
@@ -268,6 +278,23 @@ async def run_once(
     return True
 
 
+def model_port(settings: Settings) -> ModelPort | None:
+    """The DeepSeek port, or None when no key is set (tailor jobs then fail with a clear code)."""
+    if settings.deepseek_api_key is None or not settings.deepseek_api_key.get_secret_value():
+        return None
+    from shortlist.llm.calls import db_recorder
+    from shortlist.llm.deepseek import DeepSeekPort
+
+    @contextlib.asynccontextmanager
+    async def connect() -> AsyncIterator[AsyncConnection]:
+        async with await AsyncConnection.connect(
+            settings.require_database_url(), autocommit=True
+        ) as conn:
+            yield conn
+
+    return DeepSeekPort(settings, record=db_recorder(connect))
+
+
 async def serve(settings: Settings, *, once: bool = False) -> None:
     worker = f"ingest@{socket.gethostname()}:{os.getpid()}"
     storage = make_storage(settings)
@@ -279,7 +306,8 @@ async def serve(settings: Settings, *, once: bool = False) -> None:
     async with await AsyncConnection.connect(
         settings.require_database_url(), autocommit=True
     ) as conn:
-        await conn.execute(f"listen {jobs.channel('ingest')}")
+        for kind in HANDLED_KINDS:
+            await conn.execute(f"listen {jobs.channel(kind)}")
         while not stop.is_set():
             if await run_once(conn, worker=worker, storage=storage, settings=settings):
                 continue

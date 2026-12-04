@@ -1,0 +1,350 @@
+"""Running a tailor request as jobs (M3-T6; REVISED.md §6: no LangGraph, two phases).
+
+- **plan** (job `tailor`, phase `plan`): load the base document and the facts (extracting them once
+  per resume), read the JD, build the claim map, guard it, rank the cards. The cards, requirements
+  and claim map are saved on the run. With cards the run waits (`awaiting_cards`) and a
+  `resume_cards` job is scheduled for the card timeout; without, it goes straight to writing.
+- **write** (job `tailor`, phase `write`): apply the answers (a skip means "do not claim"), then
+  write, verify and apply the edits (M3-T7..T10).
+
+Every model call goes through `ModelPort` with the run's budget. A model failure fails the run
+loudly with a code and a message, refunds the quota and leaves the document untouched. Nothing
+here writes LaTeX or page text.
+"""
+
+import json
+from datetime import timedelta
+from typing import Any, Literal
+from uuid import UUID
+
+from psycopg import AsyncConnection
+from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
+
+from shortlist.docmodel.models import DocumentVersion
+from shortlist.llm.budget import Budget
+from shortlist.llm.errors import LLMError
+from shortlist.llm.port import ModelPort, RunCtx
+from shortlist.logs import get_logger
+from shortlist.store import jobs
+from shortlist.store.events import add_event
+from shortlist.store.repos import documents, resumes
+from shortlist.store.repos import tailor as repo
+from shortlist.tailor.claim_map import (
+    Guarded,
+    SavedAnswer,
+    apply_answers,
+    build_cards,
+    claim_map,
+    skill_key,
+)
+from shortlist.tailor.facts import (
+    answer_fact,
+    extract_context_facts,
+    extract_resume_facts,
+)
+from shortlist.tailor.jd import JdTooLong, analyze_jd
+from shortlist.tailor.types import Card, ClaimItem, Fact, Requirement
+
+log = get_logger(__name__)
+
+CARD_TIMEOUT_S = 600  # DECISIONS.md O-10: a card waits this long, then it is skipped
+RUN_FACT_PREFIX = "x"  # ids of facts that belong to one run (context and answers)
+
+
+class RunFailed(Exception):
+    """A run that can't go on: `code` and `message` reach the user (API.md error codes)."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _fact(row: dict[str, Any]) -> Fact:
+    return Fact.model_validate(row)
+
+
+async def _stage(conn: AsyncConnection, run: repo.Run, stage: str) -> None:
+    await repo.update_run(conn, run.user_id, run.id, status="running", stage=stage)
+    await add_event(conn, user_id=run.user_id, run_id=run.id, type="stage",
+                    payload={"stage": stage, "status": "running"})  # fmt: skip
+
+
+async def fail_run(conn: AsyncConnection, run: repo.Run, code: str, message: str) -> None:
+    """Fail the run (idempotent), refund the quota and tell the user. Never leaves a half result."""
+    async with conn.transaction():
+        changed = await repo.update_run(
+            conn, run.user_id, run.id, from_status=("queued", "running", "awaiting_cards"),
+            status="failed", error={"code": code, "message": message},
+        )  # fmt: skip
+        if changed:
+            await repo.refund_quota(conn, run.user_id)
+            await add_event(conn, user_id=run.user_id, run_id=run.id, type="failed",
+                            payload={"error": {"code": code, "message": message}})  # fmt: skip
+
+
+def saved_answers(rows: list[dict[str, Any]]) -> list[SavedAnswer]:
+    return [SavedAnswer(r["key"], r["value"], r["question"]) for r in rows]
+
+
+def _answer_card(a: SavedAnswer) -> Card:
+    """A card shaped like the question that was asked, to build the answer's fact from."""
+    node = a.key.split(":", 2)[2] if a.key.startswith(("metric:", "own:")) else None
+    kind = (
+        "number"
+        if isinstance(a.value, (int, float)) and not isinstance(a.value, bool)
+        else ("yes_no" if isinstance(a.value, bool) else "short_text")
+    )
+    return Card(
+        id="saved", type=kind, question=a.question or a.key, why="", key=a.key, node_id=node
+    )
+
+
+def answers_to_facts(
+    answers: list[SavedAnswer], *, prefix: str, start: int = 1,
+    answer_ids: dict[str, str] | None = None,
+) -> list[Fact]:  # fmt: skip
+    """A fact for every answer that is a real yes, number or text (a no or a skip makes none)."""
+    out: list[Fact] = []
+    for a in answers:
+        fact = answer_fact(
+            _answer_card(a), a.value, fact_id=f"{prefix}{start + len(out)}",
+            answer_id=(answer_ids or {}).get(a.key, "00000000-0000-0000-0000-000000000000"),
+        )  # fmt: skip
+        if fact is not None:
+            out.append(fact)
+    return out
+
+
+async def run_plan(conn: AsyncConnection, port: ModelPort, *, user_id: UUID, run_id: UUID) -> None:
+    run = await repo.get_run(conn, user_id, run_id)
+    if run is None or run.status not in ("queued", "running"):
+        return  # gone, or already past this phase (a retried job)
+    try:
+        await _plan(conn, port, run)
+    except LLMError as exc:
+        log.warning("plan.failed", code=exc.code, run_id=str(run_id))
+        await fail_run(conn, run, exc.code, "the model service couldn't finish this run")
+    except JdTooLong:
+        await fail_run(conn, run, "text_too_long", "the job description is too long")
+    except RunFailed as exc:
+        await fail_run(conn, run, exc.code, exc.message)
+
+
+async def _base_version(conn: AsyncConnection, run: repo.Run) -> DocumentVersion:
+    resume = await resumes.get(conn, run.user_id, run.resume_id)
+    if resume is None or resume.base_document_id is None:
+        raise RunFailed("not_ready", "the resume isn't ready to tailor yet")
+    stored = await documents.get(conn, run.user_id, resume.base_document_id)
+    if stored is None:
+        raise RunFailed("not_ready", "the resume isn't ready to tailor yet")
+    return stored.version
+
+
+async def _plan(conn: AsyncConnection, port: ModelPort, run: repo.Run) -> None:
+    base = await _base_version(conn, run)
+    budget = Budget.tailor()
+    ctx = RunCtx(run_id=run.id, resume_id=run.resume_id, user_id=run.user_id, budget=budget)
+    await _stage(conn, run, "facts")
+    rows = await repo.list_facts(conn, run.user_id, run.resume_id, None)
+    if rows:
+        facts = [_fact(r) for r in rows]
+    else:
+        facts = (await extract_resume_facts(port, base.tree, run=ctx)).facts
+        async with conn.transaction():
+            await repo.replace_facts(conn, run.user_id, run.resume_id, None,
+                                     [f.model_dump(mode="json") for f in facts])  # fmt: skip
+    prefix = f"{RUN_FACT_PREFIX}{run.id.hex[:6]}_"
+    run_facts: list[Fact] = []
+    if run.context_text and run.context_text.strip():
+        got = await extract_context_facts(port, run.context_text, first_id=1, run=ctx)
+        run_facts += [
+            f.model_copy(update={"id": f"{prefix}{n}"}) for n, f in enumerate(got.facts, 1)
+        ]
+    saved = saved_answers(await repo.list_answers(conn, run.user_id))
+    run_facts += answers_to_facts(saved, prefix=f"{prefix}a", start=1)
+    async with conn.transaction():
+        await repo.replace_facts(conn, run.user_id, run.resume_id, run.id,
+                                 [f.model_dump(mode="json") for f in run_facts])  # fmt: skip
+    all_facts = [*facts, *run_facts]
+    await _stage(conn, run, "requirements")
+    reqs = await analyze_jd(port, run.jd_text, run=ctx)
+    await _stage(conn, run, "claims")
+    guarded = await claim_map(port, reqs, all_facts, saved, run=ctx)
+    cards = build_cards(reqs, all_facts, guarded, saved, resume_id=str(run.resume_id))
+    payload: dict[str, JsonValue] = {"user_id": str(run.user_id), "run_id": str(run.id)}
+    async with conn.transaction():
+        await repo.update_run(
+            conn, run.user_id, run.id,
+            requirements=[r.model_dump(mode="json") for r in reqs],
+            claim_map={"items": [i.model_dump(mode="json") for i in guarded.items],
+                       "relevance": guarded.relevance},
+            cards=[c.model_dump(mode="json") for c in cards], cost_usd=budget.cost_usd,
+        )  # fmt: skip
+        if cards:
+            await repo.update_run(conn, run.user_id, run.id, status="awaiting_cards",
+                                  stage="cards")  # fmt: skip
+            await add_event(conn, user_id=run.user_id, run_id=run.id, type="cards",
+                            payload={"count": len(cards)})  # fmt: skip
+            await jobs.enqueue(conn, "resume_cards", payload,
+                               run_after=timedelta(seconds=CARD_TIMEOUT_S))  # fmt: skip
+        else:
+            await repo.update_run(conn, run.user_id, run.id, status="running", stage="writing")
+            await jobs.enqueue(conn, "tailor", {**payload, "phase": "write"})
+
+
+async def timeout_cards(conn: AsyncConnection, *, user_id: UUID, run_id: UUID) -> None:
+    """The card wait ran out: every card is skipped (a skip means "do not claim") and the run goes
+    on. A run that was answered meanwhile is left alone."""
+    run = await repo.get_run(conn, user_id, run_id)
+    if run is None:
+        return
+    async with conn.transaction():
+        moved = await repo.update_run(
+            conn, user_id, run_id, from_status=("awaiting_cards",), status="running",
+            stage="writing", answers={"skipped": True, "values": {}},
+        )  # fmt: skip
+        if moved:
+            payload: dict[str, JsonValue] = {
+                "user_id": str(user_id),
+                "run_id": str(run_id),
+                "phase": "write",
+            }
+            await jobs.enqueue(conn, "tailor", payload)
+
+
+def card_values(run: repo.Run) -> dict[str, Any]:
+    """The answer to each card of the run by card id (`None` for a skip or a missing answer)."""
+    cards = run.cards or []
+    given: dict[str, Any] = {}
+    raw = run.answers or {}
+    if isinstance(raw, dict):
+        given = raw.get("values") or {}
+    return {c["id"]: given.get(c["id"]) for c in cards}
+
+
+async def apply_card_answers(
+    conn: AsyncConnection, run: repo.Run, requirements: list[Requirement], items: list[ClaimItem]
+) -> list[ClaimItem]:
+    """Store the answers (saved for later runs, and as facts for this one) and settle the items."""
+    cards = {c["key"]: Card.model_validate(c) for c in (run.cards or [])}
+    values = card_values(run)
+    by_id = {c["id"]: c["key"] for c in (run.cards or [])}
+    answers: dict[str, SavedAnswer] = {}
+    answer_facts: dict[str, str] = {}
+    prefix = f"{RUN_FACT_PREFIX}{run.id.hex[:6]}_k"
+    new_facts: list[Fact] = []
+    async with conn.transaction():
+        for card_id, value in values.items():
+            key = by_id[card_id]
+            card = cards[key]
+            answers[key] = SavedAnswer(key, value, card.question)
+            saved_id = await repo.upsert_answer(
+                conn, user_id=run.user_id, key=key, question=card.question, value=value,
+                run_id=run.id,
+            )  # fmt: skip
+            fact = answer_fact(card, value, fact_id=f"{prefix}{len(new_facts) + 1}",
+                               answer_id=str(saved_id))  # fmt: skip
+            if fact is not None:
+                new_facts.append(fact)
+                answer_facts[key] = fact.id
+        await repo.replace_facts(conn, run.user_id, run.resume_id, run.id,
+                                 [f.model_dump(mode="json") for f in new_facts])  # fmt: skip
+    settled = apply_answers(requirements, items, answers, answer_facts)
+    await repo.update_run(
+        conn, run.user_id, run.id,
+        claim_map={"items": [i.model_dump(mode="json") for i in settled],
+                   "relevance": (run.claim_map or {}).get("relevance", {})},
+    )  # fmt: skip
+    return settled
+
+
+async def run_write(conn: AsyncConnection, port: ModelPort, *, user_id: UUID, run_id: UUID) -> None:
+    """Apply the answers, then write, verify and apply the edits. The edit stages arrive in
+    M3-T7..T10; until then a run that reaches here ends `failed` rather than pretend."""
+    run = await repo.get_run(conn, user_id, run_id)
+    if run is None or run.status != "running":
+        return
+    try:
+        reqs = [Requirement.model_validate(r) for r in (run.requirements or [])]
+        items = [ClaimItem.model_validate(i) for i in (run.claim_map or {}).get("items", [])]
+        await apply_card_answers(conn, run, reqs, items)
+        raise RunFailed("internal", "tailoring edits are not available yet")
+    except (RunFailed, ValidationError, json.JSONDecodeError) as exc:
+        code = exc.code if isinstance(exc, RunFailed) else "internal"
+        await fail_run(
+            conn, run, code, exc.message if isinstance(exc, RunFailed) else "invalid run state"
+        )
+    except LLMError as exc:
+        await fail_run(conn, run, exc.code, "the model service couldn't finish this run")
+
+
+class TailorPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    user_id: UUID
+    run_id: UUID
+    phase: Literal["plan", "write"] = "plan"
+
+
+class CardsPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    user_id: UUID
+    run_id: UUID
+
+
+async def handle_job(conn: AsyncConnection, job: jobs.Job, port: ModelPort | None) -> None:
+    """Run one claimed `tailor` or `resume_cards` job and settle it. A transient error retries the
+    job; when the retries are used up the run fails loudly (never hangs)."""
+    target: CardsPayload | TailorPayload
+    try:
+        if job.kind == "resume_cards":
+            cards = CardsPayload.model_validate(job.payload)
+            await timeout_cards(conn, user_id=cards.user_id, run_id=cards.run_id)
+            target = cards
+        else:
+            target = payload = TailorPayload.model_validate(job.payload)
+            if port is None:
+                run = await repo.get_run(conn, payload.user_id, payload.run_id)
+                if run is not None:
+                    await fail_run(conn, run, "model_unavailable", "the model service isn't set up")
+            elif payload.phase == "plan":
+                await run_plan(conn, port, user_id=payload.user_id, run_id=payload.run_id)
+            else:
+                await run_write(conn, port, user_id=payload.user_id, run_id=payload.run_id)
+    except ValidationError:
+        async with conn.transaction():
+            await jobs.fail(conn, job, "invalid_payload", retry=False)
+        return
+    except Exception as exc:  # noqa: BLE001 - retry, then fail the run; never crash the loop
+        async with conn.transaction():
+            status = await jobs.fail(conn, job, f"transient:{type(exc).__name__}", retry=True)
+        log.warning("tailor.retry", error=type(exc).__name__, status=status)
+        if status == "failed":
+            run = await repo.get_run(conn, job_user(job), job_run(job))
+            if run is not None:
+                await fail_run(conn, run, "internal", "this run couldn't be completed")
+        return
+    async with conn.transaction():
+        await jobs.complete(conn, job)
+    log.info("tailor.job_done", kind=job.kind, run_id=str(target.run_id))
+
+
+def job_user(job: jobs.Job) -> UUID:
+    return UUID(str(job.payload["user_id"])) if isinstance(job.payload, dict) else UUID(int=0)
+
+
+def job_run(job: jobs.Job) -> UUID:
+    return UUID(str(job.payload["run_id"])) if isinstance(job.payload, dict) else UUID(int=0)
+
+
+__all__ = [
+    "CARD_TIMEOUT_S",
+    "Guarded",
+    "handle_job",
+    "run_plan",
+    "run_write",
+    "skill_key",
+    "timeout_cards",
+]

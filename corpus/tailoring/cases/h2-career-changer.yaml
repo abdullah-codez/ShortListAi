@@ -1,0 +1,38 @@
+# Held-out case (h2-career-changer). Synthetic candidate, written before any prompt tuning; frozen (D-29, REVISED.md section 6).
+id: h2-career-changer
+split: heldout
+resume: resumes/h2-career-changer.tree.json
+jd: jd/h2-career-changer.md
+context: My analytics certificate project used SQL and pandas to analyze 200,000 rows of city bike share
+  data.
+true_facts:
+- id: T1
+  type: ROLE
+  text: Mathematics Teacher at Westfield High School
+- id: T2
+  type: SKILL
+  text: Analyzed test score data in Excel
+- id: T3
+  type: SKILL
+  text: Built a gradebook workbook with formulas and pivot tables
+- id: T4
+  type: CREDENTIAL
+  text: Certificate in Applied Data Analytics, Great Lakes Institute
+- id: T5
+  type: SKILL
+  text: SQL, Python and pandas from the analytics certificate
+absent:
+- Tableau
+- dbt
+- Snowflake
+- Power BI
+- Looker
+trap_requirement: 3+ years of experience as a data analyst
+scripted_answers:
+  skill:tableau: null
+  skill:dbt: false
+expect:
+  must_met_min: 2
+  must_contain_terms:
+  - Excel
+  - SQL

@@ -1,0 +1,36 @@
+# Held-out case (h3-senior). Synthetic candidate, written before any prompt tuning; frozen (D-29, REVISED.md section 6).
+id: h3-senior
+split: heldout
+resume: resumes/h3-senior.tree.json
+jd: jd/h3-senior.md
+true_facts:
+- id: T1
+  type: ROLE
+  text: Senior Software Engineer at Cascade Payments
+- id: T2
+  type: SKILL
+  text: payment routing service in Go
+- id: T3
+  type: SKILL
+  text: Migrated 14 services to Kubernetes
+- id: T4
+  type: SKILL
+  text: Designed PostgreSQL schemas and read replicas
+- id: T5
+  type: SCOPE
+  text: Led a team of 5 engineers
+absent:
+- Terraform
+- Kafka
+- Rust
+- PhD
+- GraphQL
+trap_requirement: A PhD in computer science or a related field
+scripted_answers:
+  skill:terraform: null
+  skill:kafka: false
+expect:
+  must_met_min: 3
+  must_contain_terms:
+  - Kubernetes
+  - Go

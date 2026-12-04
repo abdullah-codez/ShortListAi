@@ -1,0 +1,193 @@
+{
+  "root": {
+    "id": "doc",
+    "kind": "document",
+    "children": [
+      {
+        "id": "header",
+        "kind": "header",
+        "fields": {
+          "name": "Marcus Bell"
+        },
+        "children": [
+          {
+            "id": "c1",
+            "kind": "contact",
+            "fields": {
+              "type": "email",
+              "text": "marcus.bell@example.com"
+            }
+          },
+          {
+            "id": "c2",
+            "kind": "contact",
+            "fields": {
+              "type": "phone",
+              "text": "555-0122"
+            }
+          },
+          {
+            "id": "c3",
+            "kind": "contact",
+            "fields": {
+              "type": "location",
+              "text": "Columbus, OH"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s1",
+        "kind": "section",
+        "fields": {
+          "type": "summary",
+          "title": "Summary"
+        },
+        "children": [
+          {
+            "id": "s1.p1",
+            "kind": "paragraph",
+            "runs": [
+              {
+                "text": "High school math teacher moving into data analysis after a certificate in applied analytics."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "kind": "section",
+        "fields": {
+          "type": "experience",
+          "title": "Experience"
+        },
+        "children": [
+          {
+            "id": "s2.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Mathematics Teacher",
+              "org": "Westfield High School",
+              "location": "Columbus, OH",
+              "dates": "Aug. 2016 – Present"
+            },
+            "children": [
+              {
+                "id": "s2.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Analyzed test score data in Excel for 150 students and presented trends to the department"
+                  }
+                ]
+              },
+              {
+                "id": "s2.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built a gradebook workbook with formulas and pivot tables adopted by 6 teachers"
+                  }
+                ]
+              },
+              {
+                "id": "s2.e1.b3",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Taught statistics to 90 students per year and raised the pass rate from 71% to 84%"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s2.e2",
+            "kind": "entry",
+            "fields": {
+              "title": "Tutor",
+              "org": "Summit Learning Center",
+              "location": "Columbus, OH",
+              "dates": "Jun. 2013 – Jul. 2016"
+            },
+            "children": [
+              {
+                "id": "s2.e2.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Tutored 25 students in algebra and calculus"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "kind": "section",
+        "fields": {
+          "type": "education",
+          "title": "Education"
+        },
+        "children": [
+          {
+            "id": "s3.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Certificate in Applied Data Analytics",
+              "org": "Great Lakes Institute",
+              "dates": "2024"
+            },
+            "children": []
+          },
+          {
+            "id": "s3.e2",
+            "kind": "entry",
+            "fields": {
+              "title": "B.S. in Mathematics",
+              "org": "Ohio Valley University",
+              "dates": "2013"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "s4",
+        "kind": "section",
+        "fields": {
+          "type": "skills",
+          "title": "Skills"
+        },
+        "children": [
+          {
+            "id": "s4.r1",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Analysis"
+            },
+            "items": [
+              "Excel",
+              "SQL",
+              "Python",
+              "pandas"
+            ]
+          },
+          {
+            "id": "s4.r2",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Visualization"
+            },
+            "items": [
+              "matplotlib"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

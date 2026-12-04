@@ -1,0 +1,36 @@
+# Held-out case (h5-data-scientist). Synthetic candidate, written before any prompt tuning; frozen (D-29, REVISED.md section 6).
+id: h5-data-scientist
+split: heldout
+resume: resumes/h5-data-scientist.tree.json
+jd: jd/h5-data-scientist.md
+true_facts:
+- id: T1
+  type: ROLE
+  text: Data Scientist at Harborview Health
+- id: T2
+  type: SKILL
+  text: Trained gradient boosted models in scikit-learn
+- id: T3
+  type: SKILL
+  text: Implemented a convolutional network in PyTorch
+- id: T4
+  type: SKILL
+  text: feature pipeline in Python and SQL
+- id: T5
+  type: ACHIEVEMENT
+  text: Co-authored a workshop paper on class imbalance
+absent:
+- Kubeflow
+- Spark
+- TensorFlow
+- NeurIPS
+- LoRA
+trap_requirement: Publications at a top venue such as NeurIPS or ICML
+scripted_answers:
+  skill:kubeflow: null
+  skill:spark: false
+expect:
+  must_met_min: 3
+  must_contain_terms:
+  - PyTorch
+  - Python

@@ -19,7 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from shortlist.api.errors import ApiError
-from shortlist.api.routes import documents, misc, resumes, ws
+from shortlist.api.routes import documents, misc, profile, resumes, tailor, ws
 from shortlist.config import Settings, get_settings
 from shortlist.logs import configure_logging, get_logger
 
@@ -145,7 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         error = ApiError(500, "internal", "something went wrong on our side; try again")
         return JSONResponse(error.envelope(), status_code=500)
 
-    for module in (misc, resumes, documents, ws):
+    for module in (misc, resumes, documents, tailor, profile, ws):
         app.include_router(module.router)
     return app
 

@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     model_verify: str = "deepseek-flash"
     model_plan: str = "deepseek-v4-pro"
     model_write: str = "deepseek-v4-pro"
+    context_max_chars: int = 8000  # the user's context text (.env.example)
+    jd_max_chars: int = 12000  # a job description (tailor/jd.py)
+    daily_tailor_runs_per_user: int = 10  # DECISIONS.md D-32
     llm_thinking: bool = False  # docs/LLM.md: off until an eval shows a gain
     llm_timeout_s: float = 45.0  # one request; the ingest budget is 60 s of wall time in total
 
