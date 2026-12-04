@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from shortlist.llm.port import ModelPort, PromptRef, RunCtx
 from shortlist.rules import canon
-from shortlist.tailor.facts import facts_by_id
+from shortlist.tailor.facts import facts_by_id, is_yes
 from shortlist.tailor.types import (
     Card,
     ClaimItem,
@@ -191,7 +191,9 @@ def skill_shown(skill: str, fact: Fact) -> bool:
 
 def _supported(req: Requirement, cited: Sequence[Fact]) -> bool:
     if req.skills:
-        return all(any(skill_shown(s, f) for f in cited) for s in req.skills)  # every skill
+        # a posting's skill list is mostly alternatives and examples, so one shown is enough; the
+        # page still names only what a cited fact shows (edits.vet)
+        return any(skill_shown(s, f) for s in req.skills for f in cited)
     wanted = {
         "education": {"education"},
         "credential": {"credential"},
@@ -202,7 +204,7 @@ def _supported(req: Requirement, cited: Sequence[Fact]) -> bool:
 
 def _answered_no(req: Requirement, answers: Mapping[str, SavedAnswer]) -> bool:
     keys = [skill_key(s) for s in req.skills]
-    return bool(keys) and all(k in answers and answers[k].value is not True for k in keys)
+    return bool(keys) and all(k in answers and not is_yes(answers[k].value, k) for k in keys)
 
 
 def guard_claims(
@@ -238,7 +240,9 @@ def guard_claims(
         state, match = raw.state, raw.match
         if state == "met":
             years_ok = req.years is None or years_covered(cited, this_year, this_month) >= req.years
-            if not (cited and _supported(req, cited) and years_ok):
+            # professional or production use can't rest on a side-project or context statement
+            real = not PROFESSIONAL.search(req.text) or any(f.source == "resume" for f in cited)
+            if not (cited and _supported(req, cited) and years_ok and real):
                 state = "confirm" if (match == "adjacent" and years_ok and cited) else "gap"
         if state == "confirm" and not cited:
             state = "gap"
@@ -366,7 +370,9 @@ def apply_answers(
             out.append(item)
             continue
         said_yes = [
-            k for k in keys if answers.get(k) and answers[k].value is True and k in answer_fact_ids
+            k
+            for k in keys
+            if answers.get(k) and is_yes(answers[k].value, k) and k in answer_fact_ids
         ]
         if req.years is not None or PROFESSIONAL.search(req.text):
             # A yes to "even in a side project" can't show years or professional use (the trap).

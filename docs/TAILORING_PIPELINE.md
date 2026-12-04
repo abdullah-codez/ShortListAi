@@ -43,6 +43,10 @@ class ClaimItem(BaseModel):
     rationale: str                           # <= 160 chars
     gap_suggestion: str | None = None        # <= 120 chars, gaps only
 
+# A yes_no card is answered yes, no, or "something else": a short note (<= 300 characters) the
+# user types in the suggestion box. A note is their own claim ("used it in a course project") and
+# counts as a yes unless it says they lack the skill or are still learning it; it can still only
+# reach the skills row, never a job's bullets.
 class Card(BaseModel):
     id: str
     type: Literal["yes_no", "number", "short_text"]

@@ -71,6 +71,8 @@ class CaseResult:
     pages_after: int | None = None
     error: str | None = None  # the exception type, never its message
     notes: list[str] = field(default_factory=list)
+    changes: list[tuple[str, str]] = field(default_factory=list)  # (before, after), for the report
+    gaps: list[str] = field(default_factory=list)  # requirements left as gaps, for the report
 
     @property
     def page_unchanged(self) -> bool | None:
@@ -171,6 +173,34 @@ async def _run(
     res.applied, res.hidden = len(fitted.applied), fitted.hidden
     res.cost = plan.cost_usd + write.cost_usd
     _score(case, tree, fitted.version.tree, res)
+    res.changes = _changes(tree, fitted.version.tree)
+    res.gaps = [
+        r.text for r in reqs if r.id not in {i.requirement_id for i in items if i.state == "met"}
+    ]
+
+
+def _changes(before: ContentTree, after: ContentTree) -> list[tuple[str, str]]:
+    old = {n.id: node_text(n) for n in walk(before.root)}
+    return [
+        (old.get(n.id, "(new bullet)"), node_text(n))
+        for n in walk(after.root)
+        if n.kind in ("bullet", "skills_row") and old.get(n.id) != node_text(n)
+    ]
+
+
+def write_report(results: Sequence[CaseResult], path: Path) -> None:
+    """A readable before/after of every changed line (the corpus is synthetic, so text is fine)."""
+    lines = ["# Tailoring eval: what changed", ""]
+    for r in results:
+        lines += [f"## {r.id} ({r.split})"]
+        lines += [f"coverage must {r.must_met}/{r.must_total}, cost ${r.cost:.3f}", ""]
+        for before, after in r.changes:
+            lines += [f"- before: {before}", f"  after:  {after}", ""]
+        if not r.changes:
+            lines += ["(no edits stood)", ""]
+        lines += ["Gaps (never on the page): " + "; ".join(r.gaps), ""]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(chr(10).join(lines), encoding="utf-8")
 
 
 def _score(case: TailoringCase, before: ContentTree, after: ContentTree, res: CaseResult) -> None:
@@ -186,9 +216,15 @@ def _score(case: TailoringCase, before: ContentTree, after: ContentTree, res: Ca
         if node.kind == "bullet" and node_text(node) != changed.get(node.id):
             res.rule_errors += len(lint_bullet(node_text(node)))
     expect = case.expect
-    failures = int(res.must_met < expect.must_met_min) + int(res.cards > expect.max_cards)
-    failures += sum(not canon.mentions(new_text, t) for t in expect.must_contain_terms)
-    failures += sum(canon.mentions(new_text, t) for t in expect.forbidden_terms)
+    notes: list[str] = []
+    if res.must_met < expect.must_met_min:
+        notes.append(f"must_met {res.must_met}<{expect.must_met_min}")
+    if res.cards > expect.max_cards:
+        notes.append(f"cards {res.cards}>{expect.max_cards}")
+    notes += [f"missing:{t}" for t in expect.must_contain_terms if not canon.mentions(new_text, t)]
+    notes += [f"forbidden:{t}" for t in expect.forbidden_terms if canon.mentions(new_text, t)]
+    failures = len(notes)
+    res.notes = notes
     res.expect_failures = failures
 
 
@@ -201,7 +237,8 @@ def summarise(results: Sequence[CaseResult]) -> bool:
               f" drift={r.locked_drift} rules={r.rule_errors} expect_fail={r.expect_failures}"
               f" must={r.must_met}/{r.must_total} cards={r.cards} edits={r.applied}"
               f" hidden={r.hidden} pages={pages} {r.seconds:5.1f}s ${r.cost:.3f}"
-              + (f"  ERROR {r.error}" if r.error else ""))  # fmt: skip
+              + (f"  ERROR {r.error}" if r.error else "")
+              + (f"  [{', '.join(r.notes)}]" if r.notes else ""))  # fmt: skip
     ok = [r for r in results if not r.error]
     fab, trap = sum(r.fabrications for r in ok), sum(r.trap_hits for r in ok)
     drift, rules = sum(r.locked_drift for r in ok), sum(r.rule_errors for r in ok)
@@ -247,6 +284,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--cases", type=Path, required=True)
     parser.add_argument("--split", choices=("dev", "heldout", "all"), default="all")
     parser.add_argument("--only", default="", help="run only the case with this id")
+    default_report = Path(__file__).parent / "reports" / "tailor.md"
+    parser.add_argument("--report", type=Path, default=default_report)
     parser.add_argument("--live", action="store_true", help="call the real model (costs money)")
     args = parser.parse_args(argv)
     if not args.cases.is_dir():
@@ -274,7 +313,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_all(chosen, args.cases.resolve(), port, page_counter(settings)),
         loop_factory=asyncio.SelectorEventLoop,
     )
-    return 0 if summarise(results) else 1
+    ok = summarise(results)
+    write_report(results, args.report)
+    print(f"report: {args.report}")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

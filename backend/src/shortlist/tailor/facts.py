@@ -33,10 +33,12 @@ PROMPT = PromptRef(name="extract_facts")
 MAX_FACTS = 120  # a resume has fewer claims than this; more means the model is padding
 # Context text says what the user lacks or is learning as often as what they did. Those are not
 # claims: a quote that says so is dropped whole (a guard that only removes).
-_APOS = "'" + chr(0x2019)
+_APOS = "'" + chr(0x2019) + chr(0x02BC) + chr(0x00B4) + chr(96)
 NOT_A_CLAIM = re.compile(
     r"\b(?:no|not|never|without|none|lack|lacking|learning|studying|want to|hope to|hoping to|"
-    r"plan to|planning to|interested in|aspir\w*|willing to)\b|n[" + _APOS + r"]t\b",
+    r"plan to|planning to|interested in|aspir\w*|willing to|cannot|nope|nah|nil|zero|instead|"
+    r"rather than|unfamiliar|new to|beginner|yet|wish|will learn|going to learn|would like|"
+    r"eager|looking to|dont|cant|wont|havent|hasnt|didnt|isnt|wasnt|n/?a)\b|n[" + _APOS + r"]t\b",
     re.IGNORECASE,
 )
 FACT_NODE_KINDS = frozenset({"entry", "bullet", "paragraph", "skills_row"})
@@ -217,10 +219,32 @@ async def extract_context_facts(
     return ExtractResult(facts, dropped)
 
 
+NOTE_MAX = 300  # characters in the "something else" box of a skill card
+
+
+def is_yes(value: object, key: str = "") -> bool:
+    """A skill answer that claims the skill: a yes, or the user's own words (the suggestion box on
+    a yes/no card) as long as they name the skill and don't say they lack it, are learning it or
+    want to. `key` is the card's `skill:<name>`; without it a note can't be matched."""
+    if value is True:
+        return True
+    if isinstance(value, str):
+        note = value.strip()
+        skill = key.removeprefix("skill:")
+        return (
+            0 < len(note) <= NOTE_MAX
+            and NOT_A_CLAIM.search(note) is None
+            and bool(skill)
+            and canon.mentions(note, skill)
+        )
+    return False
+
+
 def answer_fits_key(key: str, value: object) -> bool:
-    """A saved answer has the type its card asked for: skill = yes, metric = number, own = text."""
+    """A saved answer has the type its card asked for: skill = yes, or the user's own words;
+    metric = number, own = text."""
     if key.startswith("skill:"):
-        return value is True
+        return value is True or (isinstance(value, str) and len(value.strip()) <= NOTE_MAX)
     if key.startswith("metric:"):
         return isinstance(value, (int, float)) and not isinstance(value, bool)
     if key.startswith("own:"):
@@ -237,6 +261,8 @@ def answer_fact(
         return None
     if not answer_fits_key(card.key, value):
         return None  # a text or number can't stand in for a yes (a hand-edited saved answer)
+    if card.key.startswith("skill:") and not is_yes(value, card.key):
+        return None  # "I'm learning it" and the like make no claim
     if isinstance(value, bool):
         said = "yes"
     elif card.type == "number" and card.unit:
@@ -248,7 +274,7 @@ def answer_fact(
     text = f"{card.question} {said}"
     return Fact(
         id=fact_id, kind=kind, text=text, source="answer", node_id=card.node_id,
-        answer_id=answer_id, skills=[skill] if skill and value is True else [],
+        answer_id=answer_id, skills=[skill] if skill and is_yes(value, card.key) else [],
         numbers=numbers_in(said) if card.type == "number" else [],
     )  # fmt: skip
 

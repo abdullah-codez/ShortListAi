@@ -120,7 +120,7 @@ def test_each_unsafe_op_is_dropped_for_its_reason() -> None:
     kept, dropped = vet(ops, base().tree, FACTS, REQS)
     assert kept == []
     assert dict(dropped) == {"a": "skill", "b": "number", "c": "unknown_fact", "d": "no_cite",
-                             "e": "not_allowed", "f": "removes_item"}  # fmt: skip
+                             "e": "not_allowed", "f": "no_change"}  # fmt: skip
 
 
 def test_a_new_skill_in_a_row_needs_a_fact_that_shows_it() -> None:
@@ -192,3 +192,21 @@ def test_a_side_project_yes_cannot_be_written_under_a_job() -> None:
     kept, dropped = vet([add, mixed, elsewhere], base().tree, facts, REQS)
     assert kept == []
     assert dict(dropped) == {"a": "unanchored", "b": "unanchored", "c": "unanchored"}
+
+
+def test_a_skills_row_that_forgets_items_is_repaired_never_shortened() -> None:
+    op = EditOp(op_id="r", op="rewrite_skills_row", node_id="s4.r2", items=["PostgreSQL", "React"],
+                cites={"PostgreSQL": ["f_1"], "React": ["f_1"]}, reason="x")  # fmt: skip
+    kept, dropped = vet([op], base().tree, FACTS, REQS)
+    assert dropped == []
+    items = kept[0].items or []
+    assert items[:2] == ["PostgreSQL", "React"]
+    assert {"Node.js", "Flask", "JUnit", "WordPress", "Material-UI", "FastAPI"} <= set(items)
+    assert kept[0].cites == {"PostgreSQL": ["f_1"]}  # only what it adds is cited
+
+
+def test_an_edit_that_only_drops_a_full_stop_is_no_change() -> None:
+    same = rewrite("s", "s2.e1.b1", FASTAPI + ".", ["f_1"])
+    kept, dropped = vet([same], base().tree, FACTS, REQS)
+    assert kept == []
+    assert dict(dropped) == {"s": "no_change"}

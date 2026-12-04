@@ -258,3 +258,16 @@ async def test_context_that_says_what_the_user_lacks_or_is_learning_is_not_a_fac
     got = await extract_context_facts(port, context, first_id=1, run=RUN)
     assert [f.text for f in got.facts] == ["I used Docker for two years"]
     assert got.dropped == 2
+
+
+def test_a_yes_no_card_takes_a_short_note_through_the_api_check() -> None:
+    from shortlist.api.errors import ApiError
+    from shortlist.api.routes.tailor import _checked
+
+    card = {"id": "c1", "type": "yes_no"}
+    assert _checked(card, True) is True
+    assert _checked(card, "used it on a hackathon") == "used it on a hackathon"
+    assert _checked(card, None) is None
+    for bad in ("", "  ", "x" * 301, 5):
+        with pytest.raises(ApiError):
+            _checked(card, bad)
