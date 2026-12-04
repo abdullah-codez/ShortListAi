@@ -77,6 +77,11 @@ def test_upload_ingest_compile_and_edit(env: Any) -> None:
     resume = client.get(f"/v1/resumes/{resume_id}", headers=_token(alice)).json()
     assert (resume["status"], resume["tier"], resume["adapter"]) == ("ready", "A", "jakes")
     doc_id = resume["base_document_id"]
+    # "Looks right" on a resume that is already ready is fine (a Jake's resume has no review data)
+    assert client.get(f"/v1/resumes/{resume_id}/review", headers=_token(alice)).json()["can_accept"]
+    assert client.post(f"/v1/resumes/{resume_id}/accept", headers=_token(alice)).json() == {
+        "status": "ready"
+    }
     doc = client.get(f"/v1/documents/{doc_id}", headers=_token(alice)).json()
     assert (doc["version"], doc["compile_status"]) == (0, "ok")
     assert doc["pdf_url"]

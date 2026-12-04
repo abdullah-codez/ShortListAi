@@ -120,6 +120,7 @@ def _compiles(version: DocumentVersion, settings: Settings) -> bool:
 def _assess_tier_b(model: Any, data: bytes, resume_id: UUID, settings: Settings) -> Outcome:
     adapter = rendering.GENERIC
     pages = model.meta.pages
+    originals = tuple(png_bytes(img) for img in render_pages(data, ORIGINAL_DPI))
 
     def compile_pdf(tree: ContentTree, style: StyleSpec) -> bytes:
         tex = adapter.render(tree, style).tex
@@ -134,16 +135,18 @@ def _assess_tier_b(model: Any, data: bytes, resume_id: UUID, settings: Settings)
         built = build_tier_b(model, compile_pdf=compile_pdf, pages_of=page_count)
     except (CompileFailed, UnsupportedStyle):  # never log the message: it can hold resume text
         error = {"code": "replica_failed", "message": "the replica couldn't be built"}
-        return Outcome("needs_review", "B", pages, error, review={"reasons": [error["message"]],
-                       "original_pages": pages, "replica_pages": None, "missing_lines": [],
-                       "can_accept": False})  # fmt: skip
+        reasons = [error["message"], "upload a different file, or a version saved as a PDF again"]
+        return Outcome(
+            "needs_review", "B", pages, error, originals=originals,
+            review={"reasons": reasons, "original_pages": pages, "replica_pages": None,
+                    "missing_lines": [], "can_accept": False},
+        )  # fmt: skip
     review = {
         "original_pages": built.original_pages, "replica_pages": built.replica_pages,
         "reasons": built.reasons, "notes": built.notes, "can_accept": built.can_accept,
         "missing_lines": built.missing[:MAX_MISSING_LINES],
     }  # fmt: skip
     fonts = [s.model_dump(mode="json") for s in built.substitutions]
-    originals = tuple(png_bytes(img) for img in render_pages(data, ORIGINAL_DPI))
     version = None
     if built.can_accept and built.tree is not None and built.style is not None:
         version = DocumentVersion(

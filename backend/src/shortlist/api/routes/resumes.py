@@ -131,7 +131,8 @@ async def review(
         "replica_ready": replica_ready, "reasons": reasons,
         "missing_lines": info.get("missing_lines") or [],
         "fonts_substituted": r.fonts_substituted or [],
-        "can_accept": bool(info.get("can_accept")) and r.base_document_id is not None,
+        "can_accept": r.base_document_id is not None
+        and (bool(info.get("can_accept")) or r.status == "ready"),
         "base_document_id": str(r.base_document_id) if r.base_document_id else None,
     }  # fmt: skip
 
@@ -142,6 +143,8 @@ async def accept(resume_id: UUID, user: CurrentUser, conn: Db) -> dict[str, str]
     lost text can't be accepted (nothing silent), and a double click changes nothing."""
     r = await _resume(conn, user, resume_id)
     info: dict[str, Any] = r.score or {}
+    if r.status == "ready" and r.base_document_id is not None:  # already good (Tier A, or accepted)
+        return {"status": "ready"}
     if r.base_document_id is None or not info.get("can_accept"):
         raise ApiError(409, "not_ready", "there is no replica to accept; pick a template or "
                        "upload a different file")  # fmt: skip

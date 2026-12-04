@@ -75,6 +75,7 @@ class TierBBuild:
         out = []
         if not self.content.ok:
             out.append("some of the text could not be placed")
+            out.extend(self.content.problems)  # e.g. "3 character(s) on the page are in no node"
         if self.replica_pages is not None and not self.page_count_match:
             out.append(
                 f"the replica has {self.replica_pages} page(s); the original has "

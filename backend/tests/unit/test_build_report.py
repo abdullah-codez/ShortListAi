@@ -89,6 +89,7 @@ def test_text_that_cannot_be_placed_goes_to_review_with_no_compile() -> None:
     assert out.status == "needs_review"
     assert not out.content.ok
     assert out.content.unplaced  # listed for the review screen
+    assert any("no node holds" in r for r in out.reasons)  # the gate's own words reach the user
     assert len(out.missing) == len(out.content.unplaced)
     assert not out.can_accept
     assert calls == []  # nothing is compiled from a tree that lost text
