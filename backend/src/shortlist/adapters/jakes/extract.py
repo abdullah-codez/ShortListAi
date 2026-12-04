@@ -824,3 +824,19 @@ def _style(
         "spacing": {"line_spread": spread},
     }  # fmt: skip
     return StyleSpec.model_validate(data)
+
+
+# ------------------------------------------------------------------ shared with replica/content.py
+# The generic (Tier B) extractor reads headers, link-carrying runs and wrapped text the same way.
+Ctx = _Ctx
+read_header = _header
+runs_of = _runs
+merge_runs = _merge
+join_spans = _join
+link_over = _link_in
+title_case = _title_case
+is_capitals = _capitals
+split_items = _PAREN_SPLIT.split
+DATE_PATTERN = _DATE
+split_row = _split_row
+SEPARATOR_GLYPHS = SEPARATORS
