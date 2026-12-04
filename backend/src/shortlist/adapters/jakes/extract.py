@@ -840,3 +840,4 @@ split_items = _PAREN_SPLIT.split
 DATE_PATTERN = _DATE
 split_row = _split_row
 SEPARATOR_GLYPHS = SEPARATORS
+is_smallcaps = _is_smallcaps

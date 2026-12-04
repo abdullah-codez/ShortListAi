@@ -331,6 +331,9 @@ def _lead(line: Line) -> tuple[str | None, list[Span]]:
     return ch, [first.model_copy(update={"text": rest, "x0": first.x0 + cut}), *line.spans[1:]]
 
 
+bullet_lead = _lead  # public name for replica/style.py
+
+
 def _is_caps(text: str) -> bool:
     letters = [c for c in text if c.isalpha()]
     return bool(letters) and sum(c.isupper() for c in letters) >= CAPS_SHARE * len(letters)
@@ -748,6 +751,37 @@ def _tech(text: str) -> list[str] | None:
     return parts if parts and all(len(p) <= ITEM_MAX for p in parts) else None
 
 
+def _side_style(spans: list[Span]) -> tuple[bool, bool, float] | None:
+    if not spans:
+        return None
+    sizes = sorted(round(s.size * 2) / 2 for s in spans)
+    return (
+        all(s.bold for s in spans), all(s.italic for s in spans), sizes[len(sizes) // 2],
+    )  # fmt: skip
+
+
+def _row_styles(entries: list[_Entry], depth: int) -> list[dict[str, Any]]:
+    """For each row position and side, the look most entries give it: (bold, italic, size)."""
+    out: list[dict[str, Any]] = []
+    for k in range(depth):
+        row: dict[str, Any] = {}
+        for side in ("left", "right"):
+            votes: Counter[tuple[bool, bool, float]] = Counter()
+            for e in entries:
+                if len(e.rows) > k:
+                    ln = e.rows[k].line
+                    style = _side_style(ln.left if side == "left" else ln.right)
+                    if style is not None:
+                        votes[style] += 1
+            if votes:
+                bold, italic, size = max(votes, key=lambda v: (votes[v], v))
+                row[side] = {"bold": bold, "italic": italic, "size": size}
+            else:
+                row[side] = None
+        out.append(row)
+    return out
+
+
 def _fill(entries: list[_Entry], stype: SectionType, hints: dict[str, Any]) -> int:
     """Writes `fields`/`items` on each entry (as `fields`/`items`) from the section's plan.
     Returns how many `|` separators it consumed splitting a project's `Title | tech` cell."""
@@ -755,6 +789,7 @@ def _fill(entries: list[_Entry], stype: SectionType, hints: dict[str, Any]) -> i
     if not entries:
         return pipes
     plan = _plan(entries, stype)
+    hints.setdefault("entry_styles", {})[stype] = _row_styles(entries, len(plan))
     hints.setdefault("entry_rows", {})[stype] = [
         {"left": {"fields": [lf]}, "right": {"fields": [rf]} if rf else None} for lf, rf in plan
     ]
