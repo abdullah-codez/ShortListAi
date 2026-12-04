@@ -74,3 +74,15 @@ While a compile is running, the current preview stays visible with an "Updatingâ
 - Card answers can be given with the keyboard alone.
 - Contrast follows WCAG AA.
 - The preview overlay exposes node labels to screen readers ("Bullet 3 in Software Engineer, Acme").
+
+
+## Running it locally
+
+```
+make db-up db-migrate      # Postgres
+make api                   # :8000
+make worker                # ingest + tailor jobs (needs DEEPSEEK_API_KEY for tailoring)
+make compiler              # LaTeX compiles
+make dev-token             # prints a sign-in token; paste it into the app
+make web                   # :5173, proxies /v1 to the API
+```

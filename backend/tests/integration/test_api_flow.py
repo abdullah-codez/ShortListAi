@@ -409,3 +409,30 @@ def test_a_non_json_websocket_frame_gets_an_error_and_the_socket_stays_open(env:
         assert ws.receive_json()["type"] == "error"
         ws.send_json({"type": "subscribe"})
         assert ws.receive_json()["error"]["code"] == "invalid_input"
+
+
+def test_revert_lists_and_exports(env: Any) -> None:
+    client, _settings, _storage, (alice, bob) = env
+    doc_id, doc = _ready_document(env)
+    bullet = _first_bullet(doc["tree"]["root"])
+    assert bullet is not None
+    url = f"/v1/documents/{doc_id}"
+    assert client.patch(url, headers=_token(alice), json=_hide(0, bullet)).json() == {"version": 1}
+    # undo is a new version that copies version 0
+    assert client.post(f"{url}/revert", headers=_token(alice), json={"to_version": 0}).json() == {
+        "version": 2
+    }
+    now = client.get(url, headers=_token(alice)).json()
+    assert (now["version"], now["parent_version"]) == (2, 1)
+    assert now["tree"] == doc["tree"]
+    missing = client.post(f"{url}/revert", headers=_token(alice), json={"to_version": 9})
+    assert missing.status_code == 404
+    listed = client.get("/v1/documents", headers=_token(alice)).json()
+    assert [d["id"] for d in listed] == [doc_id]
+    assert client.get("/v1/documents", headers=_token(bob)).json() == []
+    tex = client.get(f"{url}/export?format=tex", headers=_token(alice))
+    assert tex.status_code == 200
+    assert tex.text.startswith("%") or r"\documentclass" in tex.text
+    assert "attachment" in tex.headers["content-disposition"]
+    assert client.get(f"{url}/export?format=zip", headers=_token(alice)).status_code == 400
+    assert client.get(f"{url}/export?format=tex", headers=_token(bob)).status_code == 404

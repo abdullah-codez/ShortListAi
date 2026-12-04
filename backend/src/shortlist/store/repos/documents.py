@@ -134,3 +134,19 @@ async def set_compile_result(
          Jsonb(tex_line_map) if tex_line_map is not None else None, page_count, error,
          document_id, user_id, version),
     )  # fmt: skip
+
+
+async def list_for(conn: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
+    """The user's documents, newest first."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "select id, resume_id, kind, run_id, current_version, created_at from documents"
+            " where user_id = %s order by created_at desc limit 100",
+            (user_id,),
+        )
+        return [
+            {"id": str(r["id"]), "resume_id": str(r["resume_id"]), "kind": r["kind"],
+             "run_id": str(r["run_id"]) if r["run_id"] else None,
+             "current_version": r["current_version"], "created_at": r["created_at"].isoformat()}
+            for r in await cur.fetchall()
+        ]  # fmt: skip
