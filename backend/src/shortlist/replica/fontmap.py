@@ -1,10 +1,12 @@
-"""Mapping the fonts of a PDF to bundled families (docs/REPLICA_ENGINE.md §5; M2-T5).
+"""Mapping the fonts of a PDF to the four active families (REVISED.md §3; M2-T5r).
 
-`map_font` asks the catalogue (`fonts.yaml`, the only place font knowledge lives) for an `exact` or
-`metric` family. A font with no mapping, or a weight or width variant the bundle can't draw (Light,
-Narrow, Black), gets the closest family of the same class and is marked `closest`. Every `closest`
-choice, and every metric one, is returned as a `Substitution` for the review screen: a replica must
-never swap a font without saying so.
+The replica uses **four fonts**: Latin Modern Roman (TeX resumes), Liberation Serif (Times-like),
+Liberation Sans (Arial/Helvetica-like) and Carlito (Calibri). `map_font` asks the catalogue
+(`fonts.yaml`) for an `exact` or `metric` family; if that family is one of the four, it is used. Any
+other font, and any weight or width variant (Light, Narrow, Black), maps to the nearest of the four
+by class (serif -> Liberation Serif, sans -> Liberation Sans, mono -> Liberation Sans) and is marked
+`closest`. Every metric and closest choice is returned as a `Substitution`, so the review screen can
+say "font substituted". The other bundled fonts stay in the repo but are not used here.
 """
 
 import re
@@ -42,13 +44,13 @@ _VARIANT = re.compile(
 _SUBSET_TAG = re.compile(r"^[A-Z]{6}\+")
 _STYLE_SUFFIX = re.compile(r"[-,].*$")
 
-# When nothing says what a font is, a sans resume font is the likelier one; each default is the
-# bundled family whose widths sit nearest the common faces of its class (chosen by eye on the
-# bundle, 2026-12-04, and flagged `closest` to the user whatever the choice).
+ACTIVE_FAMILIES = ("latin-modern-roman", "liberation-serif", "liberation-sans", "carlito")
+# The nearest of the four by class (REVISED.md §3). When nothing says what a font is, a sans resume
+# font is the likelier one.
 DEFAULT_FAMILY: dict[FontClass, str] = {
-    "serif": "xcharter",
-    "sans": "source-sans-3",
-    "mono": "liberation-mono",
+    "serif": "liberation-serif",
+    "sans": "liberation-sans",
+    "mono": "liberation-sans",
 }
 DEFAULT_CLASS: FontClass = "sans"
 
@@ -99,6 +101,15 @@ def map_font(pdf_font: str) -> FontChoice:
     original = base_font_name(pdf_font)
     found = cat.match(pdf_font)
     variant = _VARIANT.search(original)
+    if found is not None and found[0].id not in ACTIVE_FAMILIES:
+        # a bundled font, but not one of the four: the nearest of the four by its class
+        family = cat.get(DEFAULT_FAMILY[found[0].class_])
+        reason = f"{found[0].name} isn't one of the four fonts; {family.name} is the nearest"
+        ref = FontRef(family=family.id, original_name=original, match="closest")
+        sub = Substitution(
+            original=family_name(pdf_font), family=family.id, match="closest", reason=reason
+        )
+        return FontChoice(ref, family, sub)
     if found is not None and variant is None:
         family, kind = found
         ref = FontRef(family=family.id, original_name=original, match=kind)
@@ -116,7 +127,7 @@ def map_font(pdf_font: str) -> FontChoice:
         )
     else:
         family = cat.get(DEFAULT_FAMILY[guess_class(pdf_font)])
-        reason = f"no bundled font matches; {family.name} is the closest {family.class_}"
+        reason = f"no match among the four fonts; {family.name} is the nearest {family.class_}"
     ref = FontRef(family=family.id, original_name=original, match="closest")
     return FontChoice(ref, family, Substitution(
         original=family_name(pdf_font), family=family.id, match="closest", reason=reason
