@@ -14,6 +14,7 @@ from collections.abc import Iterator
 
 import psycopg
 import pytest
+import structlog
 from psycopg import conninfo, sql
 
 from tests.paths import AUTH_SHIM
@@ -83,3 +84,11 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 @pytest.fixture
 def update_golden(request: pytest.FixtureRequest) -> bool:
     return bool(request.config.getoption("--update-golden"))
+
+
+@pytest.fixture(autouse=True)
+def _fresh_structlog() -> Iterator[None]:
+    """A test that calls `configure_logging()` under capsys leaves structlog writing to a stream
+    pytest then closes; the next test that logs would crash. Reset it after every test."""
+    yield
+    structlog.reset_defaults()
