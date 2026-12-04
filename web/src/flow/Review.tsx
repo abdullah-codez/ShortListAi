@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ApiError } from "../api/client";
-import { api } from "../api/http";
+import { api, type Review } from "../api/http";
 import { usePoll } from "../state/usePoll";
 import type { Route } from "../state/route";
 import { Button, ErrorNote, Page } from "./ui";
@@ -10,8 +10,26 @@ const PRESETS: { id: string; label: string }[] = [
   { id: "modern_sans", label: "Modern sans" },
 ];
 
+const path = (url: string) => url.split("?")[0] ?? url;
+
+/** The same screen, ignoring the signed links' changing query strings. */
+function sameReview(a: Review | null, b: Review | null): boolean {
+  if (a === null || b === null) return a === b;
+  const key = (r: Review) =>
+    JSON.stringify([
+      r.status,
+      r.replica_ready,
+      r.can_accept,
+      r.reasons,
+      r.missing_lines,
+      r.original_pages.map(path),
+      r.replica_pages.map(path),
+    ]);
+  return key(a) === key(b);
+}
+
 /** Original and replica pages side by side, then **Looks right** or a template to switch to. */
-export function Review({ id, go }: { id: string; go: (route: Route) => void }) {
+export function ReviewScreen({ id, go }: { id: string; go: (route: Route) => void }) {
   const { value: review, error } = usePoll(
     () =>
       api.review(id).catch((e: unknown) => {
@@ -19,7 +37,10 @@ export function Review({ id, go }: { id: string; go: (route: Route) => void }) {
         if (e instanceof ApiError && e.status === 409) return null;
         throw e;
       }),
-    (r) => r !== null && (r.replica_ready || r.status === "unsupported" || r.status === "failed"),
+    // Done waiting once ingest has settled; only a "ready" resume still waits for its pictures.
+    (r) => r !== null && (r.replica_ready || r.status !== "ready"),
+    1500,
+    sameReview,
   );
   const [actionError, setActionError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,6 +68,12 @@ export function Review({ id, go }: { id: string; go: (route: Route) => void }) {
   return (
     <Page title="Does this look like your resume?">
       <ErrorNote error={actionError ?? error} />
+      {!review.replica_ready && review.status !== "ready" && (
+        <p role="status" className="mb-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+          We couldn't build a copy of this resume that keeps all your text, so there is no preview.
+          Pick a clean template below to rebuild it from the text we read, or try another PDF.
+        </p>
+      )}
       {review.reasons.length > 0 && (
         <ul className="mb-3 list-disc rounded-md bg-amber-50 p-3 pl-6 text-sm text-amber-900">
           {review.reasons.map((r) => (
