@@ -85,11 +85,11 @@ Line tolerance and SSIM may be printed in the report but are **not** gates.
 - [x] **M3-T5** Claim map + `guard_claims` + a small `EQUIVALENTS` seed (about 20 pairs). *`tailor/claim_map.py`, prompt `claim_map` v1 (D-73).*
 - [x] **M3-T6** Plan / cards / tailor jobs + cards API. *`tailor/runner.py`, `api/routes/tailor.py`, `api/routes/profile.py` (D-73). The write stage lands with T7..T10.*
 - [x] **M3-T6b** 5 held-out cases (written before prompt tuning). *`corpus/tailoring/cases/h1..h5`: student, career changer, senior, bootcamp, junior data scientist; all `split: heldout`, frozen, validated by `python -m evals.corpus`. Not to be used while iterating on prompts (D-29).*
-- [ ] **M3-T7** Edits.
-- [ ] **M3-T8** Verify (original text on failure).
-- [ ] **M3-T9** Fit.
-- [ ] **M3-T10** Gap note, saved answers, simple daily quota.
-- [ ] **M3-T11** `make eval-tailor` with the deterministic checks.
+- [x] **M3-T7** Edits. *`tailor/edits.py`, prompt `tailor_edits` v1: the model proposes, `vet()` and `docmodel` decide (D-74).*
+- [x] **M3-T8** Verify (original text on failure). *`tailor/checks.py` (numbers, skills, drift, rules) + `verify_support` v1; an op that fails is dropped.*
+- [x] **M3-T9** Fit. *`tailor/fit.py`, prompt `tailor_tighten` v1: one tighten pass, then up to 6 hides.*
+- [x] **M3-T10** Gap note, saved answers, simple daily quota. *`tailor/summary.py`; saved answers and quota landed with T6.*
+- [x] **M3-T11** `make eval-tailor` with the deterministic checks. *`evals/tailor.py`; it calls the real model only with `--live` (it costs money). Gate M3 itself is not yet run.*
 
 **Gate M3** (REVISED.md §8). On 5 held-out cases plus the 3 dev cases:
 - `fabrications = 0`, `trap_hits = 0`, `locked_drift = 0` (deterministic checks only).
