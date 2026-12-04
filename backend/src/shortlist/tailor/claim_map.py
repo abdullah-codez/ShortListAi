@@ -46,6 +46,9 @@ OWNERSHIP_VERBS = re.compile(
     re.IGNORECASE,
 )
 YEAR = re.compile(r"(?:19|20)\d\d")
+PROFESSIONAL = re.compile(r"\b(?:professional|production|commercial|industry)\b", re.IGNORECASE)
+MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+DATE = re.compile(r"(?:\b([A-Za-z]{3,9})\.?,?\s+)?\b((?:19|20)\d\d)\b")
 CURRENT = re.compile(r"\b(?:present|current|now|ongoing|to date|till date)\b", re.IGNORECASE)
 EXPERIENCE_KINDS = frozenset({"role", "achievement", "project", "skill_use", "scope"})
 
@@ -133,16 +136,31 @@ async def claim_map(
 # ---------------------------------------------------------------------------- the guard
 
 
-def years_covered(facts: Sequence[Fact], this_year: int) -> int:
-    """Years of experience the facts' entry periods add up to (overlaps counted once)."""
-    spans: list[tuple[int, int]] = []
-    for period in {f.period for f in facts if f.period}:
-        years = [int(y) for y in YEAR.findall(period)]
-        if CURRENT.search(period):
-            years.append(this_year)
-        if len(years) >= 2:
-            spans.append((min(years), max(years)))
-    spans.sort()
+def _months(period: str, this_year: int, this_month: int) -> tuple[int, int] | None:
+    """(start, end) of a period in months since year 0. A year with no month is read against the
+    person: a start in December and an end in January, so the span is never over-counted."""
+    found = [(m.group(1), int(m.group(2))) for m in DATE.finditer(period)]
+    parsed: list[tuple[int, bool]] = []
+    for mon, year in found:
+        known = bool(mon) and mon[:3].lower() in MONTHS
+        parsed.append((year * 12 + (MONTHS.index(mon[:3].lower()) if known else 0), known))
+    if CURRENT.search(period):
+        parsed.append((this_year * 12 + this_month - 1, True))
+    if len(parsed) < 2:
+        return None
+    lo, hi = min(parsed), max(parsed)
+    start = lo[0] if lo[1] else lo[0] + 11  # year only: December
+    end = hi[0]  # a year with no month counts as its January
+    return (start, end) if end > start else None
+
+
+def years_covered(facts: Sequence[Fact], this_year: int, this_month: int = 1) -> int:
+    """Whole years of experience the facts' entry periods add up to (overlaps counted once). It
+    rounds down, and a period with only years counts from its last month to its first."""
+    spans = sorted(
+        s for p in {f.period for f in facts if f.period}
+        if (s := _months(p, this_year, this_month)) is not None
+    )  # fmt: skip
     total, end = 0, None
     for lo, hi in spans:
         if end is None or lo > end:
@@ -151,7 +169,7 @@ def years_covered(facts: Sequence[Fact], this_year: int) -> int:
         elif hi > end:
             total += hi - end
             end = hi
-    return total
+    return total // 12
 
 
 def skill_shown(skill: str, fact: Fact) -> bool:
@@ -173,7 +191,7 @@ def skill_shown(skill: str, fact: Fact) -> bool:
 
 def _supported(req: Requirement, cited: Sequence[Fact]) -> bool:
     if req.skills:
-        return any(skill_shown(s, f) for s in req.skills for f in cited)
+        return all(any(skill_shown(s, f) for f in cited) for s in req.skills)  # every skill
     wanted = {
         "education": {"education"},
         "credential": {"credential"},
@@ -195,7 +213,9 @@ def guard_claims(
     *,
     this_year: int | None = None,
 ) -> Guarded:
-    this_year = this_year or date.today().year
+    today = date.today()
+    this_month = today.month if this_year is None else 1  # a fixed year reads conservatively
+    this_year = this_year or today.year
     known = facts_by_id(facts)
     by_req: dict[str, ModelClaim] = {}
     for item in items:
@@ -217,7 +237,7 @@ def guard_claims(
         cited = [known[i] for i in ids]
         state, match = raw.state, raw.match
         if state == "met":
-            years_ok = req.years is None or years_covered(cited, this_year) >= req.years
+            years_ok = req.years is None or years_covered(cited, this_year, this_month) >= req.years
             if not (cited and _supported(req, cited) and years_ok):
                 state = "confirm" if (match == "adjacent" and years_ok and cited) else "gap"
         if state == "confirm" and not cited:
@@ -348,7 +368,10 @@ def apply_answers(
         said_yes = [
             k for k in keys if answers.get(k) and answers[k].value is True and k in answer_fact_ids
         ]
-        if len(said_yes) == len(keys):
+        if req.years is not None or PROFESSIONAL.search(req.text):
+            # A yes to "even in a side project" can't show years or professional use (the trap).
+            out.append(item.model_copy(update={"state": "gap", "match": "none", "fact_ids": []}))
+        elif len(said_yes) == len(keys):
             cited = list(dict.fromkeys([*item.fact_ids, *(answer_fact_ids[k] for k in said_yes)]))
             out.append(
                 item.model_copy(update={"state": "met", "match": "direct", "fact_ids": cited})

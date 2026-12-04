@@ -39,6 +39,7 @@ from shortlist.tailor.claim_map import (
 )
 from shortlist.tailor.facts import (
     answer_fact,
+    answer_fits_key,
     extract_context_facts,
     extract_resume_facts,
 )
@@ -83,8 +84,19 @@ async def fail_run(conn: AsyncConnection, run: repo.Run, code: str, message: str
                             payload={"error": {"code": code, "message": message}})  # fmt: skip
 
 
-def saved_answers(rows: list[dict[str, Any]]) -> list[SavedAnswer]:
-    return [SavedAnswer(r["key"], r["value"], r["question"]) for r in rows]
+def saved_answers(rows: list[dict[str, Any]], resume_id: UUID | None = None) -> list[SavedAnswer]:
+    """The user's saved answers for a run. A skill answer is about the person, so it carries over;
+    a metric or ownership answer is about one bullet of one resume, so it stays with that resume."""
+    out: list[SavedAnswer] = []
+    for r in rows:
+        key, value = str(r["key"]), r["value"]
+        if key.startswith(("metric:", "own:")) and key.split(":", 2)[1] != str(resume_id):
+            continue
+        is_no = key.startswith("skill:") and value is False  # a saved no still blocks a claim
+        if value is not None and not is_no and not answer_fits_key(key, value):
+            continue  # a wrong-typed value is not an answer
+        out.append(SavedAnswer(key, value, r["question"]))
+    return out
 
 
 def _answer_card(a: SavedAnswer) -> Card:
@@ -161,7 +173,7 @@ async def _plan(conn: AsyncConnection, port: ModelPort, run: repo.Run) -> None:
         run_facts += [
             f.model_copy(update={"id": f"{prefix}{n}"}) for n, f in enumerate(got.facts, 1)
         ]
-    saved = saved_answers(await repo.list_answers(conn, run.user_id))
+    saved = saved_answers(await repo.list_answers(conn, run.user_id), run.resume_id)
     run_facts += answers_to_facts(saved, prefix=f"{prefix}a", start=1)
     async with conn.transaction():
         await repo.replace_facts(conn, run.user_id, run.resume_id, run.id,

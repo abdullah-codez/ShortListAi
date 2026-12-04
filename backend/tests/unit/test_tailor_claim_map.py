@@ -6,6 +6,7 @@ from shortlist.tailor.claim_map import (
     ClaimMapOutput,
     ModelClaim,
     SavedAnswer,
+    apply_answers,
     build_cards,
     claim_map,
     guard_claims,
@@ -15,7 +16,8 @@ from shortlist.tailor.claim_map import (
     skill_key,
     years_covered,
 )
-from shortlist.tailor.types import Fact, Requirement
+from shortlist.tailor.facts import answer_fact
+from shortlist.tailor.types import Card, ClaimItem, Fact, Requirement
 from tests.aio import sync
 
 YEAR = 2026
@@ -72,8 +74,8 @@ def test_the_trap_requirement_cannot_be_met_by_two_years() -> None:
 def test_years_are_added_from_entry_periods_and_overlaps_count_once() -> None:
     old = fact("f_9", "x", period=f"Aug. 2018 {EN_DASH} May 2021")
     now = fact("f_10", "y", period=f"June 2020 {EN_DASH} Present")
-    assert years_covered([old], YEAR) == 3
-    assert years_covered([old, now], YEAR) == 8  # 2018 -> 2026, the overlap not doubled
+    assert years_covered([old], YEAR) == 2  # 33 months, rounded down
+    assert years_covered([old, now], YEAR) == 7  # Aug 2018 -> Jan 2026, the overlap not doubled
     assert years_covered([fact("f_11", "z")], YEAR) == 0  # no period: no years
     assert years_covered([fact("f_12", "z", period="May 2021")], YEAR) == 0
 
@@ -227,3 +229,34 @@ def test_answers_settle_confirm_items_yes_meets_no_and_skip_gap() -> None:
     assert got[1].state == "gap"  # a skip is "do not claim"
     assert got[2].state == "gap"
     assert apply_answers(reqs, items, {}, {})[0].state == "confirm"  # unanswered: unchanged
+
+
+# ---- audit round: yes answers can't show years, saved answers are typed, years round down
+
+
+def test_a_yes_to_a_side_project_does_not_meet_a_years_requirement() -> None:
+    req = Requirement(id="q_1", text="5+ years of Kubernetes", priority="must", kind="skill",
+                      skills=["Kubernetes"], years=5)  # fmt: skip
+    item = ClaimItem(
+        requirement_id="q_1", state="confirm", match="adjacent", fact_ids=[], rationale="r"
+    )
+    answers = {"skill:kubernetes": SavedAnswer("skill:kubernetes", True, "q")}
+    out = apply_answers([req], [item], answers, {"skill:kubernetes": "x1"})
+    assert out[0].state == "gap"
+    plain = req.model_copy(update={"years": None, "text": "Kubernetes"})
+    assert apply_answers([plain], [item], answers, {"skill:kubernetes": "x1"})[0].state == "met"
+
+
+def test_a_typed_answer_that_is_not_a_yes_makes_no_skill_fact() -> None:
+    card = Card(id="c", type="yes_no", question="Have you used Go?", why="", key="skill:go")
+    assert answer_fact(card, "no", fact_id="x1", answer_id="a") is None
+    assert answer_fact(card, 0, fact_id="x1", answer_id="a") is None
+    assert answer_fact(card, True, fact_id="x1", answer_id="a") is not None
+
+
+def test_months_count_so_a_december_start_is_not_three_years_in_january() -> None:
+    fact = Fact(id="f_1", kind="role", text="x", source="resume", period="Dec 2023 - Present")
+    assert years_covered([fact], 2026, 1) == 2
+    assert years_covered([fact], 2026, 12) == 3
+    year_only = fact.model_copy(update={"period": "2022 - 2025"})
+    assert years_covered([year_only], 2026) == 2  # two years and a month at most, never three

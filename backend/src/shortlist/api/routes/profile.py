@@ -21,6 +21,15 @@ class AnswerPatch(BaseModel):
     value: str | float | bool | None
 
 
+def _fits(key: str, value: str | float | bool) -> bool:
+    """skill = yes/no, metric = number, own = text (the card types of TAILORING_PIPELINE.md)."""
+    if key.startswith("skill:"):
+        return isinstance(value, bool)
+    if key.startswith("metric:"):
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, str) and key.startswith("own:")
+
+
 @router.get("")
 async def list_answers(user: CurrentUser, conn: Db) -> list[dict[str, Any]]:
     return [
@@ -35,6 +44,11 @@ async def list_answers(user: CurrentUser, conn: Db) -> list[dict[str, Any]]:
 async def patch_answer(
     answer_id: UUID, body: AnswerPatch, user: CurrentUser, conn: Db
 ) -> dict[str, str]:  # fmt: skip
+    row = next((r for r in await repo.list_answers(conn, user) if r["id"] == answer_id), None)
+    if row is None:
+        raise ApiError(404, "not_found", "no such answer")
+    if body.value is not None and not _fits(row["key"], body.value):
+        raise ApiError(400, "invalid_input", "that answer doesn't fit the question")
     if not await repo.update_answer(conn, user, answer_id, body.value):
         raise ApiError(404, "not_found", "no such answer")
     return {"status": "ok"}

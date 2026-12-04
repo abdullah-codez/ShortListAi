@@ -1,6 +1,7 @@
 """`/v1/tailor-runs` (API.md → Tailor runs). The API only records the request, the quota charge and
 the user's answers, and queues jobs; the models run in the job worker (D-34)."""
 
+import math
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
@@ -125,9 +126,16 @@ def _checked(card: dict[str, Any], value: str | float | bool | None) -> JsonValu
     kind = card["type"]
     ok = (
         (kind == "yes_no" and isinstance(value, bool))
-        or (kind == "number" and isinstance(value, (int, float)) and not isinstance(value, bool))
+        or (
+            kind == "number"
+            and isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+        )
         or (kind == "short_text" and isinstance(value, str) and len(value) <= SHORT_TEXT_MAX)
     )
     if not ok:
         raise ApiError(400, "invalid_input", f"card {card['id']} needs a {kind} answer")
+    if isinstance(value, float) and value.is_integer():
+        return int(value)  # 40, not 40.0
     return value
