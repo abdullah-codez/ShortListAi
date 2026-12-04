@@ -12,6 +12,7 @@ from shortlist.api.deps import Db
 from shortlist.api.errors import ApiError
 from shortlist.store.repos import tailor as repo
 
+NOTE_MAX = 300  # the "something else" box on a yes/no card
 router = APIRouter(prefix="/v1/profile/answers", tags=["profile"])
 
 
@@ -24,7 +25,7 @@ class AnswerPatch(BaseModel):
 def _fits(key: str, value: str | float | bool) -> bool:
     """skill = yes/no, metric = number, own = text (the card types of TAILORING_PIPELINE.md)."""
     if key.startswith("skill:"):
-        return isinstance(value, bool)
+        return isinstance(value, bool) or (isinstance(value, str) and 0 < len(value) <= NOTE_MAX)
     if key.startswith("metric:"):
         return isinstance(value, (int, float)) and not isinstance(value, bool)
     return isinstance(value, str) and key.startswith("own:")

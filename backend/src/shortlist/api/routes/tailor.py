@@ -17,6 +17,7 @@ from shortlist.store.repos import tailor as repo
 
 router = APIRouter(prefix="/v1/tailor-runs", tags=["tailor"])
 SHORT_TEXT_MAX = 300  # characters in a short-text card answer
+NOTE_MAX = 300  # the "something else" box on a yes/no card
 
 
 class RunRequest(BaseModel):
@@ -126,6 +127,7 @@ def _checked(card: dict[str, Any], value: str | float | bool | None) -> JsonValu
     kind = card["type"]
     ok = (
         (kind == "yes_no" and isinstance(value, bool))
+        or (kind == "yes_no" and isinstance(value, str) and 0 < len(value.strip()) <= NOTE_MAX)
         or (
             kind == "number"
             and isinstance(value, (int, float))

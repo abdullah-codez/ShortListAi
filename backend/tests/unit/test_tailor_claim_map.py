@@ -260,3 +260,21 @@ def test_months_count_so_a_december_start_is_not_three_years_in_january() -> Non
     assert years_covered([fact], 2026, 12) == 3
     year_only = fact.model_copy(update={"period": "2022 - 2025"})
     assert years_covered([year_only], 2026) == 2  # two years and a month at most, never three
+
+
+def test_the_suggestion_box_note_counts_as_a_yes_unless_it_says_otherwise() -> None:
+    card = Card(id="c", type="yes_no", question="Have you used Go?", why="", key="skill:go")
+    used = answer_fact(card, "built a CLI in Go for a course project", fact_id="x1", answer_id="a")
+    assert used is not None
+    assert used.skills == ["go"]
+    assert used.node_id is None  # not tied to any job
+    for lacks in ("I'm still learning Go", "not really", "I want to learn it"):
+        assert answer_fact(card, lacks, fact_id="x1", answer_id="a") is None
+    req = Requirement(id="q_1", text="Go", priority="must", kind="skill", terms=["Go"],
+                      skills=["Go"], years=None)  # fmt: skip
+    item = ClaimItem(requirement_id="q_1", state="confirm", match="adjacent", fact_ids=[],
+                     rationale="r")  # fmt: skip
+    yes = {"skill:go": SavedAnswer("skill:go", "built a CLI in Go for a course", "q")}
+    assert apply_answers([req], [item], yes, {"skill:go": "x1"})[0].state == "met"
+    no = {"skill:go": SavedAnswer("skill:go", "still learning it", "q")}
+    assert apply_answers([req], [item], no, {})[0].state == "gap"
