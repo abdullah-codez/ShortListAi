@@ -148,13 +148,13 @@ Every font file's licence is checked before commit: OFL or Apache, plus the GUST
 Both the original and the replica are rasterised at 150 dpi in grayscale.
 
 - **Line alignment:** match lines by normalised text (sequence alignment over the line lists). For each matched pair, compute baseline `dy`, left `dx` and size delta.
-- **SSIM:** per page, using `skimage.metrics.structural_similarity` on images downscaled to 1000 px tall.
+- **SSIM:** per page, on images downscaled to 1000 px tall: the same measure as `skimage.metrics.structural_similarity`'s default (uniform 7 x 7 window), computed with numpy (D-67). A page one side lacks is compared with a blank one.
 
 ```python
 class ReplicaScore(BaseModel):
     tier: Literal["A", "B"]
     lines_matched_pct: float
-    lines_within_tol_pct: float   # |dy| <= tol (A: 1.0 pt, B: 3.0 pt)
+    lines_within_tol_pct: float   # of ALL the original's lines: matched and |dy| <= tol (A: 1.0 pt, B: 3.0 pt)
     p95_abs_dy_pt: float
     page_count_match: bool
     ssim_min: float
