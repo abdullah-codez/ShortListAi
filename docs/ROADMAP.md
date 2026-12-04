@@ -104,14 +104,14 @@ Line tolerance and SSIM may be printed in the report but are **not** gates.
 
 ## M4: Web app and studio
 
-- [ ] **M4-T1** Flow screens.
-- [ ] **M4-T2** Preview + overlay + stale guard.
-- [ ] **M4-T3** Drag reorder.
-- [ ] **M4-T4** Inline editors.
-- [ ] **M4-T5** Read-only code pane.
-- [ ] **M4-T6** Minimal style panel + template picker.
-- [ ] **M4-T7** Change list + gap note panel.
-- [ ] **M4-T8** Undo/redo + export (PDF, `.tex`).
+- [x] **M4-T1** Flow screens. *`web/src/flow/`: Home, Review, JdForm, Progress, Cards (yes / no / something else with a note, skip, skip all), TokenGate.*
+- [x] **M4-T2** Preview + overlay + stale guard. *`studio/Preview.tsx`, `stale.ts` (tested: an older compile never replaces a newer preview).*
+- [x] **M4-T3** Drag reorder. *`studio/Outline.tsx` (dnd-kit): bullets in an entry, entries in a section, sections.*
+- [x] **M4-T4** Inline editors. *Click text to edit; hide / show per node.*
+- [x] **M4-T5** Read-only code pane.
+- [x] **M4-T6** Minimal style panel + template picker. *Font, size, margins, spacing, template.*
+- [x] **M4-T7** Change list + gap note panel. *Keep / undo each change, accept all.*
+- [x] **M4-T8** Undo/redo + export (PDF, `.tex`). *Undo and redo are `revert` versions.*
 
 **Gate M4** (REVISED.md §8). The full journey works end to end on the 3 seed cases, and a stale compile never overwrites a newer one (tested).
 

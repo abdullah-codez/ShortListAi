@@ -1,9 +1,34 @@
-// Placeholder shell. The flow screens and studio arrive in M4 (docs/STUDIO.md).
+import { useState } from "react";
+import { getToken } from "./api/http";
+import { Home } from "./flow/Home";
+import { JdForm } from "./flow/JdForm";
+import { Progress } from "./flow/Progress";
+import { Review } from "./flow/Review";
+import { TokenGate } from "./flow/TokenGate";
+import { useRoute } from "./state/route";
+import { Studio } from "./studio/Studio";
+
 export function App() {
-  return (
-    <main className="mx-auto max-w-2xl p-8">
-      <h1 className="text-2xl font-semibold">ShortListAI</h1>
-      <p className="mt-2 text-sm">v2 is being rebuilt. Nothing here works yet.</p>
-    </main>
-  );
+  const [signedIn, setSignedIn] = useState(() => getToken() !== null);
+  const [route, go] = useRoute();
+  if (!signedIn)
+    return (
+      <TokenGate
+        onSignedIn={() => {
+          setSignedIn(true);
+        }}
+      />
+    );
+  switch (route.page) {
+    case "home":
+      return <Home go={go} />;
+    case "review":
+      return <Review id={route.id} go={go} />;
+    case "jd":
+      return <JdForm id={route.id} go={go} />;
+    case "run":
+      return <Progress id={route.id} go={go} />;
+    case "doc":
+      return <Studio id={route.id} go={go} />;
+  }
 }
