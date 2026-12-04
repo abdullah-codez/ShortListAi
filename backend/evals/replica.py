@@ -64,6 +64,7 @@ class Result:
     seconds: float = 0.0
     missing_lines: int = 0
     silent_loss: int = 0  # letters and digits of a `ready` original that its tree lacks
+    extra_text: int = 0  # letters and digits the replica PDF shows that the original doesn't
     crash: str | None = None  # the exception type, never its message
     notes: list[str] = field(default_factory=list)
     pages: list[PagePair] | None = None
@@ -116,6 +117,10 @@ def run_item(item_id: str, origin: str, path: Path, settings: Settings, images: 
     if out.status == "ready":
         lost = _alnum(page_text) - _alnum(tree_text(out.version.tree))
         res.silent_loss = sum(lost.values())
+    shown = "".join(ln.text for p in read_pdf(replica).pages for ln in p.lines)
+    res.extra_text = sum(
+        (_alnum(shown) - _alnum(page_text)).values()
+    )  # a duplicate, or a number nobody wrote
     if images:
         before = render_pages(data, REPORT_DPI)
         after = render_pages(replica, REPORT_DPI)
@@ -148,6 +153,7 @@ def summarise(results: Sequence[Result]) -> bool:
     total = len(results)
     crashes = [r for r in results if r.crash]
     loss = [r for r in results if r.silent_loss]
+    extra = [r for r in results if r.extra_text]
     compared = [r for r in results if r.page_match is not None]
     matched = sum(bool(r.page_match) for r in compared)
     share = matched / len(compared) if compared else 0.0
@@ -159,6 +165,7 @@ def summarise(results: Sequence[Result]) -> bool:
         pages = f"{r.original_pages}/{'-' if r.replica_pages is None else r.replica_pages}"
         print(f"  {r.id:<22} {r.status:<12} tier={r.tier or '-':<2} pages={pages:<5}"
               f" missing_lines={r.missing_lines:<3} silent_loss={r.silent_loss:<3}"
+              f" extra_text={r.extra_text:<3}"
               f" {r.seconds:5.1f}s" + (f"  CRASH {r.crash}" if r.crash else ""))  # fmt: skip
     print(f"status: {dict(Counter(r.status for r in results))}")
     print("Gate M2 (REVISED.md §8):")
@@ -173,6 +180,9 @@ def summarise(results: Sequence[Result]) -> bool:
     real_times = [r.seconds for r in results if r.origin == "real" and not r.crash]
     if real_times:
         print(f"  (real resumes only: p50 {statistics.median(real_times):.1f}s)")
+    print(
+        f"  extra text in replica  {len(extra)} item(s) (information: duplicates or invented text)"
+    )
     print("  eyeball report      you judge: at least 7 of 10 acceptable")
     return all(g == "pass" for g in gates)
 

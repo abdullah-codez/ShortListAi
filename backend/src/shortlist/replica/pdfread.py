@@ -431,10 +431,13 @@ def _page(number: int, page: Any) -> Page:
     # fake bold draws each glyph twice; the tolerance scales with the text so that real doubled
     # letters ("ll" at 4 pt) are never taken for duplicates
     raw = _dedupe(page.chars)
-    unmapped = [c for c in raw if str(c.get("text", "")).startswith("(cid:")]
-    icons = sum(1 for c in unmapped if is_icon_font(str(c.get("fontname", ""))))
-    unreadable = len(unmapped) - icons
-    readable = [c for c in raw if not str(c.get("text", "")).startswith("(cid:")]
+    # Every glyph of an icon font is decorative, even when the PDF maps it to a text character (a
+    # GitHub mark that "reads" as `§`): left out of the lines, counted, never turned into text.
+    icon_chars = [c for c in raw if is_icon_font(str(c.get("fontname", "")))]
+    text_chars = [c for c in raw if not is_icon_font(str(c.get("fontname", "")))]
+    icons = len(icon_chars)
+    unreadable = sum(1 for c in text_chars if str(c.get("text", "")).startswith("(cid:"))
+    readable = [c for c in text_chars if not str(c.get("text", "")).startswith("(cid:")]
     upright = [c for c in readable if c.get("upright", True) and rotation == 0]
     chars = [_char(c) for c in upright]
     grouped = _group_lines(chars)

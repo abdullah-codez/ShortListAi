@@ -8,3 +8,5 @@ Exotic edge cases we know about and have decided not to fix or test (REVISED.md 
 - Fonts: SemiBold, Demi, Extra and Ultra weights map to the nearest regular or bold face.
 - Template picker: generic presets only; Tier C (scanned, multi-column, designed, over 2 pages) is `unsupported` with no document, so it has no picker yet.
 - A character the bundled font lacks (a Greek letter in Latin Modern, for example) stops the compile (D-53): the resume goes to `needs_review` as "couldn't be built". No glyph fallback yet.
+- Superscripts (`R²`, footnote marks) become plain text next to their word (`R2`); only 1, 2 and 3 could be drawn raised in every font, so no superscript is reproduced yet.
+- Icons (GitHub, LinkedIn, phone marks) are dropped, not redrawn.

@@ -238,3 +238,63 @@ def test_a_bullet_and_an_entry_can_continue_across_a_page_break() -> None:
     entry = result.tree.root.children[1].children[0]
     assert len(entry.children) == 2
     assert "".join(r.text for r in entry.children[0].runs).endswith("the first week it was live.")
+
+
+# ------------------------------------------------------------------ user-reported fixes
+
+
+def header_page() -> MiniPage:
+    """A job title alone under the name, then two lines of contacts (a common layout)."""
+    p = MiniPage()
+    p.text(240, 60, ["Casey Brennan"], font=BOLD, size=20)
+    p.text(200, 80, ["AI Engineer (Undergraduate)"], size=10)
+    p.text(120, 94, ["555-0142 | casey@example.com | Salem, Massachusetts"], size=9)
+    p.text(150, 106, ["github.com/casey | Portfolio"], size=9)
+    p.text(LEFT, 140, ["EXPERIENCE"], font=BOLD, size=12).rule(LEFT, RIGHT, 144)
+    p.text(LEFT, 164, ["Northwind Labs"], font=BOLD)
+    p.text(473, 164, ["Jan 2020 - Present"])
+    p.text(66, 180, ["-"]).text(80, 180, ["Built a billing service."])
+    return p
+
+
+def test_the_header_keeps_its_lines_a_title_alone_then_the_contacts() -> None:
+    result = extract(header_page())
+    assert result.report.ok, result.report.problems
+    assert result.report.hints["header_lines"] == [1, 3, 2]
+    tree = result.tree
+    assert tree is not None
+    assert tree.root.children[0].children[0].fields["text"] == "AI Engineer (Undergraduate)"
+
+
+def test_an_icon_font_glyph_is_decorative_even_when_it_maps_to_text() -> None:
+    import io
+
+    import pdfplumber
+
+    from shortlist.replica.pdfread import _page
+
+    marks = ("#", chr(0xA7))  # a phone mark read as "#", a GitHub mark read as a section sign
+    page = header_page()
+    page.text(100, 94, [marks[0]], size=9).text(300, 106, [marks[1]], size=9)
+    with pdfplumber.open(io.BytesIO(build([page]))) as pdf:
+        raw = pdf.pages[0]
+        for c in raw.chars:  # the PDF says these two glyphs are set in an icon font
+            if c["text"] in marks:
+                c["fontname"] = "ABCDEF+FontAwesome5Free-Solid"
+        read = _page(0, raw)
+    assert read.icon_glyphs == 2
+    text = " ".join(ln.text for ln in read.lines)
+    assert marks[0] not in text
+    assert marks[1] not in text
+
+
+def test_a_field_is_slotted_once_so_its_text_prints_once() -> None:
+    from shortlist.replica.content import _unique_fields
+
+    plan = _unique_fields([("title", "items"), ("items", "location"), ("title", "dates")])
+    names = [f for pair in plan for f in pair if f]
+    assert len(names) == len(set(names))  # no field in two slots
+    assert plan[0] == ("title", "items")
+    assert _unique_fields([("title", "dates"), ("org", "location")]) == [
+        ("title", "dates"), ("org", "location"),
+    ]  # fmt: skip

@@ -124,6 +124,7 @@ class _Ctx:
     right: float
     used: set[int] = field(default_factory=set)
     chars: dict[int, list[Any]] = field(default_factory=dict)  # page -> its glyphs
+    header_lines: list[int] = field(default_factory=list)  # contacts on each header line
 
 
 def _rules(graphics: list[Graphic], page_width: float) -> list[Graphic]:
@@ -294,6 +295,8 @@ def _header(
             if url and url != _auto_target(fields):
                 fields["url"] = url
             contacts.append({"id": f"c{len(contacts) + 1}", "kind": "contact", "fields": fields})
+        if groups:
+            ctx.header_lines.append(len(groups))
     first = name.spans[0]
     style = {
         "align": "center" if abs((name.x0 + name.x1) / 2 - page_width / 2) < 6 else "left",

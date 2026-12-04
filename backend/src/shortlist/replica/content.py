@@ -740,7 +740,28 @@ def _plan(entries: list[_Entry], stype: SectionType) -> list[tuple[str, str]]:
             choice = next((c for c in ("location", "dates", "subtitle") if c not in taken), choice)
         right[k] = choice
         taken.add(choice)
-    return list(zip(left, right, strict=True))
+    return _unique_fields(list(zip(left, right, strict=True)))
+
+
+_FIELD_FALLBACKS = ("subtitle", "items", "location", "dates", "org", "title")
+
+
+def _unique_fields(plan: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """A field may sit in one slot only: the adapter prints a field wherever it is slotted, so a
+    field in two slots shows its text twice. The later slot takes an unused field instead (text
+    placed in a field that is slotted elsewhere is printed there, never dropped)."""
+    used: set[str] = set()
+    out: list[tuple[str, str]] = []
+    for left, right in plan:
+        pair = []
+        for name in (left, right):
+            if name and name in used:
+                name = next((f for f in _FIELD_FALLBACKS if f not in used), name)
+            if name:
+                used.add(name)
+            pair.append(name)
+        out.append((pair[0], pair[1]))
+    return out
 
 
 def _tech(text: str) -> list[str] | None:
@@ -926,6 +947,7 @@ def extract_content(model: PageModel, overrides: Mapping[int, Role] | None = Non
     asm.header_lines = first - 1
     asm.ignored = [i for i in (overrides or {}) if i < first]  # the header is read by position
     header, header_style = jx.read_header(asm.ctx, first, model.pages[0].width)
+    asm.hints["header_lines"] = list(asm.ctx.header_lines)
     sections: list[_Section] = []
     for n, start in enumerate(headings, start=1):
         end = headings[n] if n < len(headings) else len(lines)

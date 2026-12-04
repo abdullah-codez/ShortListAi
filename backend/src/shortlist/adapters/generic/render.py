@@ -65,6 +65,21 @@ class _GenericRenderer(_Renderer):
     plain_cells = True
     list_options = "leftmargin=0pt, label={}"
 
+    def __init__(self, style: StyleSpec, params: GenericParams) -> None:
+        super().__init__(style, params)
+        self._header_lines = params.header_lines
+
+    def line_breaks(self, count: int) -> set[int]:
+        """Header lines as the original set them (a job title alone under the name), while the
+        counts still add up to the contacts; otherwise the style's one or two lines."""
+        if len(self._header_lines) > 1 and sum(self._header_lines) == count:
+            starts, total = set(), 0
+            for n in self._header_lines[:-1]:
+                total += n
+                starts.add(total)
+            return starts
+        return super().line_breaks(count)
+
     def layout(self, section_type: SectionType) -> str:
         return "subheading"
 

@@ -176,14 +176,14 @@ class _Renderer:
         # end of the previous contact's line, before the marker comment.
         trailing = " " if sep.startswith(" ") else ""
         lead_sep = sep.lstrip()
-        break_after = ceil(len(contacts) / 2) if spec.contact_lines == 2 else len(contacts)
+        breaks = self.line_breaks(len(contacts))
         index = 0
         for child in shown:  # tree order, raw children included
             if child.kind == "raw":
                 lines += self.raw(child)
                 continue
-            lead = "" if index == 0 else ("\\\\ " if index == break_after else lead_sep)
-            end = trailing if index + 1 < len(contacts) and index + 1 != break_after else ""
+            lead = "" if index == 0 else ("\\\\ " if index in breaks else lead_sep)
+            end = trailing if index + 1 < len(contacts) and (index + 1) not in breaks else ""
             lines.append(self.line_node(child.id, f"    {lead}", self.contact(child), end))
             index += 1
         lines += [f"\\end{{{env}}}", f"%@end:{node.id}"]
@@ -267,6 +267,10 @@ class _Renderer:
         return f"{label}{{{escape_latex(spec.label_suffix)} {items}}}"
 
     # ------------------------------------------------------------------ entries
+
+    def line_breaks(self, count: int) -> set[int]:
+        """The contact indices (0-based) that start a new header line."""
+        return {ceil(count / 2)} if self.style.header.contact_lines == 2 else set()
 
     def layout(self, section_type: SectionType) -> str:
         return self.params.layouts.get(section_type, "subheading")
