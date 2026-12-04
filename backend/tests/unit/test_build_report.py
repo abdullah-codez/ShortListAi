@@ -68,7 +68,7 @@ def test_an_adjustment_that_does_not_help_is_not_kept() -> None:
     assert not out.adjusted
     assert out.style == calls[0]
     assert out.status == "needs_review"
-    assert any("page(s)" in n for n in out.notes)
+    assert any("page(s)" in r for r in out.reasons)
 
 
 def test_fewer_pages_than_the_original_is_flagged_not_adjusted() -> None:
@@ -89,6 +89,8 @@ def test_text_that_cannot_be_placed_goes_to_review_with_no_compile() -> None:
     assert out.status == "needs_review"
     assert not out.content.ok
     assert out.content.unplaced  # listed for the review screen
+    assert len(out.missing) == len(out.content.unplaced)
+    assert not out.can_accept
     assert calls == []  # nothing is compiled from a tree that lost text
 
 

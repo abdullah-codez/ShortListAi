@@ -78,11 +78,34 @@ async def uploads_since(conn: AsyncConnection, user_id: UUID, window: timedelta)
 async def finish_ingest(
     conn: AsyncConnection, *, user_id: UUID, resume_id: UUID, status: str, tier: str | None,
     adapter: str | None, page_count: int | None, base_document_id: UUID | None,
-    error: dict[str, Any] | None,
+    error: dict[str, Any] | None, review: dict[str, Any] | None = None,
+    fonts_substituted: list[Any] | None = None,
 ) -> None:  # fmt: skip
+    """`review` goes to `score` (what the review screen needs: page counts, reasons, missing
+    lines); `fonts_substituted` lists the fonts the replica draws differently."""
     await conn.execute(
         "update resumes set status = %s, tier = %s, adapter = %s, page_count = %s,"
-        " base_document_id = %s, error = %s where id = %s and user_id = %s",
+        " base_document_id = %s, error = %s, score = %s, fonts_substituted = %s"
+        " where id = %s and user_id = %s",
         (status, tier, adapter, page_count, base_document_id,
-         Jsonb(error) if error is not None else None, resume_id, user_id),
+         Jsonb(error) if error is not None else None,
+         Jsonb(review) if review is not None else None,
+         Jsonb(fonts_substituted) if fonts_substituted is not None else None,
+         resume_id, user_id),
     )  # fmt: skip
+
+
+async def set_status(
+    conn: AsyncConnection, *, user_id: UUID, resume_id: UUID, from_status: str, status: str,
+    adapter: str | None = None,
+) -> bool:  # fmt: skip
+    """Move a resume from one status to another (the review actions). False if it wasn't in
+    `from_status`, so a double click or a stale screen changes nothing."""
+    row = await (
+        await conn.execute(
+            "update resumes set status = %s, adapter = coalesce(%s, adapter)"
+            " where id = %s and user_id = %s and status = %s returning id",
+            (status, adapter, resume_id, user_id, from_status),
+        )
+    ).fetchone()
+    return row is not None

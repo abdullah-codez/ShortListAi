@@ -6,3 +6,4 @@ Exotic edge cases we know about and have decided not to fix or test (REVISED.md 
 - Icon fonts that carry a text mapping arrive as private-use characters and fail the coverage gate (`needs_review`); unmapped icon glyphs are dropped with a note.
 - Style extraction: per-section entry looks that differ from the lead section's are drawn alike; rule colour is the heading colour (PDF graphics carry no stroke colour).
 - Fonts: SemiBold, Demi, Extra and Ultra weights map to the nearest regular or bold face.
+- Template picker: generic presets only; Tier C (scanned, multi-column, designed, over 2 pages) is `unsupported` with no document, so it has no picker yet.

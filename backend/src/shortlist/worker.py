@@ -26,16 +26,21 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from shortlist import rendering
 from shortlist.adapters.base import UnsupportedStyle
 from shortlist.adapters.jakes.extract import NotJakes
-from shortlist.config import ConfigError, Settings, get_settings
-from shortlist.docmodel.models import DocumentVersion
+from shortlist.compile.pages import page_count, png_bytes, render_pages
+from shortlist.compile.scan import scan
+from shortlist.compile.support import SUPPORT_ASSETS
+from shortlist.compile.tectonic import CompileFailed, FailureKind, compile_tex
+from shortlist.config import ConfigError, Settings, compile_env, get_settings
+from shortlist.docmodel.models import ContentTree, DocumentVersion, StyleSpec
 from shortlist.logs import configure_logging, get_logger
+from shortlist.replica.build import build_tier_b
 from shortlist.replica.pdfread import UnreadablePdf, read_pdf
 from shortlist.replica.tiering import tier_of
 from shortlist.store import jobs
 from shortlist.store.events import add_event
 from shortlist.store.jobs import Job
 from shortlist.store.repos import documents, resumes
-from shortlist.store.storage import Storage, make_storage
+from shortlist.store.storage import Storage, make_storage, review_page_path
 
 HANDLED_KINDS: tuple[str, ...] = ("ingest",)
 IDLE_WAIT_S = 5.0
@@ -50,6 +55,10 @@ class IngestPayload(BaseModel):
     resume_id: UUID
 
 
+ORIGINAL_DPI = 100  # the review screen's picture of the upload
+MAX_MISSING_LINES = 50  # lines listed on the review screen
+
+
 @dataclass(frozen=True)
 class Outcome:
     status: str  # resumes.status
@@ -57,32 +66,79 @@ class Outcome:
     pages: int | None
     error: dict[str, Any] | None
     version: DocumentVersion | None = None
+    adapter: str | None = None  # the adapter of `version`
+    review: dict[str, Any] | None = None  # what the review screen needs (resumes.score)
+    fonts: list[Any] | None = None  # fonts drawn differently (resumes.fonts_substituted)
+    originals: tuple[bytes, ...] = ()  # PNG pages of the upload, for the review screen
 
 
 def _unsupported(tier: str | None, reason: str, pages: int | None) -> Outcome:
     return Outcome("unsupported", tier, pages, {"code": "replica_unsupported", "message": reason})
 
 
-def assess(data: bytes, resume_id: UUID) -> Outcome:
-    """Read, tier and (Tier A) extract. Pure: no database, so a retry recomputes the same."""
+def assess(data: bytes, resume_id: UUID, settings: Settings) -> Outcome:
+    """Read, tier and extract: Tier A by the template's geometry, otherwise Tier B (a generic
+    replica, compiled here to check its page count). Pure: no database, so a retry recomputes the
+    same."""
     try:
         model = read_pdf(data)
     except UnreadablePdf as exc:
         return Outcome("failed", None, None, {"code": "replica_unsupported", "message": str(exc)})
     pages = model.meta.pages
     result = tier_of(model, TIER_A)
-    if result.tier != "A" or result.adapter is None:
-        return _unsupported(result.tier, result.reason or "", pages)
-    adapter = TIER_A[result.adapter]
+    if result.tier == "C":
+        return _unsupported("C", result.reason or "", pages)
+    if result.tier == "A" and result.adapter is not None:
+        try:
+            tree, style = TIER_A[result.adapter].extract(model)
+        except NotJakes:
+            pass  # close to Jake's but not exact: the generic replica reads it instead
+        else:
+            version = DocumentVersion(
+                document_id=uuid4(), resume_id=resume_id, kind="base", version=0,
+                parent_version=None, tree=tree, style=style, created_by="ingest",
+            )  # fmt: skip
+            return Outcome("ready", "A", pages, None, version, adapter="jakes")
+    return _assess_tier_b(model, data, resume_id, settings)
+
+
+def _assess_tier_b(model: Any, data: bytes, resume_id: UUID, settings: Settings) -> Outcome:
+    adapter = rendering.GENERIC
+    pages = model.meta.pages
+
+    def compile_pdf(tree: ContentTree, style: StyleSpec) -> bytes:
+        tex = adapter.render(tree, style).tex
+        if scan(tex):  # our own output, but the scan is the rule for everything we compile
+            raise CompileFailed(FailureKind.FORBIDDEN_PRIMITIVE, "the replica failed the scan")
+        return compile_tex(
+            tex, tectonic=settings.tectonic_bin, timeout_s=settings.compile_timeout_s,
+            assets={**adapter.assets(style), **SUPPORT_ASSETS}, env=compile_env(),
+        ).pdf  # fmt: skip
+
     try:
-        tree, style = adapter.extract(model)
-    except NotJakes as exc:
-        return _unsupported("B", f"it is close to Jake's template but not exact ({exc})", pages)
-    version = DocumentVersion(
-        document_id=uuid4(), resume_id=resume_id, kind="base", version=0, parent_version=None,
-        tree=tree, style=style, created_by="ingest",
+        built = build_tier_b(model, compile_pdf=compile_pdf, pages_of=page_count)
+    except (CompileFailed, UnsupportedStyle):  # never log the message: it can hold resume text
+        error = {"code": "replica_failed", "message": "the replica couldn't be built"}
+        return Outcome("needs_review", "B", pages, error, review={"reasons": [error["message"]],
+                       "original_pages": pages, "replica_pages": None, "missing_lines": [],
+                       "can_accept": False})  # fmt: skip
+    review = {
+        "original_pages": built.original_pages, "replica_pages": built.replica_pages,
+        "reasons": built.reasons, "notes": built.notes, "can_accept": built.can_accept,
+        "missing_lines": built.missing[:MAX_MISSING_LINES],
+    }  # fmt: skip
+    fonts = [s.model_dump(mode="json") for s in built.substitutions]
+    originals = tuple(png_bytes(img) for img in render_pages(data, ORIGINAL_DPI))
+    version = None
+    if built.can_accept and built.tree is not None and built.style is not None:
+        version = DocumentVersion(
+            document_id=uuid4(), resume_id=resume_id, kind="base", version=0,
+            parent_version=None, tree=built.tree, style=built.style, created_by="ingest",
+        )  # fmt: skip
+    return Outcome(
+        built.status, "B", pages, None, version, adapter="generic" if version else None,
+        review=review, fonts=fonts, originals=originals,
     )  # fmt: skip
-    return Outcome("ready", "A", pages, None, version)
 
 
 async def _record(conn: AsyncConnection, job: Job, payload: IngestPayload, out: Outcome) -> bool:
@@ -103,7 +159,9 @@ async def _record(conn: AsyncConnection, job: Job, payload: IngestPayload, out: 
                         await rendering.queue_compile(conn, payload.user_id, out.version)
                     document_id = out.version.document_id
                 except UnsupportedStyle as exc:  # deterministic: retrying can't help
-                    out = _unsupported("A", f"its style can't be reproduced yet ({exc})", out.pages)
+                    out = _unsupported(
+                        out.tier, f"its style can't be reproduced yet ({exc})", out.pages
+                    )
             await _write_status(conn, payload, out, document_id)
             if not await jobs.complete(conn, job):
                 raise psycopg.Rollback
@@ -118,8 +176,9 @@ async def _write_status(
 ) -> None:
     await resumes.finish_ingest(
         conn, user_id=payload.user_id, resume_id=payload.resume_id, status=out.status,
-        tier=out.tier, adapter="jakes" if document_id else None, page_count=out.pages,
-        base_document_id=document_id, error=out.error,
+        tier=out.tier, adapter=out.adapter if document_id else None, page_count=out.pages,
+        base_document_id=document_id, error=out.error, review=out.review,
+        fonts_substituted=out.fonts,
     )  # fmt: skip
     event: dict[str, Any] = {"status": out.status, "tier": out.tier,
                              "document_id": str(document_id) if document_id else None}  # fmt: skip
@@ -127,6 +186,12 @@ async def _write_status(
         event["error"] = out.error
     await add_event(conn, user_id=payload.user_id, type="done" if document_id else "failed",
                     run_id=payload.resume_id, payload=event)  # fmt: skip
+
+
+def _store_originals(storage: Storage, payload: IngestPayload, out: Outcome) -> None:
+    for n, png in enumerate(out.originals, start=1):
+        storage.put("outputs", review_page_path(payload.user_id, payload.resume_id, n), png,
+                    "image/png")  # fmt: skip
 
 
 async def _reap(conn: AsyncConnection) -> None:
@@ -147,7 +212,9 @@ async def _reap(conn: AsyncConnection) -> None:
             log.warning("ingest.stale_exhausted", job_id=job.id)
 
 
-async def run_once(conn: AsyncConnection, *, worker: str, storage: Storage) -> bool:
+async def run_once(
+    conn: AsyncConnection, *, worker: str, storage: Storage, settings: Settings
+) -> bool:
     """Process one ingest job if there is one. Returns whether a job was taken."""
     await _reap(conn)
     async with conn.transaction():
@@ -167,7 +234,8 @@ async def run_once(conn: AsyncConnection, *, worker: str, storage: Storage) -> b
         return True
     try:
         data = await asyncio.to_thread(storage.get, "uploads", resume.storage_path)
-        out = await asyncio.to_thread(assess, data, payload.resume_id)
+        out = await asyncio.to_thread(assess, data, payload.resume_id, settings)
+        await asyncio.to_thread(_store_originals, storage, payload, out)
         recorded = await _record(conn, job, payload, out)
     except Exception as exc:  # noqa: BLE001 - ours: retry, then report; never crash the loop
         async with conn.transaction():
@@ -195,7 +263,7 @@ async def serve(settings: Settings, *, once: bool = False) -> None:
     ) as conn:
         await conn.execute(f"listen {jobs.channel('ingest')}")
         while not stop.is_set():
-            if await run_once(conn, worker=worker, storage=storage):
+            if await run_once(conn, worker=worker, storage=storage, settings=settings):
                 continue
             if once:
                 return

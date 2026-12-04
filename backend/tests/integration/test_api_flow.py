@@ -55,7 +55,7 @@ def env(fresh_db: str, tmp_path: Path, tectonic_bin: str) -> Any:
 
 async def _drain(settings: Settings, storage: LocalStorage) -> None:
     async with await AsyncConnection.connect(settings.database_url or "", autocommit=True) as c:
-        while await worker.run_once(c, worker="t", storage=storage):
+        while await worker.run_once(c, worker="t", storage=storage, settings=settings):
             pass
         while await compile_worker.run_once(c, worker="t", storage=storage, settings=settings):
             pass
@@ -125,21 +125,82 @@ def test_non_pdf_uploads_store_nothing_and_rate_limit_applies(env: Any) -> None:
     assert limited.json()["error"]["code"] == "rate_limited"
 
 
-def test_a_non_jakes_pdf_ends_unsupported_with_a_reason(env: Any) -> None:
+def test_a_page_of_plain_text_goes_to_review_with_its_lines_listed(env: Any) -> None:
+    """A PDF no template matches is read by the generic path; text it can't place is listed, and
+    nothing can be accepted from it (REVISED.md §1: no silent loss)."""
     from tests.minipdf import MiniPage, build
 
     client, settings, storage, (alice, _bob) = env
-    lines: list[str | float] = [
-        f"Line {n} of a plain document that is not a resume template" for n in range(12)
-    ]
-    data = build([MiniPage().text(72, 100, lines)])
+    page = MiniPage()
+    for n in range(12):
+        page.text(72, 100 + 14 * n, [f"Line {n} of a plain document that is not a resume template"])
+    resume_id = _upload(client, alice, build([page])).json()["resume_id"]
+    _run(_drain(settings, storage))
+    headers = _token(alice)
+    resume = client.get(f"/v1/resumes/{resume_id}", headers=headers).json()
+    assert resume["status"] == "needs_review"
+    assert resume["base_document_id"] is None
+    review = client.get(f"/v1/resumes/{resume_id}/review", headers=headers).json()
+    assert review["missing_lines"]
+    assert not review["can_accept"]
+    assert client.post(f"/v1/resumes/{resume_id}/accept", headers=headers).status_code == 409
+    picked = client.post(
+        f"/v1/resumes/{resume_id}/template", headers=headers,
+        json={"adapter": "generic", "preset": "classic_serif"},
+    )  # fmt: skip
+    assert picked.status_code == 409  # there is no content to put in a template
+
+
+def test_a_generic_resume_is_replicated_reviewed_accepted_and_restyled(env: Any) -> None:
+    import json
+
+    from shortlist.adapters.generic.presets import preset_style
+    from tests.integration.test_ingest_tier_b import render_generic
+
+    client, settings, storage, (alice, bob) = env
+    tree = json.loads(
+        (REPO_ROOT / "corpus" / "replica" / "synthetic" / "synth-jakes-0-0004.tree.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    data = render_generic(tree, preset_style("modern_sans"), settings.tectonic_bin)
     resume_id = _upload(client, alice, data).json()["resume_id"]
     _run(_drain(settings, storage))
-    resume = client.get(f"/v1/resumes/{resume_id}", headers=_token(alice)).json()
-    assert resume["status"] == "unsupported"
-    assert resume["error"]["code"] == "replica_unsupported"
-    assert resume["error"]["message"]
-    assert resume["base_document_id"] is None
+    headers = _token(alice)
+    resume = client.get(f"/v1/resumes/{resume_id}", headers=headers).json()
+    assert resume["tier"] == "B"
+    assert resume["status"] == "ready"
+    assert resume["adapter"] == "generic"
+    document_id = resume["base_document_id"]
+    assert document_id
+    review = client.get(f"/v1/resumes/{resume_id}/review", headers=headers).json()
+    assert review["original_pages"]
+    assert review["replica_ready"]
+    assert review["replica_pages"]
+    assert review["can_accept"]
+    assert review["missing_lines"] == []
+    assert client.post(f"/v1/resumes/{resume_id}/accept", headers=headers).json() == {
+        "status": "ready"
+    }
+    bad = client.post(
+        f"/v1/resumes/{resume_id}/template",
+        headers=headers,
+        json={"adapter": "generic", "preset": "nope"},
+    )
+    assert bad.status_code == 400
+    picked = client.post(
+        f"/v1/resumes/{resume_id}/template",
+        headers=headers,
+        json={"adapter": "generic", "preset": "classic_serif"},
+    )
+    assert picked.json() == {"status": "ready", "base_document_id": document_id}
+    doc = client.get(f"/v1/documents/{document_id}", headers=headers).json()
+    assert doc["version"] == 1
+    assert doc["created_by"] == "studio"
+    assert doc["style"]["fonts"]["body"]["family"] == "latin-modern-roman"
+    # another user sees none of it
+    assert client.get(f"/v1/resumes/{resume_id}/review", headers=_token(bob)).status_code == 404
+    assert client.post(f"/v1/resumes/{resume_id}/accept", headers=_token(bob)).status_code == 404
 
 
 def test_rls_limits_direct_access_to_the_owner(env: Any) -> None:

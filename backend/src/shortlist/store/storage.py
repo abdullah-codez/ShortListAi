@@ -39,6 +39,12 @@ def output_prefix(user_id: UUID, document_id: UUID, version: int) -> str:
     return object_path(str(user_id), str(document_id), f"v{version}")
 
 
+def review_page_path(user_id: UUID, resume_id: UUID, n: int) -> str:
+    """The review screen's picture of the upload's page `n` (1-based): `outputs/{user}/{resume}/
+    review/original-{n}.png`."""
+    return object_path(str(user_id), str(resume_id), "review", f"original-{n}.png")
+
+
 SIGNED_URL_S = 600  # DATA_MODEL.md → Storage: signed URLs live 10 minutes
 
 

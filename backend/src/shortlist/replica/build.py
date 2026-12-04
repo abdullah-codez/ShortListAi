@@ -16,7 +16,7 @@ from typing import Literal
 
 from shortlist.docmodel.models import ContentTree, StyleSpec
 from shortlist.docmodel.pagemodel import PageModel
-from shortlist.replica.content import ContentReport, Role, extract_content
+from shortlist.replica.content import ContentReport, Role, extract_content, inspect_lines
 from shortlist.replica.errors import ReplicaUnsupported
 from shortlist.replica.fontmap import Substitution
 from shortlist.replica.style import extract_style
@@ -43,16 +43,46 @@ class TierBBuild:
     replica_pdf: bytes | None = None
     compiles: int = 0
     adjusted: bool = False  # the one tightening pass was used
+    missing: list[str] = field(default_factory=list)  # the text of the lines that were not placed
 
     @property
     def page_count_match(self) -> bool:
         return self.replica_pages == self.original_pages
 
     @property
+    def font_substituted(self) -> bool:
+        """A font that is not the original's widths (a `closest` choice): the user should look."""
+        return any(s.match == "closest" for s in self.substitutions)
+
+    @property
     def status(self) -> Status:
-        """`ready` when all the text is placed and the page count matches; else the user looks."""
-        ok = self.content.ok and self.tree is not None and self.page_count_match
+        """`ready` when all the text is placed, the page count matches and no font was swapped for
+        a different one; else the user looks (REVISED.md §2)."""
+        ok = (
+            self.content.ok and self.tree is not None and self.page_count_match
+            and not self.font_substituted
+        )  # fmt: skip
         return "ready" if ok else "needs_review"
+
+    @property
+    def can_accept(self) -> bool:
+        """A replica with every line placed can be accepted as it is; one that lost text can't."""
+        return self.content.ok and self.tree is not None and self.replica_pdf is not None
+
+    @property
+    def reasons(self) -> list[str]:
+        """Why the user is asked to look, in plain words."""
+        out = []
+        if not self.content.ok:
+            out.append("some of the text could not be placed")
+        if self.replica_pages is not None and not self.page_count_match:
+            out.append(
+                f"the replica has {self.replica_pages} page(s); the original has "
+                f"{self.original_pages}"
+            )
+        if self.font_substituted:
+            out.append("a font was substituted")
+        return out
 
 
 def tighten(style: StyleSpec) -> StyleSpec:
@@ -86,6 +116,8 @@ def build_tier_b(
         # REPLICA_ENGINE.md flow: text that can't be placed goes straight to review with the
         # unplaced lines listed; a replica of a tree that lost text would only mislead.
         out.notes.append("some of the text could not be placed; no replica was built")
+        lines = inspect_lines(model)
+        out.missing = [lines[i].text for i in content.report.unplaced if i < len(lines)]
         return out
     try:
         styled = extract_style(model, content, overrides)
@@ -109,10 +141,6 @@ def build_tier_b(
                 True,
             )
             out.notes.append("the spacing was tightened to keep the original page count")
-    if not out.page_count_match:
-        out.notes.append(
-            f"the replica has {out.replica_pages} page(s); the original has {out.original_pages}"
-        )
     return out
 
 
