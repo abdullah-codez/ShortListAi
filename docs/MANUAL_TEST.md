@@ -5,14 +5,7 @@ Everything runs on your machine. Tailoring uses your DeepSeek key from `.env` an
 ## One-time setup
 
 1. Postgres must be running on `127.0.0.1:5432` (user `postgres`, password `postgres`, as in `.env.example`).
-2. Add these lines to your `.env` at the repo root (keep your `DEEPSEEK_API_KEY`):
-
-   ```
-   DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/shortlist_dev
-   SUPABASE_JWT_SECRET=any-random-string-of-at-least-32-characters
-   STORAGE_BACKEND=local
-   ```
-
+2. Your `.env` needs `DEEPSEEK_API_KEY`, `DATABASE_URL` and `SUPABASE_JWT_SECRET` (any long secret works; it signs the local sign-in token). Nothing else is needed: storage is local by default, and the Supabase URL and service key, Langfuse keys and `VITE_API_BASE` are not used yet.
 3. Create the database and tables (safe to repeat):
 
    ```
@@ -121,4 +114,4 @@ What a good result looks like with this context: LangChain, ChromaDB, FastAPI, D
 - **Upload stays on "Reading your resume"**: terminal 2 (worker) isn't running or has an error.
 - **Preview stays on "Preparing the preview"**: terminal 3 (compiler) isn't running, or Tectonic isn't on PATH.
 - **Tailoring ends with "This run didn't finish"**: check terminal 2 for the error code; the quota is refunded.
-- **Start over**: `DROP DATABASE shortlist_dev;` in Postgres, then run the setup step again.
+- **Start over**: drop the database named in `DATABASE_URL` in Postgres, then run the setup step again.

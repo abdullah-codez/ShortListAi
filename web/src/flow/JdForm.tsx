@@ -3,7 +3,7 @@ import { api } from "../api/http";
 import type { Route } from "../state/route";
 import { Button, ErrorNote, Page } from "./ui";
 
-const JD_MAX = 12000;
+const JD_MAX = 20000;
 const CONTEXT_MAX = 8000;
 
 export function JdForm({ id, go }: { id: string; go: (route: Route) => void }) {

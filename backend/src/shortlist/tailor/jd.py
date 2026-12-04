@@ -17,7 +17,7 @@ from shortlist.tailor.types import Priority, Requirement, RequirementKind
 
 PROMPT = PromptRef(name="analyze_jd")
 MAX_REQUIREMENTS = 25
-MAX_JD_CHARS = 12_000  # a posting is a few pages; more is not one
+MAX_JD_CHARS = 20_000  # a posting is a few pages; more is not one
 MAX_YEARS = 40
 
 
