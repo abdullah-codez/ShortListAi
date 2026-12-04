@@ -1,3 +1,5 @@
+Partly superseded by REVISED.md.
+
 # Replica engine
 
 The replica engine turns an uploaded PDF into the base document's version 0: a content tree plus a style spec that, rendered by an adapter, **looks like the original**. It then proves the likeness by rendering and comparing.

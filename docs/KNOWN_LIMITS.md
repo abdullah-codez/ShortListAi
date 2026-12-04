@@ -1,0 +1,8 @@
+# Known limits
+
+Exotic edge cases we know about and have decided not to fix or test (REVISED.md §10). One line each; add a line, don't add a fix.
+
+- Scorer (`replica/score.py`): zero-size page images raise `ZeroDivisionError`; a replica on a different page size is stretched to the original's before scoring; SSIM uses population covariance (skimage's default uses the sample covariance, about 2% different).
+- Icon fonts that carry a text mapping arrive as private-use characters and fail the coverage gate (`needs_review`); unmapped icon glyphs are dropped with a note.
+- Style extraction: per-section entry looks that differ from the lead section's are drawn alike; rule colour is the heading colour (PDF graphics carry no stroke colour).
+- Fonts: SemiBold, Demi, Extra and Ultra weights map to the nearest regular or bold face.

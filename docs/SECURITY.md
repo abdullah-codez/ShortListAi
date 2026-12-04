@@ -1,3 +1,5 @@
+Partly superseded by REVISED.md.
+
 # Security and privacy
 
 Resumes are personal data. The compiler runs user-editable LaTeX. Those two facts drive every rule here.

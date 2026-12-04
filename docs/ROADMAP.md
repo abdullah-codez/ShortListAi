@@ -2,7 +2,7 @@
 
 Work proceeds **in order**. A milestone is done only when its gate passes and the gate result has been recorded under that milestone. Tick a task's box (`- [x]`) in the same change that completes it. Use `/next-task` to pick up work.
 
-Each task lists **Done when**. If a task needs a decision that isn't in `DECISIONS.md`, stop and ask.
+Each task lists **Done when**. If a task needs a decision that isn't in `DECISIONS.md`, follow REVISED.md §10 (pick a simple default and log it). REVISED.md §8 and §9 replace the unchecked tasks and gates below.
 
 ---
 
@@ -58,58 +58,68 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 - [x] **M2-T3 Generic content extraction:** role rules, tree assembly and the coverage gate. *D-64; icon-glyph counts are in the report, private-use characters in node text fail the gate.* *Also: the gate reports "N icon glyphs not reproduced" from `Page.icon_glyphs` (D-62), and icon fonts that do have a ToUnicode map arrive as private-use characters (U+E000-F8FF), which extraction must keep out of nodes or report, never emit as text.*
 - [x] **M2-T4 Minimal ModelPort** (DeepSeek, structured output, retries, `llm_calls`) and the `replica_roles` prompt v1, for ambiguous lines only. *D-65. Verified against DeepSeek's docs, not memory. No live call was made (no key in this environment); tests use a mocked transport and `FakeModelPort`.*
 - [x] **M2-T5 Style extraction** (§4) and the font mapper (§5) with substitution reporting. *D-66.*
-- [x] **M2-T6 Scorer** (§6): line alignment + SSIM; HTML side-by-side report. *D-67.*
-- [ ] **M2-T7 Calibration loop** (§7), capped at 8 compiles.
-- [ ] **M2-T8 Review flow API:** `/resumes/{id}/review|accept|template`; statuses. *The review payload lists icon glyphs the replica doesn't reproduce (D-62).*
-- [ ] **M2-T9 Replica eval runner** (`make eval-replica`); set the SSIM threshold `T` from the corpus; write the first baseline.
+- [ ] **M2-T5r** Minimal style extraction (REVISED.md §2) and the 4-font mapper with substitution notes.
+- [ ] **M2-T6r** The one-pass page-count adjustment (at most 2 compiles) and the HTML side-by-side report (original vs replica PNGs, page counts, missing lines). No scorer.
+- [ ] **M2-T7r** The review flow API: `ready` / `needs_review` / `unsupported`, accept, pick template.
+- [ ] **M2-T8r** `make eval-replica`: run the corpus, print the Gate M2 table and write the HTML report. Record the results, then move on.
 
-**Gate M2:** (corpus per D-48: synthetic, including template-synthetic items for other LaTeX and Word-style layouts, built in M2) `tier_accuracy ≥ 0.95`, `text_roundtrip = 1.0`, `line_tol_A ≥ 95%` at ±1 pt, `line_tol_B ≥ 95%` at ±3 pt, `ingest_p50_s ≤ 20`, on synthetic plus whatever real corpus exists. Review with the `fidelity-reviewer` subagent.
+**Gate M2** (REVISED.md §8). Run on the 24 real resumes plus the existing synthetic set:
+- No resume crashes ingest.
+- Text: either all of it is placed, or the resume goes to `needs_review` with the missing lines listed. Silent loss: 0.
+- Page count matches the original on at least 80%.
+- Ingest p50 is at most 30 s.
+- The user eyeballs an HTML side-by-side report (original vs replica PNGs) for 10 resumes and calls at least 7 acceptable.
+
+Line tolerance and SSIM may be printed in the report but are **not** gates.
 
 ---
 
 ## M3: Tailoring
 
-- [ ] **M3-T1 Full ModelPort:** roles, profiles, prompt loader and pins, budgets, cost from `prices.yaml`, tracing (metadata only until O-07).
-- [ ] **M3-T2 Facts:** `extract_facts` prompt v1 + anchoring; context facts.
-- [ ] **M3-T3 JD analysis:** `analyze_jd` v1 + term guard.
-- [ ] **M3-T4 `rules/`:** linter (`WRITING_RULES.md`), `canon.py`, `EQUIVALENTS` seed (reviewed by `truth-auditor`). Builds on the patterns and matcher ported in M0-T3.
-- [ ] **M3-T5 Claim map:** `claim_map` v1, `guard_claims`, card ranking and cap.
-- [ ] **M3-T6 Tailor graph** with the Postgres checkpointer, the cards interrupt, the `resume_cards` timeout job, and the cards API.
-- [ ] **M3-T6b Held-out cases.** Write ≥ 10 held-out cases: synthetic resumes across student, career-changer and senior profiles, each with a claim sheet, an absent list and one trap requirement, all `split: heldout`. Commit them frozen and never use them while iterating on prompts (D-29).
-  *Done when:* the cases validate and are committed before any M3-T7 prompt work starts.
-- [ ] **M3-T7 Edits:** `tailor_edits` v1, validation, apply with `Change` records.
-- [ ] **M3-T8 Verify:** deterministic checks plus `verify_support` v1; `tailor_fix` v1; drop-on-fail.
-- [ ] **M3-T9 Fit:** `tailor_tighten` v1; hide ordering; orphan detection from the layout map.
-- [ ] **M3-T10 Finalize:** gap note, coverage, saved answers and reuse; quota charge and refund.
-- [ ] **M3-T11 Tailoring eval runner** (`make eval-tailor`) with the simulated user; validate the audit judge; first baseline.
+- [ ] **M3-T1** Extend the existing ModelPort only as needed.
+- [ ] **M3-T2** Facts: `extract_facts` + anchoring; context facts.
+- [ ] **M3-T3** JD analysis.
+- [ ] **M3-T4** Small linter + `canon`.
+- [ ] **M3-T5** Claim map + `guard_claims` + a small `EQUIVALENTS` seed (about 20 pairs).
+- [ ] **M3-T6** Plan / cards / tailor jobs + cards API.
+- [ ] **M3-T6b** 5 held-out cases (written before prompt tuning).
+- [ ] **M3-T7** Edits.
+- [ ] **M3-T8** Verify (original text on failure).
+- [ ] **M3-T9** Fit.
+- [ ] **M3-T10** Gap note, saved answers, simple daily quota.
+- [ ] **M3-T11** `make eval-tailor` with the deterministic checks.
 
-**Gate M3:** on the held-out cases from M3-T6b, `fabrications = 0`, `trap_hits = 0`, `locked_drift = 0`, `rule_errors = 0`, `fits ≥ 0.95`, `time_p50_s ≤ 60`, `cost_mean_usd ≤ 0.06`. Review with the `truth-auditor` subagent.
+**Gate M3** (REVISED.md §8). On 5 held-out cases plus the 3 dev cases:
+- `fabrications = 0`, `trap_hits = 0`, `locked_drift = 0` (deterministic checks only).
+- Page count unchanged on at least 80% of runs.
+- p50 at most 90 s.
+- Mean cost at most $0.10.
+- The user reads 3 outputs and says they're usable.
 
 ---
 
 ## M4: Web app and studio
 
-- [ ] **M4-T1 Flow screens** (`STUDIO.md`): Upload, ReplicaReview, JdForm, Progress, Cards. Port the v1 Tailwind theme tokens if O-09 confirms.
-- [ ] **M4-T2 PdfView + Overlay** from the layout map, with the stale-version guard (port v1 `StepResult.tsx`'s compile sequence numbers and stale-response handling as a pattern; test U5).
-- [ ] **M4-T3 Drag reorder** with kind constraints and the keyboard sensor.
-- [ ] **M4-T4 Inline editors** (fields, runs, skills chips); lock indicators.
-- [ ] **M4-T5 Code pane** with line sync and parse-error display.
-- [ ] **M4-T6 Style panel and template picker.** A style the fonts can't produce (such as small caps on a font without them) raises `UnsupportedStyle`; offer the fix, e.g. turning small caps off (D-53).
-- [ ] **M4-T7 Change list** (accept/reject, cites on hover), suggestions, gap note panel.
-- [ ] **M4-T8 Versions:** undo/redo, promote to base; exports (PDF, `.tex`, Overleaf zip).
+- [ ] **M4-T1** Flow screens.
+- [ ] **M4-T2** Preview + overlay + stale guard.
+- [ ] **M4-T3** Drag reorder.
+- [ ] **M4-T4** Inline editors.
+- [ ] **M4-T5** Read-only code pane.
+- [ ] **M4-T6** Minimal style panel + template picker.
+- [ ] **M4-T7** Change list + gap note panel.
+- [ ] **M4-T8** Undo/redo + export (PDF, `.tex`).
 
-**Gate M4:** every node kind can be dragged (where allowed), clicked and edited; code edits round-trip; a stale compile never overwrites a newer one (tested); and the full journey works end to end on the 3 seed cases.
+**Gate M4** (REVISED.md §8). The full journey works end to end on the 3 seed cases, and a stale compile never overwrites a newer one (tested).
 
 ---
 
 ## M5: Beta
 
-- [ ] **M5-T1 Hardening:** rate limits, sandbox review (OS confinement of Tectonic per `SECURITY.md`: its own uid, read-only root, only the job dir, bundle cache and fonts readable, no view of the worker's `/proc` or `.env`; an integration test that a canary file outside the job can't be read, D-55), the delete-everything test, log redaction.
-- [ ] **M5-T2 More Tier A adapters,** chosen by corpus frequency (use `/new-adapter`).
-- [ ] **M5-T3 Deploy** per O-02; health checks; error alerts. Replace the `__file__`-derived repo paths (`config.REPO_ROOT`, the migrator's default directory) with configured paths that work in the per-process images.
-- [ ] **M5-T4 Beta with 20 users:** collect replica acceptance and change-acceptance metrics.
+- [ ] **M5-T1** Hardening: the Tectonic container sandbox, upload rate limit and the delete-everything test.
+- [ ] **M5-T2** Deploy.
+- [ ] **M5-T3** Beta.
 
-**Gate M5:** ≥ 90% of beta users accept their replica without switching template; no fabrication reports.
+**Gate M5** (REVISED.md §8). At least 70% of beta users accept their replica or a preset without complaint, and there are no fabrication reports.
 
 ---
 
