@@ -8,12 +8,13 @@ export function usePoll<T>(
   fetcher: () => Promise<T>,
   stop: (value: T) => boolean,
   everyMs = 1500,
+  same: (a: T, b: T) => boolean = () => false,
 ): { value: T | null; error: Error | null } {
   const [value, setValue] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const latest = useRef({ fetcher, stop });
+  const latest = useRef({ fetcher, stop, same });
   useEffect(() => {
-    latest.current = { fetcher, stop };
+    latest.current = { fetcher, stop, same };
   });
   useEffect(() => {
     let cancelled = false;
@@ -22,7 +23,9 @@ export function usePoll<T>(
       try {
         const next = await latest.current.fetcher();
         if (cancelled) return;
-        setValue(next);
+        // Keep the old value when nothing changed, so the screen doesn't redraw (or reload
+        // pictures whose signed links change on every call).
+        setValue((prev) => (prev !== null && latest.current.same(prev, next) ? prev : next));
         setError(null);
         if (latest.current.stop(next)) return;
       } catch (caught) {
