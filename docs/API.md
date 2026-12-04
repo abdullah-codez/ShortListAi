@@ -49,13 +49,14 @@ The envelope is `ErrorEnvelope` in `backend/src/shortlist/api/errors.py`, export
 
 | Method + path | Body | Returns |
 | --- | --- | --- |
+| `GET /documents` | — | `[{id, resume_id, kind, run_id?, current_version, created_at}]`, newest first |
 | `GET /documents/{id}` | `?version=` (default latest) | `DocumentVersion` + `{pdf_url, layout_map, tex_line_map}` |
 | `PATCH /documents/{id}` | `{base_version, ops: StudioOp[]}` | `200 {version}`; compile queued; `409` if `base_version` isn't the latest |
 | `PUT /documents/{id}/latex` | `{base_version, tex}` | `200 {version, raw_nodes: [id]}` or `400 latex_parse_error` |
 | `GET /documents/{id}/latex` | `?version=` | `{tex, line_map}` |
 | `POST /documents/{id}/revert` | `{to_version}` | `200 {version}` (a new version copying `to_version`) |
 | `POST /documents/{id}/promote` | `{version}` | `200`; becomes the resume's base document version |
-| `GET /documents/{id}/export` | `?format=pdf\|tex\|overleaf&version=` | file download |
+| `GET /documents/{id}/export` | `?format=pdf\|tex\|overleaf&version=` | `format=pdf` redirects (302) to a signed link, `409 not_ready` before the compile finishes; `format=tex` is a download. `overleaf` is not in v1 |
 
 `StudioOp` is a tagged union, `{op: "move", node_id, parent_id, after_id}` and so on. The list of ops is in `DOCUMENT_MODEL.md` → "Studio operations".
 

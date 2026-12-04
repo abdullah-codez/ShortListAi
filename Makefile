@@ -1,7 +1,7 @@
 # Single entry point for every dev command. Targets are implemented in roadmap task M0-T1.
 # Keep this file as the contract: CLAUDE.md and docs reference these target names.
 
-.PHONY: setup api worker compiler web lint typecheck test types eval-replica eval-tailor db-up db-migrate
+.PHONY: dev-token setup api worker compiler web lint typecheck test types eval-replica eval-tailor db-up db-migrate
 
 setup:            ## install backend + web deps, pre-fetch Tectonic bundle
 	cd backend && uv sync
@@ -38,6 +38,9 @@ types:            ## Pydantic -> JSON Schema -> TypeScript (web/src/api/types.ge
 
 eval-replica:     ## replica fidelity over corpus/ (see docs/TESTING.md)
 	cd backend && uv run python -m evals.replica --manifest ../corpus/replica/manifest.yaml $(ARGS)
+
+dev-token:        ## print a local sign-in token for the web app (localStorage 'shortlist.token')
+	cd backend && uv run python -m shortlist.devtoken
 
 eval-tailor:      ## tailoring evals over corpus/tailoring/ (see docs/TESTING.md)
 	cd backend && uv run python -m evals.tailor --cases ../corpus/tailoring $(ARGS)

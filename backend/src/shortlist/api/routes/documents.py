@@ -7,7 +7,8 @@ import asyncio
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from shortlist.adapters.jakes.parse import TexParseError
@@ -74,6 +75,51 @@ async def _save(conn: Any, user: UUID, new: DocumentVersion) -> int:
                            {"current_version": exc.current}) from exc  # fmt: skip
         await queue_compile(conn, user, new)
     return new.version
+
+
+class RevertBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    to_version: int = Field(ge=0)
+
+
+@router.get("")
+async def list_documents(user: CurrentUser, conn: Db) -> list[dict[str, Any]]:
+    """The user's documents, newest first (the returning-user screen)."""
+    return await documents.list_for(conn, user)
+
+
+@router.post("/{document_id}/revert")
+async def revert(
+    document_id: UUID, body: RevertBody, user: CurrentUser, conn: Db
+) -> dict[str, int]:
+    """Undo and redo are versions: a new latest version that copies `to_version` (API.md)."""
+    latest: DocumentVersion = (await _stored(conn, user, document_id)).version
+    target: DocumentVersion = (await _stored(conn, user, document_id, body.to_version)).version
+    new = DocumentVersion.model_validate(
+        {**target.model_dump(mode="json"), "version": latest.version + 1,
+         "parent_version": latest.version, "created_by": "studio"}
+    )  # fmt: skip
+    return {"version": await _save(conn, user, new)}
+
+
+@router.get("/{document_id}/export")
+async def export(
+    document_id: UUID, user: CurrentUser, conn: Db, storage: StorageDep,
+    format: str = "pdf", version: int | None = None,
+) -> Response:  # fmt: skip
+    stored = await _stored(conn, user, document_id, version)
+    if format == "tex":
+        doc = stored.version
+        tex = adapter_for(doc).render(doc.tree, doc.style).tex
+        return Response(tex, media_type="application/x-tex", headers={
+            "Content-Disposition": 'attachment; filename="resume.tex"'})  # fmt: skip
+    if format != "pdf":
+        raise ApiError(400, "invalid_input", "format must be pdf or tex")
+    if not stored.pdf_path:
+        raise ApiError(409, "not_ready", "this version hasn't finished compiling")
+    url = await asyncio.to_thread(storage.signed_url, "outputs", stored.pdf_path)
+    return RedirectResponse(url, status_code=302)
 
 
 @router.get("/{document_id}")
