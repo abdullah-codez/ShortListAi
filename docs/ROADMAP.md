@@ -58,7 +58,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 - [x] **M2-T3 Generic content extraction:** role rules, tree assembly and the coverage gate. *D-64; icon-glyph counts are in the report, private-use characters in node text fail the gate.* *Also: the gate reports "N icon glyphs not reproduced" from `Page.icon_glyphs` (D-62), and icon fonts that do have a ToUnicode map arrive as private-use characters (U+E000-F8FF), which extraction must keep out of nodes or report, never emit as text.*
 - [x] **M2-T4 Minimal ModelPort** (DeepSeek, structured output, retries, `llm_calls`) and the `replica_roles` prompt v1, for ambiguous lines only. *D-65. Verified against DeepSeek's docs, not memory. No live call was made (no key in this environment); tests use a mocked transport and `FakeModelPort`.*
 - [x] **M2-T5 Style extraction** (§4) and the font mapper (§5) with substitution reporting. *D-66.*
-- [ ] **M2-T6 Scorer** (§6): line alignment + SSIM; HTML side-by-side report.
+- [x] **M2-T6 Scorer** (§6): line alignment + SSIM; HTML side-by-side report. *D-67.*
 - [ ] **M2-T7 Calibration loop** (§7), capped at 8 compiles.
 - [ ] **M2-T8 Review flow API:** `/resumes/{id}/review|accept|template`; statuses. *The review payload lists icon glyphs the replica doesn't reproduce (D-62).*
 - [ ] **M2-T9 Replica eval runner** (`make eval-replica`); set the SSIM threshold `T` from the corpus; write the first baseline.
