@@ -179,6 +179,15 @@ source_modules = ["shortlist.worker"]
 forbidden_modules = ["shortlist.api"]
 
 [[tool.importlinter.contracts]]
+name = "llm imports only store, config and logs (O-11)"
+type = "forbidden"
+source_modules = ["shortlist.llm"]
+forbidden_modules = [
+    "shortlist.adapters", "shortlist.replica", "shortlist.compile", "shortlist.tailor",
+    "shortlist.rules", "shortlist.api", "shortlist.worker",
+]
+
+[[tool.importlinter.contracts]]
 name = "rules imports only docmodel (D-43)"
 type = "forbidden"
 source_modules = ["shortlist.rules"]

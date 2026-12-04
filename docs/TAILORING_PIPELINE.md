@@ -174,7 +174,7 @@ Users can view, edit and delete saved answers (`API.md` → `/v1/profile/answers
 
 ## Prompt contracts
 
-Every prompt file states its inputs, its output schema (`<name>.schema.json`, generated from the Pydantic model) and these **hard rules**, word for word in the prompt:
+Every prompt file states its inputs, its output schema (the Pydantic model named in the front matter; the port inlines its JSON schema into each request) and these **hard rules**, word for word in the prompt:
 
 - Use only the provided facts. If a claim isn't supported by a cited fact id, don't write it.
 - Never output names, companies, titles, dates or degrees except as they appear in the facts.

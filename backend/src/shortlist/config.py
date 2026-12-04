@@ -44,11 +44,32 @@ class Settings(BaseSettings):
     uploads_per_hour: int = 10  # SECURITY.md → Rate limits
     # SECURITY.md: an explicit allow-list, never "*" with credentials (v1 bug S3)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    # docs/LLM.md. Model ids per role, verified against DeepSeek's pricing page (2026-12-04).
+    deepseek_api_key: SecretStr | None = None
+    deepseek_base_url: str = "https://api.deepseek.com"
+    model_extract: str = "deepseek-flash"
+    model_verify: str = "deepseek-flash"
+    model_plan: str = "deepseek-v4-pro"
+    model_write: str = "deepseek-v4-pro"
+    llm_thinking: bool = False  # docs/LLM.md: off until an eval shows a gain
+    llm_timeout_s: float = 45.0  # one request; the ingest budget is 60 s of wall time in total
 
     def require_jwt_secret(self) -> str:
         if self.supabase_jwt_secret is None or not self.supabase_jwt_secret.get_secret_value():
             raise ConfigError("SUPABASE_JWT_SECRET is not set: the API can't verify user tokens")
         return self.supabase_jwt_secret.get_secret_value()
+
+    def model_for(self, role: str) -> str:
+        models = {
+            "extract": self.model_extract, "verify": self.model_verify,
+            "plan": self.model_plan, "write": self.model_write,
+        }  # fmt: skip
+        return models[role]
+
+    def require_deepseek_key(self) -> str:
+        if self.deepseek_api_key is None or not self.deepseek_api_key.get_secret_value():
+            raise ConfigError("DEEPSEEK_API_KEY is not set")
+        return self.deepseek_api_key.get_secret_value()
 
     def cors_list(self) -> list[str]:
         origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
