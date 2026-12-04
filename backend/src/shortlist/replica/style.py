@@ -482,6 +482,18 @@ def _entry_rows(
 # ---------------------------------------------------------------------------- the entry point
 
 
+def _adapter_params(row_overrides: dict[str, Any], hints: Mapping[str, Any]) -> dict[str, Any]:
+    """The generic adapter's params: per-section row fields, and how many contacts sat on each
+    header line (a job title alone under the name stays alone; D-71)."""
+    params: dict[str, Any] = {}
+    if row_overrides:
+        params["entry_rows"] = row_overrides
+    lines = [n for n in hints.get("header_lines", []) if n > 0]
+    if len(lines) > 1:
+        params["header_lines"] = lines
+    return params
+
+
 def _minor_fonts(
     lines: Sequence[_L], roles: Sequence[FontChoice], notes: list[str]
 ) -> list[Substitution]:
@@ -590,7 +602,7 @@ def extract_style(
     }
     data = {
         "adapter": "generic",
-        "adapter_params": {"entry_rows": row_overrides} if row_overrides else {},
+        "adapter_params": _adapter_params(row_overrides, hints),
         "page": {"size": _page_size(model, notes), "margins_pt": margins},
         "fonts": {
             "body": body_choice.ref.model_dump(mode="json"),

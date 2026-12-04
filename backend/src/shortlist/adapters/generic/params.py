@@ -6,6 +6,8 @@ so one parser serves both adapters: the generic class styles each cell from its 
 no separate project layout. Overrides carry no styling (a validator rejects it).
 """
 
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from shortlist.adapters.jakes.params import EntryLayout
@@ -18,6 +20,11 @@ class GenericParams(BaseModel):
 
     entry_rows: dict[SectionType, list[EntryRow]] = Field(default_factory=dict)
     layouts: dict[SectionType, EntryLayout] = Field(default_factory=dict)
+    # Contacts on each header line, as the original set them. Used only while it still adds up to
+    # the header's contacts; an edited header falls back to `style.header.contact_lines`.
+    header_lines: list[Annotated[int, Field(ge=1, le=20)]] = Field(
+        default_factory=list, max_length=6
+    )
 
     @model_validator(mode="after")
     def _plain_overrides(self) -> "GenericParams":

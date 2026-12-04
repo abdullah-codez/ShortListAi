@@ -259,3 +259,33 @@ def test_a_per_section_override_cannot_carry_styling() -> None:
     }
     with pytest.raises(ValueError, match="styling comes from"):
         render(style=style)
+
+
+def test_header_lines_are_kept_as_the_original_set_them() -> None:
+    data = jakes_sample.tree_data()
+    texts = ["AI Engineer", "123-456", "a@b.co", "Salem, MA", "github.com/a", "Portfolio"]
+    data["root"]["children"][0]["children"] = [
+        {"id": f"c{i}", "kind": "contact", "fields": {"type": "text", "text": t}}
+        for i, t in enumerate(texts, start=1)
+    ]
+    style = style_data()
+    style["adapter_params"] = {"header_lines": [1, 3, 2]}
+    tex = render(data, style)
+    lines = [ln for ln in tex.split("\n") if "%@n:c" in ln]
+    tex_break = chr(92) * 2 + " "  # TeX's line break and the space after it
+    breaks = [ln.startswith("    " + tex_break) for ln in lines]
+    assert breaks == [False, True, False, False, True, False]  # new lines before c2 and c5
+    # the edit-back is stable
+    v = version(data, style)
+    result = ADAPTER.parse(ADAPTER.render(v.tree, v.style).tex, v)
+    assert result.tree == v.tree
+    # counts that no longer add up fall back to the style's own lines
+    data["root"]["children"][0]["children"].pop()
+    assert render(data, style) != tex
+
+
+def test_header_lines_must_be_small_positive_numbers() -> None:
+    style = style_data()
+    style["adapter_params"] = {"header_lines": [0, 2]}
+    with pytest.raises(ValueError, match="header_lines"):
+        render(style=style)
