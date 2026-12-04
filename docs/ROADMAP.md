@@ -59,7 +59,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 - [x] **M2-T4 Minimal ModelPort** (DeepSeek, structured output, retries, `llm_calls`) and the `replica_roles` prompt v1, for ambiguous lines only. *D-65. Verified against DeepSeek's docs, not memory. No live call was made (no key in this environment); tests use a mocked transport and `FakeModelPort`.*
 - [x] **M2-T5 Style extraction** (§4) and the font mapper (§5) with substitution reporting. *D-66.*
 - [x] **M2-T5r** Minimal style extraction (REVISED.md §2) and the 4-font mapper with substitution notes. *D-69; the fuller extraction from M2-T5 stays (it is a superset of the minimum).*
-- [ ] **M2-T6r** The one-pass page-count adjustment (at most 2 compiles) and the HTML side-by-side report (original vs replica PNGs, page counts, missing lines). No scorer.
+- [x] **M2-T6r** The one-pass page-count adjustment (at most 2 compiles) and the HTML side-by-side report (original vs replica PNGs, page counts, missing lines). No scorer. *`replica/build.py`, `replica/report.py`; no new decision beyond REVISED.md §2.*
 - [ ] **M2-T7r** The review flow API: `ready` / `needs_review` / `unsupported`, accept, pick template.
 - [ ] **M2-T8r** `make eval-replica`: run the corpus, print the Gate M2 table and write the HTML report. Record the results, then move on.
 
