@@ -5,17 +5,25 @@ Both are counted from the settled claim items in code. Nothing here ever reaches
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from shortlist.tailor.fit import Fitted
 from shortlist.tailor.types import Card, ClaimItem, Requirement
 
 
-def coverage(reqs: Sequence[Requirement], items: Sequence[ClaimItem]) -> dict[str, int]:
+def coverage(
+    reqs: Sequence[Requirement], items: Sequence[ClaimItem], fitted: Fitted | None = None
+) -> dict[str, int]:
     met = {i.requirement_id for i in items if i.state == "met"}
     must = [r for r in reqs if r.priority == "must"]
     nice = [r for r in reqs if r.priority != "must"]
-    return {
+    out = {
         "must_met": sum(r.id in met for r in must), "must_total": len(must),
         "nice_met": sum(r.id in met for r in nice), "nice_total": len(nice),
     }  # fmt: skip
+    if fitted is not None and fitted.pages is not None:
+        # how the page limit went: over_pages > 0 means "still over", shown to the user
+        out |= {"pages": fitted.pages, "target_pages": fitted.target, "over_pages": fitted.over,
+                "hidden": fitted.hidden, "tightened": fitted.tightened}  # fmt: skip
+    return out
 
 
 def gap_note(

@@ -69,6 +69,7 @@ class Edited(BaseModel):
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
     start: DocumentVersion  # version 0: the base as it was
+    kept: list[EditOp]  # the ops that passed vetting and verification, before applying
     version: DocumentVersion  # version 1 (or 0 when nothing stood)
     applied: list[EditOp]
     dropped: dict[str, int]
@@ -308,4 +309,4 @@ async def tailor_edits(
     counts = Counter(reason for _, reason in dropped)
     log.info("tailor.edits", run_id=str(run_id), proposed=len(proposed), applied=len(applied),
              dropped=dict(counts))  # fmt: skip
-    return Edited(start=start, version=version, applied=applied, dropped=dict(counts))
+    return Edited(start=start, kept=kept, version=version, applied=applied, dropped=dict(counts))
