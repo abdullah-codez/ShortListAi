@@ -108,7 +108,10 @@ def test_plan_parks_on_cards_and_answers_are_saved(env: Any) -> None:
     # the write stage ran: a tailored document, coverage, and a gap note; the quota stays spent
     final = client.get(f"/v1/tailor-runs/{run_id}", headers=headers).json()
     assert final["status"] == "done", final
-    assert final["coverage"] == {"must_met": 1, "must_total": 2, "nice_met": 0, "nice_total": 0}
+    counts = {k: final["coverage"][k] for k in ("must_met", "must_total", "nice_met", "nice_total")}
+    assert counts == {"must_met": 1, "must_total": 2, "nice_met": 0, "nice_total": 0}
+    if "over_pages" in final["coverage"]:  # with a compiler the fit step reports the page count
+        assert final["coverage"]["over_pages"] == 0
     assert [g["requirement"] for g in final["gap_note"]["must"]] == ["Python"]
     doc = client.get(f"/v1/documents/{final['document_id']}", headers=headers).json()
     assert doc["kind"] == "tailored"
