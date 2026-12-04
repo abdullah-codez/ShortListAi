@@ -40,7 +40,7 @@ from shortlist.store.storage import Storage, make_storage
 HANDLED_KINDS: tuple[str, ...] = ("ingest",)
 IDLE_WAIT_S = 5.0
 log = get_logger(__name__)
-TIER_A = (rendering.ADAPTERS["jakes"],)  # Tier A adapters, by index in TierResult.adapter
+TIER_A = (rendering.JAKES,)  # Tier A adapters, by index in TierResult.adapter
 
 
 class IngestPayload(BaseModel):

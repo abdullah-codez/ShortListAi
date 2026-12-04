@@ -135,3 +135,17 @@ def test_limits_are_the_security_spec_values() -> None:
     assert compile_worker.MAX_PAGES == 4
     assert compile_worker.MAX_OUTPUT_BYTES == 10 * 1024 * 1024
     assert Settings(_env_file=None).compile_timeout_s == 20
+
+
+@pytest.mark.parametrize("variant", range(4))
+def test_generic_adapter_output_passes_the_scan(variant: int) -> None:
+    from shortlist.adapters.generic.presets import preset_style, presets
+    from shortlist.adapters.generic.render import GenericAdapter
+
+    style = preset_style(sorted(presets())[variant % 2]).model_dump(mode="json")
+    if variant >= 2:
+        style["heading"] = {**style["heading"], "case": "upper", "rule": "above"}
+        style["bullets"] = {**style["bullets"], "glyph": chr(0x25AA), "size_pt": 9}
+        style["links"] = {**style["links"], "style": "colored"}
+    tex = GenericAdapter().render(jakes_sample.tree(), StyleSpec.model_validate(style)).tex
+    assert scan(tex) == []

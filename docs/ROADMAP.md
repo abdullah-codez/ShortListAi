@@ -54,7 +54,7 @@ Each task lists **Done when**. If a task needs a decision that isn't in `DECISIO
 ## M2: Replica engine
 
 - [x] **M2-T1 Tiering** (`REPLICA_ENGINE.md` §2): rules plus multi-column detection. Tune the thresholds on the corpus. *Done on the 24 real resumes (D-62): icon-font glyphs no longer trigger C (the icon-font name list is a name-based allow-list, not measured; icons over 2% of glyphs still give C); thresholds otherwise unchanged. Template-synthetic multi-column positives arrive with M2-T9.*
-- [ ] **M2-T2 Generic adapter:** `shortlist-generic.cls` + template driven entirely by `StyleSpec` (every field has an effect), plus 2 presets.
+- [x] **M2-T2 Generic adapter:** `shortlist-generic.cls` + template driven entirely by `StyleSpec` (every field has an effect), plus 2 presets. *D-63.*
 - [ ] **M2-T3 Generic content extraction:** role rules, tree assembly and the coverage gate. *Also: the gate reports "N icon glyphs not reproduced" from `Page.icon_glyphs` (D-62), and icon fonts that do have a ToUnicode map arrive as private-use characters (U+E000-F8FF), which extraction must keep out of nodes or report, never emit as text.*
 - [ ] **M2-T4 Minimal ModelPort** (DeepSeek, structured output, retries, `llm_calls`) and the `replica_roles` prompt v1, for ambiguous lines only.
 - [ ] **M2-T5 Style extraction** (§4) and the font mapper (§5) with substitution reporting.

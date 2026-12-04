@@ -33,8 +33,6 @@ from psycopg import AsyncConnection
 from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 
 from shortlist.compile.layout import (
-    MARKS_ASSET,
-    MARKS_STY,
     LayoutError,
     LayoutMap,
     PageSize,
@@ -43,6 +41,7 @@ from shortlist.compile.layout import (
 )
 from shortlist.compile.pages import glyph_boxes, page_count, page_sizes, png_bytes, render_pages
 from shortlist.compile.scan import scan
+from shortlist.compile.support import SUPPORT_ASSETS
 from shortlist.compile.tectonic import CompileFailed, CompileOutput, FailureKind, compile_tex
 from shortlist.config import ConfigError, Settings, compile_env, get_settings
 from shortlist.docmodel.fonts import catalogue
@@ -127,7 +126,7 @@ async def compile_payload(
     marked = instrument(payload.tex, payload.spans)
     if await asyncio.to_thread(scan, marked):  # ours; a span that cut a command shows here
         raise LayoutError("the marked document doesn't pass the scan")
-    assets = {**await asyncio.to_thread(_assets, payload.fonts), MARKS_ASSET: MARKS_STY}
+    assets = {**await asyncio.to_thread(_assets, payload.fonts), **SUPPORT_ASSETS}
     out = await asyncio.to_thread(
         compile_tex,
         marked,

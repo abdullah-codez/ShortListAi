@@ -5,19 +5,22 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 
+from shortlist.adapters.generic.render import GenericAdapter
 from shortlist.adapters.jakes.render import JakesAdapter
 from shortlist.docmodel.models import DocumentVersion, StyleSpec
 from shortlist.store import jobs
 from shortlist.store.payloads import CompilePayload
 
-ADAPTERS = {"jakes": JakesAdapter()}
+JAKES = JakesAdapter()
+GENERIC = GenericAdapter()
+ADAPTERS: dict[str, JakesAdapter | GenericAdapter] = {"jakes": JAKES, "generic": GENERIC}
 
 
 class NoAdapter(LookupError):
     """The version names an adapter that doesn't exist (yet)."""
 
 
-def adapter_for(version: DocumentVersion) -> JakesAdapter:
+def adapter_for(version: DocumentVersion) -> JakesAdapter | GenericAdapter:
     adapter = ADAPTERS.get(version.style.adapter)
     if adapter is None:
         raise NoAdapter(version.style.adapter)

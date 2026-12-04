@@ -1,6 +1,6 @@
 """`adapter_params` for the Jake's adapter (D-53)."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -8,6 +8,16 @@ from shortlist.docmodel.kinds import SectionType
 from shortlist.docmodel.models import EntryRow, Slot
 
 EntryLayout = Literal["subheading", "project"]
+
+
+class RowParams(Protocol):
+    """What the shared body renderer reads from an adapter's params (Jake's and the generic one)."""
+
+    @property
+    def entry_rows(self) -> dict[SectionType, list[EntryRow]]: ...
+
+    @property
+    def layouts(self) -> dict[SectionType, EntryLayout]: ...
 
 
 def _rows(

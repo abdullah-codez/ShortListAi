@@ -1,0 +1,25 @@
+# "Classic serif": centred name, ruled small-caps headings, serif body (Latin Modern).
+id: classic_serif
+title: Classic serif
+style:
+  adapter: generic
+  page: {size: letter, margins_pt: {top: 40, bottom: 40, left: 46, right: 46}}
+  fonts:
+    body: {family: latin-modern-roman, match: chosen}
+    heading: {family: latin-modern-roman, match: chosen}
+    name: {family: latin-modern-roman, match: chosen}
+    base_size_pt: 10.5
+    name_size_pt: 22
+    heading_size_pt: 11.5
+  colors: {text: "#000000", heading: "#000000", rule: "#000000", link: "#1a3d7c"}
+  header: {align: center, name_bold: true, name_smallcaps: false, contact_separator: " | ", contact_lines: 1}
+  heading: {case: smallcaps, bold: false, rule: below, rule_weight_pt: 0.5, space_before_pt: 2, space_after_pt: 3}
+  entry_rows:
+    - left: {fields: [org], bold: true}
+      right: {fields: [location]}
+    - left: {fields: [title], italic: true}
+      right: {fields: [dates], italic: true}
+  bullets: {glyph: "•", indent_pt: 10, item_sep_pt: 1, bold_keywords: false}
+  skills: {label_bold: true, label_suffix: ":", separator: ", "}
+  links: {style: underline, show_protocol: false}
+  spacing: {line_spread: 1.0, section_gap_pt: 6, entry_gap_pt: 4}

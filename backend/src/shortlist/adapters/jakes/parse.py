@@ -518,7 +518,7 @@ class _Parser:
         section_type = cast(SectionType, section.fields["type"])
         r = self.renderer
         rows: list[EntryRow] = r.rows(section_type)
-        layout = r.params.layouts.get(section_type, "subheading")
+        layout = r.layout(section_type)
         expected = self.expected.get(base.id, [])
         heading_lines = [line for line in expected[1:] if _is_heading_row(line)]
         fields = dict(base.fields)
@@ -550,7 +550,7 @@ class _Parser:
             if j != len(first):
                 raise _NoMatch("project row")
             cells = [(rows[0].left, left, layout == "project"), (rows[0].right, right, False)]
-            if layout != "project" and left:
+            if layout != "project" and left and not self.renderer.plain_cells:
                 left = _unwrap(left, "\\textbf")
                 cells[0] = (rows[0].left, left, False)
         else:
@@ -690,9 +690,7 @@ def parse(adapter: Any, tex: str, base: DocumentVersion) -> ParseResult:
         node_id: base_lines[first - 1 : last]
         for node_id, (first, last) in rendered.line_map.items()
     }
-    from shortlist.adapters.jakes.render import _Renderer
-
-    parser = _Parser(adapter, base, _Renderer(base.style, adapter.params(base.style)), expected)
+    parser = _Parser(adapter, base, adapter.renderer(base.style), expected)
     _index(base.tree.root, parser.index, parser.parent)
     body = lines[start + 1 : end]
     items = _regions(body, start + 2)
