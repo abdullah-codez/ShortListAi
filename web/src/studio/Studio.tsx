@@ -56,15 +56,29 @@ export function Studio({ id, go }: { id: string; go: (route: Route) => void }) {
   // `acceptVersion` / `acceptPreview` only move forward, so a slow older reply can't win.
   const version = doc?.version ?? null;
   const status = doc?.compile_status ?? null;
+  // Each reply (even one that still says "pending") bumps `polls`, so the next poll is scheduled.
+  const [polls, setPolls] = useState(0);
   useEffect(() => {
     if (version === null || status === null || TERMINAL.has(status)) return;
     const timer = setTimeout(() => {
-      api.getDocument(id, version).then(show, fail);
+      const next = () => {
+        setPolls((n) => n + 1);
+      };
+      api.getDocument(id, version).then(
+        (d) => {
+          show(d);
+          next();
+        },
+        (caught: unknown) => {
+          fail(caught);
+          next();
+        },
+      );
     }, POLL_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [id, version, status, show]);
+  }, [id, version, status, polls, show]);
 
   const mutate = async (work: (current: DocumentView) => Promise<number>, record: boolean) => {
     if (doc === null || busy) return;

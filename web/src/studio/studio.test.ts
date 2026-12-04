@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_HISTORY, afterEdit, redo, undo } from "./history";
 import { acceptPreview, acceptVersion, type Preview } from "./stale";
 import { nodeAt } from "./hit";
-import { moveTarget } from "./tree";
+import { asText, moveTarget } from "./tree";
 
 const preview = (version: number): Preview => ({
   version,
@@ -83,5 +83,15 @@ describe("click to select", () => {
     expect(nodeAt(nodes, 0, 50, 20)).toBe("entry");
     expect(nodeAt(nodes, 1, 50, 50)).toBe("other");
     expect(nodeAt(nodes, 0, 500, 500)).toBeNull();
+  });
+});
+
+describe("change text", () => {
+  it("shows a skills row as its items, never as JSON", () => {
+    expect(asText({ items: ["FastAPI", "Kubernetes"], origin: "upload" })).toBe(
+      "FastAPI, Kubernetes",
+    );
+    expect(asText({ text: "Built an API" })).toBe("Built an API");
+    expect(asText("plain")).toBe("plain");
   });
 });

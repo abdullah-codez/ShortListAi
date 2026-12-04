@@ -56,5 +56,11 @@ export function asText(value: unknown): string {
   if (typeof value === "string") return value;
   if (Array.isArray(value)) return value.map(asText).join(", ");
   if (value === null || value === undefined) return "";
+  if (typeof value === "object") {
+    // A change's before / after: `{text}` for a bullet, `{items}` for a skills row.
+    const record = value as Record<string, unknown>;
+    if ("text" in record) return asText(record.text);
+    if ("items" in record) return asText(record.items);
+  }
   return JSON.stringify(value);
 }
