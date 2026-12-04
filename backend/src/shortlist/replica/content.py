@@ -48,19 +48,42 @@ class Role(StrEnum):
     OTHER = "other"
 
 
+# Thresholds. Values are the spec's (REPLICA_ENGINE.md §3) where it gives one; the rest were set
+# on the 20 synthetic items and the 24 consented real resumes on 2026-12-04 (M2-T3, metrics only:
+# coverage gate 20/20 and 23/24, the one failure being prose with no headings). Re-tune with the
+# corpus, never inline.
 CONFIDENT = 0.7  # REPLICA_ENGINE.md §3: below this a line goes to the model batch
 HEADING_WORDS = 6  # a heading is at most this many words
 HEADING_RULE_GAP = 9.0  # pt: a heading's rule starts within this distance below its text
-RULE_SHARE = 0.6  # a rule spans at least this share of the text width
+RULE_BASELINE_PT = 3.0  # pt: a rule this close to a baseline underlines that line
+RULE_MIN_PAGE_SHARE = 0.4  # a rule spans at least this share of the page width
+RULE_MAX_WEIGHT = 3.0  # pt: a thicker graphic is a box or a band, not a rule
 LARGE_HEADING = 1.0  # pt over the body size: a heading set larger than the body
+CAPS_SHARE = 0.8  # a line is "in capitals" when this share of its letters are upper case
+HEADING_GAP_EM = 0.35  # a styled line with this much space above (x its size) may be a heading
 WRAP_SLACK = 0.15  # a line ending within this share of the text width of its edge may wrap
 PARAGRAPH_STEP = 1.5  # x the size: a larger baseline step starts a new paragraph
 INDENT_TOLERANCE = 2.0  # pt
 MAX_ENTRY_ROWS = 3
 SUBROW_WORDS = 14  # a line this short under an entry row may be the entry's next row
+ENTRY_ROW_WORDS = 14  # a bold-led line this short may be an entry row
 LABEL_MAX = 60  # characters in a skills label
+LABEL_WORDS_PLAIN = 4  # words in an unbolded skills label
+LABEL_WORDS_MAX = 5  # words in any skills label
 DATE_MAX = 40
 LOCATION_MAX = 40
+LEFT_EDGE_MIN_CHARS = 25  # lines at least this long vote for the left edge
+LEFT_EDGE_QUANTILE = 10  # the left edge is the 1/10th quantile of those lines' x
+NO_GAP = 999.0  # the gap above a page's first line
+# Role confidences (a line below CONFIDENT is ambiguous).
+CONF_SURE = 0.95  # a glyph-led bullet; a heading that is both named and styled
+CONF_HIGH = 0.9  # a right-aligned date; a heading in the learned style; the name
+CONF_GOOD = 0.85  # a bullet's wrapped line; a named or ruled-and-styled heading
+CONF_FAIR = 0.8  # a right part with no date; a bold skills label; contact lines
+CONF_ROW = 0.75  # a bold-led or italic row; a ruled heading
+CONF_SUBROW = 0.65  # an unlabelled short line under an entry row; an unbolded skills label
+CONF_PLAIN = 0.6  # a plain line
+CONF_STYLED = 0.55  # styled like a heading and nothing else says so
 
 _BULLET_CODES = (
     0x2022, 0x25E6, 0x25AA, 0x25AB, 0x25A0, 0x25A1, 0x25CF, 0x25CB, 0x2023, 0x2043, 0x2219,
@@ -70,8 +93,6 @@ _BULLET_CODES = (
 _BULLETS = frozenset(chr(c) for c in _BULLET_CODES)
 EN_DASH, EM_DASH = chr(0x2013), chr(0x2014)
 _DASH_BULLETS = frozenset("-*" + EN_DASH + EM_DASH)  # a bullet only when followed by a space
-# Characters a replica may leave out without losing text: bullet glyphs, contact separators.
-EXEMPT = _BULLETS | _DASH_BULLETS | frozenset("|/" + chr(0x00B7) + chr(0x2022) + EM_DASH)
 _DATE = re.compile(
     r"(?:19|20)\d\d|\b(?:present|current|ongoing|now|to date|till date)\b|"
     r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s*'?\d{2,4}\b",
@@ -239,6 +260,7 @@ class ContentReport(BaseModel):
     lines: int
     roles: dict[str, int]  # role -> line count
     ambiguous: list[int]  # line indices with confidence below CONFIDENT
+    ignored_overrides: list[int]  # overrides on the name or header lines, which change nothing
     unplaced: list[int]  # line indices no node holds
     missing_chars: int  # non-space characters on the page that no node holds
     extra_chars: int  # characters in the tree that are not on the page
@@ -309,7 +331,7 @@ def _lead(line: Line) -> tuple[str | None, list[Span]]:
 
 def _is_caps(text: str) -> bool:
     letters = [c for c in text if c.isalpha()]
-    return bool(letters) and sum(c.isupper() for c in letters) >= 0.8 * len(letters)
+    return bool(letters) and sum(c.isupper() for c in letters) >= CAPS_SHARE * len(letters)
 
 
 def _features(model: PageModel, right_edge: float) -> list[_Line]:
@@ -325,7 +347,7 @@ def _features(model: PageModel, right_edge: float) -> list[_Line]:
                 glyph = None
             body = line.model_copy(update={"spans": spans})
             left, right = jx.split_row(body, right_edge)
-            gap = line.top - previous.bottom if previous is not None else 999.0
+            gap = line.top - previous.bottom if previous is not None else NO_GAP
             sizes: Counter[float] = Counter()
             for s in spans:
                 sizes[round(s.size * 2) / 2] += len(s.text)
@@ -355,7 +377,7 @@ def _rules(model: PageModel) -> dict[int, list[Graphic]]:
         out[page.number] = [
             g
             for g in page.graphics
-            if g.weight <= 3.0 and (g.x1 - g.x0) >= RULE_SHARE * page.width * 0.6
+            if g.weight <= RULE_MAX_WEIGHT and (g.x1 - g.x0) >= RULE_MIN_PAGE_SHARE * page.width
         ]
     return out
 
@@ -389,22 +411,23 @@ def _label_headings(lines: list[_Line], body: float, rules: dict[int, list[Graph
         synonym = section_type_for_heading(text) is not None
         styled = ln.bold_all or ln.caps or ln.size >= body + LARGE_HEADING
         ln.rule_below = any(
-            0 <= g.top - ln.line.bottom <= HEADING_RULE_GAP or abs(g.top - ln.line.baseline) <= 3
+            0 <= g.top - ln.line.bottom <= HEADING_RULE_GAP
+            or abs(g.top - ln.line.baseline) <= RULE_BASELINE_PT
             for g in rules.get(ln.page, [])
             if g.top >= ln.line.top - 1
         )
         if synonym and (styled or ln.rule_below):
-            ln.role, ln.conf = Role.SECTION_HEADING, 0.95
+            ln.role, ln.conf = Role.SECTION_HEADING, CONF_SURE
         elif synonym or (ln.rule_below and styled):
-            ln.role, ln.conf = Role.SECTION_HEADING, 0.85
+            ln.role, ln.conf = Role.SECTION_HEADING, CONF_GOOD
         elif ln.rule_below:
-            ln.role, ln.conf = Role.SECTION_HEADING, 0.75
-        elif styled and ln.gap_above > 0.35 * ln.size:
-            ln.conf = 0.55  # looks like a heading but nothing else says so: ambiguous
+            ln.role, ln.conf = Role.SECTION_HEADING, CONF_ROW
+        elif styled and ln.gap_above > HEADING_GAP_EM * ln.size:
+            ln.conf = CONF_STYLED  # looks like a heading but nothing else says so: ambiguous
     signature = {
         (ln.size, ln.bold_all, ln.caps)
         for ln in lines
-        if ln.role is Role.SECTION_HEADING and ln.conf >= 0.85
+        if ln.role is Role.SECTION_HEADING and ln.conf >= CONF_GOOD
     }
     for ln in lines[1:]:
         if (
@@ -412,7 +435,7 @@ def _label_headings(lines: list[_Line], body: float, rules: dict[int, list[Graph
             and _heading_text(ln)
             and (ln.size, ln.bold_all, ln.caps) in signature
         ):
-            ln.role, ln.conf = Role.SECTION_HEADING, 0.9
+            ln.role, ln.conf = Role.SECTION_HEADING, CONF_HIGH
 
 
 def _has_date(text: str) -> bool:
@@ -429,22 +452,24 @@ def _label_body(lines: list[_Line], first_heading: int, left: float, right: floa
         text = ln.text.strip()
         in_list = previous is not None and previous.role in (Role.BULLET, Role.BULLET_CONT)
         if ln.glyph is not None:
-            ln.role, ln.conf = Role.BULLET, 0.95
+            ln.role, ln.conf = Role.BULLET, CONF_SURE
             bullet_x = ln.x0
         elif ln.right:
             ln.role = Role.ENTRY_ROW
-            ln.conf = 0.9 if _has_date(jx.join_spans(ln.right)) else 0.8
+            ln.conf = CONF_HIGH if _has_date(jx.join_spans(ln.right)) else CONF_FAIR
             bullet_x = None
         elif in_list and bullet_x is not None and ln.x0 >= bullet_x - INDENT_TOLERANCE:
-            ln.role, ln.conf = Role.BULLET_CONT, 0.85
-        elif _LABEL.match(text) and (ln.bold_led or _words(text.split(":")[0]) <= 4):
-            ln.role, ln.conf = Role.SKILLS_ROW, 0.8 if ln.bold_led else 0.65
+            ln.role, ln.conf = Role.BULLET_CONT, CONF_GOOD
+        elif _LABEL.match(text) and (
+            ln.bold_led or _words(text.split(":")[0]) <= LABEL_WORDS_PLAIN
+        ):
+            ln.role, ln.conf = Role.SKILLS_ROW, CONF_FAIR if ln.bold_led else CONF_SUBROW
             bullet_x = None
-        elif ln.bold_led and (ln.bold_all or len(ln.spans) > 1) and _words(text) <= 14:
-            ln.role, ln.conf = Role.ENTRY_ROW, 0.75
+        elif ln.bold_led and (ln.bold_all or len(ln.spans) > 1) and _words(text) <= ENTRY_ROW_WORDS:
+            ln.role, ln.conf = Role.ENTRY_ROW, CONF_ROW
             bullet_x = None
         elif ln.italic_all and previous is not None and previous.role is Role.ENTRY_ROW:
-            ln.role, ln.conf = Role.ENTRY_ROW, 0.75
+            ln.role, ln.conf = Role.ENTRY_ROW, CONF_ROW
         elif (
             previous is not None
             and previous.role is Role.ENTRY_ROW
@@ -454,11 +479,11 @@ def _label_body(lines: list[_Line], first_heading: int, left: float, right: floa
         ):
             # a short line at the margin right under an entry row: the entry's next row (a
             # tech list, a degree note), not a bullet. Unsure, so it is reported as ambiguous.
-            ln.role, ln.conf = Role.ENTRY_ROW, 0.65
+            ln.role, ln.conf = Role.ENTRY_ROW, CONF_SUBROW
         elif in_list and bullet_x is not None and ln.x0 >= left - INDENT_TOLERANCE:
-            ln.role, ln.conf = Role.BULLET_CONT, 0.6  # not indented like the bullet's text
+            ln.role, ln.conf = Role.BULLET_CONT, CONF_PLAIN  # not indented like the bullet's text
         else:
-            ln.role, ln.conf = Role.PARAGRAPH, 0.6
+            ln.role, ln.conf = Role.PARAGRAPH, CONF_PLAIN
             bullet_x = None
         previous = ln
 
@@ -521,6 +546,9 @@ class _Assembler:
         )  # fmt: skip
         self.left, self.right = left, right
         self.hints: dict[str, Any] = {}
+        self.ignored: list[int] = []  # overrides on header lines, which have no role to change
+        self.pipes = 0  # `|` separators consumed splitting project cells
+        self.header_lines = 0  # lines between the name and the first heading
 
     # -- text helpers
 
@@ -556,7 +584,7 @@ class _Assembler:
                 self.hints.setdefault("glyph", ln.glyph)
             text = ln.text.strip()
             m = _LABEL.match(text)
-            if m and (ln.bold_led or _words(m.group("label")) <= 5):
+            if m and (ln.bold_led or _words(m.group("label")) <= LABEL_WORDS_MAX):
                 rows.append({"label": m.group("label").strip(), "suffix": m.group("suffix"),
                              "rest": m.group("rest"), "bold": ln.bold_led})  # fmt: skip
             elif rows:
@@ -598,7 +626,8 @@ class _Assembler:
             if role is Role.BULLET_CONT and bullet is None and paragraph is None:
                 role = Role.PARAGRAPH
             if role is Role.BULLET:
-                self.hints.setdefault("glyph", ln.glyph)
+                if ln.glyph is not None:
+                    self.hints.setdefault("glyph", ln.glyph)
                 bullet = {"id": new_id("b"), "kind": "bullet", "runs": self.runs(ln)}
                 container().append(bullet)
                 paragraph = None
@@ -717,10 +746,12 @@ def _tech(text: str) -> list[str] | None:
     return parts if parts and all(len(p) <= ITEM_MAX for p in parts) else None
 
 
-def _fill(entries: list[_Entry], stype: SectionType, hints: dict[str, Any]) -> None:
-    """Writes `fields`/`items` on each entry (as `_fields`/`_items`) from the section's plan."""
+def _fill(entries: list[_Entry], stype: SectionType, hints: dict[str, Any]) -> int:
+    """Writes `fields`/`items` on each entry (as `fields`/`items`) from the section's plan.
+    Returns how many `|` separators it consumed splitting a project's `Title | tech` cell."""
+    pipes = 0
     if not entries:
-        return
+        return pipes
     plan = _plan(entries, stype)
     hints.setdefault("entry_rows", {})[stype] = [
         {"left": {"fields": [lf]}, "right": {"fields": [rf]} if rf else None} for lf, rf in plan
@@ -740,12 +771,14 @@ def _fill(entries: list[_Entry], stype: SectionType, hints: dict[str, Any]) -> N
                     items.extend(tech)
                     return
                 name = "subtitle"
-            fields[name] = f"{fields[name]} | {text}" if name in fields else text
+            # two texts in one field are joined by a space only: no character is invented
+            fields[name] = f"{fields[name]} {text}" if name in fields else text
 
         for k, row in enumerate(e.rows):
             lf, rf = plan[min(k, len(plan) - 1)]
             if stype == "projects" and k == 0 and " | " in row.left:
                 title, _, tech = row.left.partition(" | ")
+                pipes += 1
                 put("title", title.strip())
                 put("items", tech.strip())
             else:
@@ -755,21 +788,30 @@ def _fill(entries: list[_Entry], stype: SectionType, hints: dict[str, Any]) -> N
                 fields["url"] = row.url
         e.fields = fields  # type: ignore[attr-defined]
         e.items = items  # type: ignore[attr-defined]
+    return pipes
 
 
 # ------------------------------------------------------------------ the entry point
 
 
+def _count(text: str, out: Counter[str], *, fold: bool = False) -> None:
+    """Add `text`'s non-space characters, one count per code point (`İ` lower-cases to two)."""
+    for c in text.lower() if fold else text:
+        if not c.isspace():
+            out[c] += 1
+
+
 def _tree_chars(node: Any, out: Counter[str]) -> None:
-    """The node's non-space characters, lower-cased: a heading read in capitals is stored in
-    title case and rendered back in capitals by the style (`heading.case`), so case isn't text."""
+    """The node's page text. A heading read in capitals is stored in title case and rendered back
+    in capitals by the style (`heading.case`), so only section titles compare case-insensitively;
+    every other change of case is a difference."""
     for key, text in node.fields.items():
         if key not in ("type", "url"):  # kinds and link targets aren't page text
-            out.update(c.lower() for c in text if not c.isspace())
+            _count(text, out, fold=node.kind == "section")
     for run in node.runs:
-        out.update(c.lower() for c in run.text if not c.isspace())
+        _count(run.text, out)
     for item in node.items:
-        out.update(c.lower() for c in item if not c.isspace())
+        _count(item, out)
     for child in node.children:
         _tree_chars(child, out)
 
@@ -780,16 +822,21 @@ def extract_content(model: PageModel, overrides: Mapping[int, Role] | None = Non
     icons = sum(p.icon_glyphs for p in model.pages)
     right_edge = max((ln.x1 for p in model.pages for ln in p.lines), default=0.0)
     lines = _features(model, right_edge)
+    for index, role in (overrides or {}).items():
+        if not 0 <= index < len(lines):
+            raise ValueError(f"override for line {index}: the page has {len(lines)} lines")
+        if not isinstance(role, Role):
+            raise ValueError(f"override for line {index}: {role!r} is not a Role")
     if len(lines) < 3:
         return _failed(lines, icons, ["too little text"])
     body = _body_size(lines)
     rules = _rules(model)
-    lines[0].role, lines[0].conf = Role.NAME, 0.9
+    lines[0].role, lines[0].conf = Role.NAME, CONF_HIGH
     _label_headings(lines, body, rules)
     headings = [ln.i for ln in lines if ln.role is Role.SECTION_HEADING]
     first = headings[0] if headings else _contact_end(lines)
     for ln in lines[1:first]:
-        ln.role, ln.conf = Role.CONTACT, 0.8
+        ln.role, ln.conf = Role.CONTACT, CONF_FAIR
     for index, role in (overrides or {}).items():
         if 0 <= index < len(lines):
             lines[index].role, lines[index].conf = role, 1.0
@@ -802,6 +849,8 @@ def extract_content(model: PageModel, overrides: Mapping[int, Role] | None = Non
         if overrides and ln.i in overrides:
             ln.role, ln.conf = overrides[ln.i], 1.0
     asm = _Assembler(model, lines, left, right_edge)
+    asm.header_lines = first - 1
+    asm.ignored = [i for i in (overrides or {}) if i < first]  # the header is read by position
     header, header_style = jx.read_header(asm.ctx, first, model.pages[0].width)
     sections: list[_Section] = []
     for n, start in enumerate(headings, start=1):
@@ -810,7 +859,7 @@ def extract_content(model: PageModel, overrides: Mapping[int, Role] | None = Non
     nodes: list[dict[str, Any]] = []
     for sec in sections:
         entries = [x for x in sec.nodes if isinstance(x, _Entry)]
-        _fill(entries, sec.type, asm.hints)
+        asm.pipes += _fill(entries, sec.type, asm.hints)
         children: list[dict[str, Any]] = []
         for x in sec.nodes:
             if isinstance(x, _Entry):
@@ -846,26 +895,65 @@ def _contact_end(lines: list[_Line]) -> int:
 
 
 def _left_edge(lines: list[_Line]) -> float:
-    xs = sorted(round(ln.x0) for ln in lines if len(ln.text) > 25 and ln.glyph is None)
-    return float(xs[len(xs) // 10]) if xs else min(ln.x0 for ln in lines)
+    xs = sorted(
+        round(ln.x0) for ln in lines if len(ln.text) > LEFT_EDGE_MIN_CHARS and ln.glyph is None
+    )
+    return float(xs[len(xs) // LEFT_EDGE_QUANTILE]) if xs else min(ln.x0 for ln in lines)
+
+
+SEPARATOR_CHARS = "|/" + chr(0x00B7) + chr(0x2022) + EM_DASH + ","  # between header contacts
+LABEL_SUFFIX_CHARS = ":-" + EN_DASH  # after a skills label
+LIST_SEPARATOR_CHARS = ",;|" + chr(0x00B7)  # between skills and tech items
+
+
+def _allowances(tree: ContentTree, asm: _Assembler) -> list[tuple[str, int]]:
+    """(characters, how many) the replica may leave out because the style reproduces them: each
+    header contact after the first costs one separator, each labelled skills row one
+    suffix, each item after the first one separator, each split project cell one `|`. Bullet
+    glyphs are counted from the lines that carried them."""
+    pools: list[tuple[str, int]] = []
+    contacts = sum(1 for c in tree.root.children[0].children if c.kind == "contact")
+    pools.append((SEPARATOR_CHARS, max(0, contacts - 1)))  # a line break may keep its separator
+    stack = list(tree.root.children[1:])
+    while stack:
+        node = stack.pop()
+        stack.extend(node.children)
+        if node.kind == "skills_row":
+            if node.fields.get("label"):
+                pools.append((LABEL_SUFFIX_CHARS, 1))
+            pools.append((LIST_SEPARATOR_CHARS, max(0, len(node.items) - 1)))
+        elif node.kind == "entry" and node.items:
+            pools.append((LIST_SEPARATOR_CHARS, max(0, len(node.items) - 1)))
+    pools.append(("|", asm.pipes))
+    return pools
 
 
 def _report(tree: ContentTree, lines: list[_Line], asm: _Assembler, icons: int) -> ContentResult:
     page = Counter[str]()
+    glyphs = Counter[str]()
     for ln in lines:
-        page.update(c.lower() for c in ln.line.text if not c.isspace())
+        _count(ln.line.text, page, fold=ln.role is Role.SECTION_HEADING)
+        if ln.glyph is not None:
+            glyphs[ln.glyph] += 1
     held = Counter[str]()
     _tree_chars(tree.root, held)
     missing = page - held
-    extra = held - page
-    for ch in list(missing):  # glyphs and separators the style reproduces
-        if ch in EXEMPT:
-            del missing[ch]
-    allowed = _allowed_punctuation(tree)
-    for ch, n in allowed.items():
+    for ch, n in glyphs.items():  # a bullet glyph the lines carried and the style reproduces
         if ch in missing:
             missing[ch] = max(0, missing[ch] - n)
+    # Smallest pools first, each taking from the character still missing most: an overlap between
+    # pools can then only under-explain (a false needs_review), never hide a lost character.
+    for chars, n in sorted(_allowances(tree, asm), key=lambda pool: len(pool[0])):
+        while n > 0:
+            ch = max(chars, key=lambda c: missing[c])
+            if missing[ch] <= 0:
+                break
+            take = min(n, missing[ch])
+            missing[ch] -= take
+            n -= take
     missing = +missing
+    consumed = (page - held) - missing  # what the allowances legitimately explained
+    extra = held - (page - consumed)
     unplaced = [ln.i for ln in lines if ln.i not in asm.ctx.used]
     problems = []
     if unplaced:
@@ -881,29 +969,10 @@ def _report(tree: ContentTree, lines: list[_Line], asm: _Assembler, icons: int) 
     report = ContentReport(
         ok=not problems, lines=len(lines), roles=dict(roles),
         ambiguous=[ln.i for ln in lines if ln.conf < CONFIDENT], unplaced=unplaced,
-        missing_chars=sum(missing.values()), extra_chars=sum(extra.values()),
-        icon_glyphs=icons, problems=problems, hints=asm.hints,
+        ignored_overrides=asm.ignored, missing_chars=sum(missing.values()),
+        extra_chars=sum(extra.values()), icon_glyphs=icons, problems=problems, hints=asm.hints,
     )  # fmt: skip
     return ContentResult(tree=tree, report=report)
-
-
-def _allowed_punctuation(tree: ContentTree) -> Counter[str]:
-    """Label colons and item separators the style reproduces, as many as the tree implies."""
-    out = Counter[str]()
-    stack = [tree.root]
-    while stack:
-        node = stack.pop()
-        stack.extend(node.children)
-        if node.kind == "skills_row":
-            out[":"] += 1
-            out["-"] += 1
-            out[","] += max(0, len(node.items) - 1)
-            out[";"] += max(0, len(node.items) - 1)
-        elif node.kind == "entry" and node.items:
-            out[","] += max(0, len(node.items) - 1)
-        elif node.kind == "contact":
-            out[","] += 1
-    return out
 
 
 def _failed(
@@ -912,7 +981,8 @@ def _failed(
     report = ContentReport(
         ok=False, lines=len(lines), roles=dict(Counter(ln.role.value for ln in lines)),
         ambiguous=[ln.i for ln in lines if ln.conf < CONFIDENT], unplaced=[ln.i for ln in lines],
-        missing_chars=0, extra_chars=0, icon_glyphs=icons, problems=problems, hints=hints or {},
+        ignored_overrides=[], missing_chars=0, extra_chars=0, icon_glyphs=icons,
+        problems=problems, hints=hints or {},
     )  # fmt: skip
     return ContentResult(tree=None, report=report)
 

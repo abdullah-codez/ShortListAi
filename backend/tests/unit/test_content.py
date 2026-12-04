@@ -158,3 +158,83 @@ def test_bullet_glyphs(first: str, rest: str | None, glyph: str | None, text: st
     found, body = _lead(line(*spans))
     assert found == glyph
     assert " ".join(s.text for s in body) == text
+
+
+# ------------------------------------------------------------------ the gate (fidelity review)
+
+
+def test_a_lost_hyphen_fails_the_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Separators are exempt only as far as the tree explains them: a dropped hyphen is a loss."""
+    from shortlist.adapters.jakes import extract as jx
+
+    page = resume_page()
+    page.text(66, 270, ["-"]).text(80, 270, ["Built a full-stack tool."])
+    assert extract(page).report.ok
+    real = jx.runs_of
+
+    def lossy(*args: Any, **kwargs: Any) -> list[dict[str, Any]]:
+        runs = real(*args, **kwargs)
+        return [{**r, "text": r["text"].replace("-", "")} for r in runs]
+
+    monkeypatch.setattr(jx, "runs_of", lossy)
+    result = extract(page)
+    assert not result.report.ok
+    assert result.report.missing_chars == 1
+
+
+def test_counting_is_per_code_point_so_a_dotted_capital_i_cannot_crash() -> None:
+    from collections import Counter
+
+    from shortlist.replica.content import _count
+
+    counts: Counter[str] = Counter()
+    _count("\u0130stanbul", counts, fold=True)  # İ lower-cases to two code points
+    assert all(len(ch) == 1 for ch in counts)
+    assert counts["i"] == 1
+    assert counts["̇"] == 1  # the combining dot is its own code point
+
+
+def test_overrides_are_validated() -> None:
+    page = resume_page()
+    with pytest.raises(ValueError, match="page has"):
+        extract(page, overrides={99: Role.BULLET})
+    with pytest.raises(ValueError, match="not a Role"):
+        extract(page, overrides={5: "bullet"})
+
+
+def test_an_override_on_a_header_line_is_reported_as_ignored() -> None:
+    result = extract(resume_page(), overrides={1: Role.PARAGRAPH})
+    assert result.report.ignored_overrides == [1]
+    assert result.report.ok
+
+
+def test_a_bullet_override_on_a_line_with_no_glyph_leaves_the_glyph_hint_alone() -> None:
+    page = resume_page()
+    page.text(LEFT, 340, ["A loose closing line under the skills"])
+    loose = extract(page).report.ambiguous[-1]
+    forced = extract(page, overrides={loose: Role.BULLET})
+    assert forced.report.hints["glyph"] == "-"  # from the real bullets, not None
+
+
+def test_a_bullet_and_an_entry_can_continue_across_a_page_break() -> None:
+    first = MiniPage()
+    first.text(230, 60, ["Casey Brennan"], font=BOLD, size=20)
+    first.text(150, 80, ["555-0142 | casey@example.com"], size=9)
+    first.text(LEFT, 116, ["EXPERIENCE"], font=BOLD, size=12).rule(LEFT, RIGHT, 120)
+    first.text(LEFT, 140, ["Northwind Labs"], font=BOLD).text(473, 140, ["Jan 2020 - Present"])
+    first.text(LEFT, 154, ["Backend Engineer"], font=ITALIC).text(
+        509, 154, ["Austin, TX"], font=ITALIC
+    )
+    first.text(66, 740, ["-"]).text(
+        80, 740, ["Built a billing service that cut latency by a third and"]
+    )
+    first.text(80, 752, ["reached every one of the twelve internal teams that used it, from"])
+    second = MiniPage()
+    second.text(80, 60, ["the first week it was live."])
+    second.text(66, 76, ["-"]).text(80, 76, ["Wrote the deployment pipeline."])
+    result = extract_content(read_pdf(build([first, second])))
+    assert result.report.ok, result.report.problems
+    assert result.tree is not None
+    entry = result.tree.root.children[1].children[0]
+    assert len(entry.children) == 2
+    assert "".join(r.text for r in entry.children[0].runs).endswith("the first week it was live.")
