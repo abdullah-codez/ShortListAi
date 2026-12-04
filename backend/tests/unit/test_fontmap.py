@@ -70,3 +70,19 @@ def test_the_subset_tag_is_dropped_and_the_original_name_kept() -> None:
 )  # fmt: skip
 def test_class_guesses(name: str, kind: str) -> None:
     assert guess_class(name) == kind
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [("NotoSerif-Regular", "serif"), ("SourceSerifPro-Regular", "serif"),
+     ("NotoSans-Regular", "sans"), ("SlabType", "serif"), ("DejaVuSansMono", "mono")],
+)  # fmt: skip
+def test_an_explicit_serif_or_sans_word_beats_a_family_guess(name: str, kind: str) -> None:
+    assert guess_class(name) == kind
+
+
+@pytest.mark.parametrize("name", ["Lato-SemiBold", "Lato-ExtraBold", "Lato-Medium", "Lato-Book"])
+def test_weights_the_bundle_has_no_face_for_are_not_passed_off_as_exact(name: str) -> None:
+    choice = map_font(name)
+    assert choice.ref.match == "closest"
+    assert choice.substitution is not None

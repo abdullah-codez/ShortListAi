@@ -20,6 +20,8 @@ FontClass = Literal["serif", "sans", "mono"]
 
 # Name hints for the class of a font nobody mapped. Checked in this order, case-insensitive.
 _MONO = re.compile(r"mono|courier|consolas|menlo|monaco|typewriter|code|terminal", re.I)
+_SANS_WORD = re.compile(r"sans|gothic", re.I)
+_SERIF_WORD = re.compile(r"serif|slab", re.I)
 _SANS = re.compile(
     r"sans|arial|helvet|calibri|verdana|tahoma|segoe|roboto|open|lato|gothic|univers|futura|"
     r"trebuchet|montserrat|inter|poppins|raleway|nunito|ubuntu|fira|source|avenir|proxima|"
@@ -34,7 +36,7 @@ _SERIF = re.compile(
 # Weight and width variants the bundle has no face for. `Bold` and `Italic` are styles, not these.
 _VARIANT = re.compile(
     r"light|thin|ultralight|extralight|narrow|condensed|\bcond\b|compressed|extended|wide|black|"
-    r"heavy|medium",
+    r"heavy|medium|semi|demi|extra|ultra|book",
     re.I,
 )
 _SUBSET_TAG = re.compile(r"^[A-Z]{6}\+")
@@ -81,7 +83,11 @@ def family_name(pdf_font: str) -> str:
 
 def guess_class(pdf_font: str) -> FontClass:
     name = base_font_name(pdf_font)
-    for pattern, kind in ((_MONO, "mono"), (_SANS, "sans"), (_SERIF, "serif")):
+    # An explicit word beats a family guess: `Noto Serif` is serif though `noto` is a sans hint.
+    for pattern, kind in (
+        (_MONO, "mono"), (_SANS_WORD, "sans"), (_SERIF_WORD, "serif"), (_SANS, "sans"),
+        (_SERIF, "serif"),
+    ):  # fmt: skip
         if pattern.search(name):
             return kind  # type: ignore[return-value]
     return DEFAULT_CLASS

@@ -73,3 +73,54 @@ def test_the_margins_stay_inside_the_style_bounds() -> None:
 def test_the_extraction_is_deterministic() -> None:
     a, b = style_of(resume_page()), style_of(resume_page())
     assert a.style == b.style  # type: ignore[attr-defined]
+
+
+# ------------------------------------------------------------------ review fixes (odd input)
+
+
+def scaled_page(factor: float) -> MiniPage:
+    """The test resume with every text size multiplied (and lines moved to keep clear)."""
+    page = MiniPage()
+    for op in resume_page().ops:
+        parts = op.split()
+        if "Tf" in parts:
+            i = parts.index("Tf")
+            parts[i - 1] = f"{float(parts[i - 1]) * factor:g}"
+            op = " ".join(parts)
+        page.ops.append(op)
+    return page
+
+
+@pytest.mark.parametrize("factor", [0.5, 1.4, 2.0])
+def test_extreme_type_sizes_never_break_the_style_and_are_said(factor: float) -> None:
+    result = style_of(scaled_page(factor))
+    style = result.style  # type: ignore[attr-defined]
+    assert 6 <= (style.bullets.size_pt or 6) <= 13
+    assert 8 <= style.fonts.base_size_pt <= 13
+    assert any("drawn at" in n for n in result.notes)  # type: ignore[attr-defined]
+
+
+def test_a_blank_first_page_is_skipped_when_measuring() -> None:
+    model = read_pdf(build([MiniPage(), resume_page()]))
+    result = extract_style(model, extract_content(model))
+    assert 18 <= result.style.page.margins_pt.top <= 72
+
+
+def test_too_little_text_is_a_typed_error() -> None:
+    from shortlist.replica.errors import ReplicaUnsupported
+
+    page = MiniPage().text(60, 100, ["Just a line"])
+    model = read_pdf(build([page]))
+    with pytest.raises(ReplicaUnsupported):
+        extract_style(model, extract_content(model))
+
+
+def test_no_headings_means_headings_share_the_body_font_with_no_phantom_substitution() -> None:
+    page = MiniPage()
+    page.ops = [
+        op.replace("/F1", "/F1")
+        for op in resume_page().ops
+        if "EXPERIENCE" not in op and "SKILLS" not in op
+    ]
+    result = style_of(page)
+    assert result.style.fonts.heading.family == result.style.fonts.body.family  # type: ignore[attr-defined]
