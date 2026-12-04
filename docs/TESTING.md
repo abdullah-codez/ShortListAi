@@ -1,3 +1,5 @@
+Partly superseded by REVISED.md.
+
 # Testing and evals
 
 There are three layers: **unit tests** (fast, no network), **integration tests** (Postgres, Tectonic, no LLM), and **evals** (corpora, real models, measured against baselines). Milestone gates in `ROADMAP.md` refer to the metric names defined here.

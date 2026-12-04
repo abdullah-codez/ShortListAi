@@ -1,3 +1,5 @@
+Partly superseded by REVISED.md.
+
 # LLM usage
 
 All model calls go through **`ModelPort`** (`backend/src/shortlist/llm/port.py`). No other module imports a provider SDK. Code asks for a **role**, never a vendor model name.

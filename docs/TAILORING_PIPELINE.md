@@ -1,3 +1,5 @@
+Partly superseded by REVISED.md.
+
 # Tailoring pipeline
 
 There are two LangGraph graphs, both run by the job worker and both checkpointed in Postgres (`thread_id = run_id`):
