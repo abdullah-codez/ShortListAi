@@ -170,6 +170,9 @@ def summarise(results: Sequence[Result]) -> bool:
     print(f"  silent text loss    {len(loss):<8} (must be 0)            {gates[1]}")
     print(f"  page count match    {share:>6.0%}   (at least {PAGE_MATCH_MIN:.0%})       {gates[2]}")
     print(f"  ingest p50          {p50:>6.1f}s  (at most {INGEST_P50_MAX_S:g} s)      {gates[3]}")
+    real_times = [r.seconds for r in results if r.origin == "real" and not r.crash]
+    if real_times:
+        print(f"  (real resumes only: p50 {statistics.median(real_times):.1f}s)")
     print("  eyeball report      you judge: at least 7 of 10 acceptable")
     return all(g == "pass" for g in gates)
 

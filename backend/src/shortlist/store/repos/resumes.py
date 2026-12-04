@@ -90,7 +90,7 @@ async def finish_ingest(
         (status, tier, adapter, page_count, base_document_id,
          Jsonb(error) if error is not None else None,
          Jsonb(review) if review is not None else None,
-         Jsonb(fonts_substituted) if fonts_substituted is not None else None,
+         Jsonb(fonts_substituted if fonts_substituted is not None else []),  # not null
          resume_id, user_id),
     )  # fmt: skip
 

@@ -98,8 +98,23 @@ def assess(data: bytes, resume_id: UUID, settings: Settings) -> Outcome:
                 document_id=uuid4(), resume_id=resume_id, kind="base", version=0,
                 parent_version=None, tree=tree, style=style, created_by="ingest",
             )  # fmt: skip
-            return Outcome("ready", "A", pages, None, version, adapter="jakes")
+            if _compiles(version, settings):
+                return Outcome("ready", "A", pages, None, version, adapter="jakes")
+            # a character the font lacks stops the compile (D-53): never call that `ready`
     return _assess_tier_b(model, data, resume_id, settings)
+
+
+def _compiles(version: DocumentVersion, settings: Settings) -> bool:
+    adapter = rendering.adapter_for(version)
+    try:
+        tex = adapter.render(version.tree, version.style).tex
+        compile_tex(
+            tex, tectonic=settings.tectonic_bin, timeout_s=settings.compile_timeout_s,
+            assets={**adapter.assets(version.style), **SUPPORT_ASSETS}, env=compile_env(),
+        )  # fmt: skip
+    except (CompileFailed, UnsupportedStyle):
+        return False
+    return True
 
 
 def _assess_tier_b(model: Any, data: bytes, resume_id: UUID, settings: Settings) -> Outcome:

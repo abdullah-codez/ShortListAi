@@ -7,3 +7,4 @@ Exotic edge cases we know about and have decided not to fix or test (REVISED.md 
 - Style extraction: per-section entry looks that differ from the lead section's are drawn alike; rule colour is the heading colour (PDF graphics carry no stroke colour).
 - Fonts: SemiBold, Demi, Extra and Ultra weights map to the nearest regular or bold face.
 - Template picker: generic presets only; Tier C (scanned, multi-column, designed, over 2 pages) is `unsupported` with no document, so it has no picker yet.
+- A character the bundled font lacks (a Greek letter in Latin Modern, for example) stops the compile (D-53): the resume goes to `needs_review` as "couldn't be built". No glyph fallback yet.
