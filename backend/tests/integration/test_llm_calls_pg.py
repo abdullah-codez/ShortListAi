@@ -52,3 +52,32 @@ async def test_a_call_is_stored_with_metadata_only(fresh_db: str) -> None:
     assert len(rows) == 1
     assert rows[0][:4] == ("extract", "deepseek-flash", "replica_roles", 1)
     assert not columns & {"prompt", "response", "content", "text", "body"}
+
+
+@sync
+async def test_a_failed_attempt_is_stored_with_its_error_code(fresh_db: str) -> None:
+    apply_pending(fresh_db, MIGRATIONS_DIR)
+
+    @contextlib.asynccontextmanager
+    async def connect() -> AsyncIterator[psycopg.AsyncConnection]:
+        async with await psycopg.AsyncConnection.connect(fresh_db, autocommit=True) as conn:
+            yield conn
+
+    await db_recorder(connect)(
+        CallRecord(
+            role="extract",
+            model="deepseek-flash",
+            prompt_name="replica_roles",
+            prompt_version=1,
+            tokens_in=None,
+            tokens_cached=None,
+            tokens_out=None,
+            cost_usd=None,
+            latency_ms=45000,
+            ok=False,
+            error_code="timeout",
+        )
+    )
+    with psycopg.connect(fresh_db) as conn:
+        row = conn.execute("select ok, error_code, tokens_out, cost_usd from llm_calls").fetchone()
+    assert row == (False, "timeout", None, None)

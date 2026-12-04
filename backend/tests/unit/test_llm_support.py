@@ -145,3 +145,68 @@ async def test_the_fake_port_returns_scripted_output_and_records_the_request() -
         await fake.structured(
             "extract", PromptRef(name="replica_roles"), {}, RoleLabels, run=RunCtx()
         )
+
+
+def test_the_cost_limit_trips_on_its_own() -> None:
+    b = Budget(max_calls=100, max_output_tokens=10_000, max_cost_usd=0.01)
+    b.check(10)
+    b.charge(10, 0.02)
+    with pytest.raises(BudgetExceeded, match="cost"):
+        b.check(10)
+
+
+def test_the_wall_time_limit_trips_on_its_own() -> None:
+    now = [0.0]
+    b = Budget(100, 10_000, 1.0, max_wall_s=60.0, clock=lambda: now[0])
+    now[0] = 59.0
+    b.check(10)
+    now[0] = 61.0
+    with pytest.raises(BudgetExceeded, match="wall time"):
+        b.check(10)
+
+
+@pytest.mark.parametrize(
+    ("hour", "minute", "peak"),
+    [(0, 59, False), (1, 0, True), (3, 59, True), (4, 0, False), (6, 0, True), (10, 0, False)],
+)
+def test_peak_window_boundaries(hour: int, minute: int, peak: bool) -> None:
+    assert is_peak(datetime(2026, 12, 2, hour, minute, tzinfo=UTC)) is peak
+
+
+async def _scripted(*items: object) -> FakeModelPort:
+    return FakeModelPort(list(items))  # type: ignore[arg-type]
+
+
+@sync
+async def test_the_fake_port_raises_scripted_errors_and_rejects_a_wrong_type() -> None:
+    from pydantic import BaseModel
+
+    from shortlist.llm.errors import ModelUnavailable
+
+    class Other(BaseModel):
+        x: int = 1
+
+    fake = FakeModelPort([ModelUnavailable("down"), Other()])
+    ref = PromptRef(name="replica_roles")
+    with pytest.raises(ModelUnavailable):
+        await fake.structured("extract", ref, {}, RoleLabels, run=RunCtx())
+    with pytest.raises(AssertionError, match="scripted Other"):
+        await fake.structured("extract", ref, {}, RoleLabels, run=RunCtx())
+
+
+def test_a_pinned_version_beats_the_highest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from shortlist.llm import prompts
+
+    _write(tmp_path, "thing", 1)
+    _write(tmp_path, "thing", 2)
+    pins = tmp_path / "pins.yaml"
+    pins.write_text("thing: 1\n", encoding="utf-8")
+    monkeypatch.setattr(prompts, "PINS_FILE", pins)
+    prompts.clear_cache()
+    try:
+        assert load_prompt(PromptRef(name="thing"), tmp_path).version == 1
+    finally:
+        monkeypatch.undo()
+        prompts.clear_cache()

@@ -10,7 +10,15 @@ from shortlist.llm.fake import FakeModelPort
 from shortlist.llm.port import PromptRef, RunCtx
 from shortlist.replica.content import Role, extract_content
 from shortlist.replica.pdfread import read_pdf
-from shortlist.replica.roles import RoleLabels, cache_key, render_lines, settle_ambiguous
+from shortlist.replica.roles import (
+    REDACTED,
+    RoleLabels,
+    _no_worse,
+    _usable,
+    cache_key,
+    render_lines,
+    settle_ambiguous,
+)
 from tests.aio import sync
 from tests.minipdf import build
 from tests.unit.test_content import LEFT, resume_page
@@ -83,17 +91,6 @@ async def test_labels_for_lines_nobody_asked_about_are_dropped() -> None:
 
 
 @sync
-async def test_a_result_that_fails_the_gate_is_not_taken() -> None:
-    """Forcing the first body line to a heading makes the extraction worse; the old one stays."""
-    model = page_with_a_loose_line()
-    result = extract_content(model)
-    asked = result.report.ambiguous
-    fake = FakeModelPort([RoleLabels(labels={asked[-1]: "section_heading"})])
-    out = await settle_ambiguous(model, result, ask=ask_via(fake), images=[], pdf_sha256=SHA)
-    assert out.report.ok  # either the settled result passed the gate or the old one was kept
-
-
-@sync
 async def test_the_same_pdf_costs_one_call() -> None:
     model = page_with_a_loose_line()
     result = extract_content(model)
@@ -101,7 +98,8 @@ async def test_the_same_pdf_costs_one_call() -> None:
     asked = result.report.ambiguous[-1]
     fake = FakeModelPort([RoleLabels(labels={asked: "other"})])
     await settle_ambiguous(model, result, ask=ask_via(fake), images=[], pdf_sha256=SHA, cache=cache)
-    assert list(cache.data) == [cache_key(SHA)]
+    assert len(cache.data) == 1
+    assert next(iter(cache.data)).startswith(f"{SHA}:replica_roles.v1:")
     await settle_ambiguous(model, result, ask=ask_via(fake), images=[], pdf_sha256=SHA, cache=cache)
     assert len(fake.calls) == 1
 
@@ -131,3 +129,88 @@ def test_render_lines_numbers_every_line_with_the_guess() -> None:
     text = render_lines(inspect_lines(model))
     assert text.splitlines()[0].startswith("[0] name: ")
     assert "section_heading: EXPERIENCE" in text
+
+
+def test_the_cache_key_changes_with_the_request_not_just_the_pdf() -> None:
+    a = cache_key(SHA, "[0] x", [3])
+    assert a != cache_key(SHA, "[0] x", [4])
+    assert a != cache_key(SHA, "[0] y", [3])
+    assert a == cache_key(SHA, "[0] x", [3])
+
+
+def test_the_name_and_contact_lines_are_withheld_from_the_prompt() -> None:
+    from shortlist.replica.content import inspect_lines
+
+    text = render_lines(inspect_lines(read_pdf(build([resume_page()]))))
+    assert "Casey" not in text
+    assert "casey@example.com" not in text
+    assert REDACTED in text
+    assert "Backend Engineer" in text  # the lines the model needs stay
+
+
+def test_a_label_cannot_demote_an_identity_line() -> None:
+    current = {5: Role.ENTRY_ROW, 6: Role.SECTION_HEADING, 7: Role.PARAGRAPH}
+    labels = RoleLabels(labels={5: "bullet", 6: "paragraph", 7: "bullet", 8: "other"})
+    got = _usable(labels, [5, 6, 7], current)
+    assert got == {7: Role.BULLET}  # 5 and 6 would unlock identity text; 8 wasn't asked
+    promoted = RoleLabels(labels={7: "entry_row"})  # promoting is safe: it locks, never unlocks
+    assert _usable(promoted, [7], current) == {7: Role.ENTRY_ROW}
+    same_kind = RoleLabels(labels={5: "section_heading"})
+    assert _usable(same_kind, [5], current) == {5: Role.SECTION_HEADING}
+
+
+def _result(ok: bool, unplaced: int = 0, missing: int = 0, tree: bool = True) -> Any:
+    from shortlist.replica.content import ContentReport, ContentResult
+
+    base = extract_content(read_pdf(build([resume_page()])))
+    report = ContentReport(
+        ok=ok,
+        lines=10,
+        roles={},
+        ambiguous=[],
+        ignored_overrides=[],
+        unplaced=list(range(unplaced)),
+        missing_chars=missing,
+        extra_chars=0,
+        icon_glyphs=0,
+        problems=[],
+        hints={},
+    )
+    return ContentResult(tree=base.tree if tree else None, report=report)
+
+
+def test_a_settled_result_must_be_strictly_no_worse() -> None:
+    assert _no_worse(_result(True), _result(True))
+    assert _no_worse(_result(False, 3, 9), _result(True))  # now passes
+    assert not _no_worse(_result(True), _result(False))  # was passing, now isn't
+    assert not _no_worse(_result(False, 2, 5), _result(False, 3, 5))  # more unplaced
+    assert not _no_worse(_result(False, 2, 5), _result(False, 2, 6))  # more characters lost
+    assert _no_worse(_result(False, 2, 5), _result(False, 1, 4))  # both fail, but less damage
+    assert not _no_worse(_result(False, 2, 5), _result(False, tree=False))  # no tree
+
+
+@sync
+async def test_a_page_with_too_many_ambiguous_lines_is_left_to_the_rules() -> None:
+    model = page_with_a_loose_line()
+    result = extract_content(model)
+    crowded = result.model_copy(
+        update={"report": result.report.model_copy(update={"ambiguous": list(range(61))})}
+    )
+    fake = FakeModelPort([])
+    out = await settle_ambiguous(model, crowded, ask=ask_via(fake), images=[], pdf_sha256=SHA)
+    assert out is crowded
+    assert fake.calls == []
+
+
+@sync
+async def test_an_empty_cache_object_is_still_filled() -> None:
+    class Empty(MemoryCache):
+        def __bool__(self) -> bool:
+            return False
+
+    model = page_with_a_loose_line()
+    result = extract_content(model)
+    cache = Empty()
+    fake = FakeModelPort([RoleLabels(labels={result.report.ambiguous[-1]: "other"})])
+    await settle_ambiguous(model, result, ask=ask_via(fake), images=[], pdf_sha256=SHA, cache=cache)
+    assert len(cache.data) == 1

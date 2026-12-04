@@ -262,6 +262,7 @@ class ContentReport(BaseModel):
     roles: dict[str, int]  # role -> line count
     ambiguous: list[int]  # line indices with confidence below CONFIDENT
     ignored_overrides: list[int]  # overrides on the name or header lines, which change nothing
+    model_settled: list[int] = []  # lines whose role a model chose (M2-T4): unconfirmed
     unplaced: list[int]  # line indices no node holds
     missing_chars: int  # non-space characters on the page that no node holds
     extra_chars: int  # characters in the tree that are not on the page

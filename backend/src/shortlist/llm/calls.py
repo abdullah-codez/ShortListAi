@@ -4,6 +4,7 @@ response text."""
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 from psycopg import AsyncConnection
@@ -35,7 +36,9 @@ async def no_record(_: CallRecord) -> None:
     """The recorder for code with no database (tests, scripts)."""
 
 
-def db_recorder(connect: Callable[[], AbstractAsyncContextManager[AsyncConnection]]) -> Recorder:
+def db_recorder(
+    connect: Callable[[], AbstractAsyncContextManager[AsyncConnection[Any]]],
+) -> Recorder:
     """A recorder that writes each call to `llm_calls` on a fresh connection from `connect`."""
 
     async def record(call: CallRecord) -> None:

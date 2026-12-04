@@ -108,7 +108,10 @@ async def test_an_invalid_reply_gets_one_repair_that_names_the_problem_not_the_r
     assert (await h.ask()).labels == {3: "bullet"}
     repair = h.requests[1]["messages"][-1]["content"]
     assert "invalid" in repair
-    assert "dancing" not in repair  # the reply may hold resume text; only where it was wrong
+    assert "labels" in repair  # where it went wrong
+    for message in h.requests[1]["messages"]:  # the reply may hold resume text: never repeated
+        assert "dancing" not in json.dumps(message)
+    assert [m["role"] for m in h.requests[1]["messages"]] == ["system", "user", "user"]
     assert len(h.records) == 2
 
 
@@ -222,3 +225,74 @@ async def test_thinking_is_off_unless_configured() -> None:
     h = Harness(lambda r: reply(GOOD), llm_thinking=True)
     await h.ask()
     assert h.requests[0]["thinking"] == {"type": "enabled"}
+
+
+@sync
+async def test_a_reply_in_an_unexpected_shape_is_model_unavailable_and_recorded() -> None:
+    h = Harness(lambda r: httpx.Response(200, json={"nothing": "here"}))
+    with pytest.raises(ModelUnavailable, match="expected shape"):
+        await h.ask()
+    assert [r.error_code for r in h.records] == ["bad_response"]
+
+
+@sync
+async def test_a_reply_with_no_usage_still_counts_as_a_call() -> None:
+    body = {"choices": [{"message": {"content": GOOD}, "finish_reason": "stop"}]}
+    h = Harness(lambda r: httpx.Response(200, json=body))
+    budget = Budget(max_calls=3, max_output_tokens=12_000, max_cost_usd=1.0)
+    await h.ask(RunCtx(budget=budget))
+    assert budget.calls == 1
+    assert h.records[0].tokens_out is None
+    assert h.records[0].cost_usd is None
+
+
+@sync
+async def test_a_model_with_no_price_is_refused_before_any_paid_call() -> None:
+    from shortlist.config import ConfigError
+
+    h = Harness(lambda r: reply(GOOD), model_extract="some-unpriced-model")
+    with pytest.raises(ConfigError, match="no price"):
+        await h.ask()
+    assert h.requests == []
+
+
+@sync
+async def test_a_prompt_written_for_another_schema_is_refused() -> None:
+    from shortlist.llm.prompts import PromptError
+
+    h = Harness(lambda r: reply('{"answer": 1}'))
+    with pytest.raises(PromptError, match="written for RoleLabels"):
+        await h.port.structured("extract", PROMPT, INPUTS, Tiny, run=RunCtx())
+    assert h.requests == []
+
+
+@sync
+async def test_a_failing_recorder_does_not_discard_a_paid_reply() -> None:
+    port_records: list[int] = []
+
+    async def broken(call: CallRecord) -> None:
+        port_records.append(1)
+        raise RuntimeError("database is down")
+
+    h = Harness(lambda r: reply(GOOD))
+    h.port._record = broken
+    assert (await h.ask()).labels == {3: "bullet"}
+    assert port_records == [1]
+
+
+@sync
+async def test_the_key_never_appears_in_errors_or_records() -> None:
+    h = Harness(lambda r: httpx.Response(401))
+    with pytest.raises(ModelUnavailable) as info:
+        await h.ask()
+    assert "test-key" not in str(info.value)
+    assert all("test-key" not in repr(r) for r in h.records)
+
+
+@sync
+async def test_the_owned_client_is_created_once_and_closed() -> None:
+    port = DeepSeekPort(settings())
+    first = port._http()
+    assert port._http() is first
+    await port.aclose()
+    assert first.is_closed
