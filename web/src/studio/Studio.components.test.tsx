@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Change, Node } from "../api/types.gen";
@@ -50,6 +50,15 @@ const root: Node = {
   ],
 };
 
+/** The open editor, once it has focus (TipTap focuses it a tick after it mounts). */
+async function editorBox(name: string): Promise<HTMLElement> {
+  const box = await screen.findByRole("textbox", { name });
+  await waitFor(() => {
+    expect(document.activeElement).toBe(box);
+  });
+  return box;
+}
+
 describe("Outline", () => {
   const setup = () => {
     const send = vi.fn();
@@ -60,7 +69,7 @@ describe("Outline", () => {
   it("edits a bullet in place and sends an edit_runs op", async () => {
     const { send, user } = setup();
     await user.click(screen.getByText("Built an API"));
-    await screen.findByRole("textbox", { name: "text" });
+    await editorBox("text");
     await user.keyboard("{Control>}a{/Control}");
     await user.keyboard("Built a billing API{Enter}");
     expect(send).toHaveBeenCalledWith([
@@ -71,7 +80,7 @@ describe("Outline", () => {
   it("bolds and colours the selected text and keeps the marks on save", async () => {
     const { send, user } = setup();
     await user.click(screen.getByText("Built an API"));
-    await screen.findByRole("textbox", { name: "text" });
+    await editorBox("text");
     await user.keyboard("{Control>}a{/Control}");
     await user.click(screen.getByRole("button", { name: "Bold" }));
     await user.click(screen.getByRole("button", { name: "Colour navy" }));
@@ -88,10 +97,10 @@ describe("Outline", () => {
   it("sends nothing when the text didn't change, or on Escape", async () => {
     const { send, user } = setup();
     await user.click(screen.getByText("Built an API"));
-    await screen.findByRole("textbox", { name: "text" });
+    await editorBox("text");
     await user.keyboard("{Enter}");
     await user.click(screen.getByText("Built an API"));
-    await screen.findByRole("textbox", { name: "text" });
+    await editorBox("text");
     await user.keyboard(" more{Escape}");
     expect(send).not.toHaveBeenCalled();
     expect(screen.getByText("Built an API")).toBeTruthy();
@@ -100,7 +109,7 @@ describe("Outline", () => {
   it("refuses a link that isn't web, email or phone", async () => {
     const { user } = setup();
     await user.click(screen.getByText("Built an API"));
-    await screen.findByRole("textbox", { name: "text" });
+    await editorBox("text");
     await user.keyboard("{Control>}a{/Control}");
     await user.click(screen.getByRole("button", { name: "Link" }));
     await user.type(screen.getByRole("textbox", { name: "Link address" }), "javascript:alert(1)");
