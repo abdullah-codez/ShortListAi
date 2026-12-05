@@ -55,6 +55,13 @@
   \noindent\slrow{\slcellbL}{\slcellbR}{#3}{#4}\par}
 \newcommand{\resumeSubSubheading}[2]{%
   \item[]\noindent\slrow{\slcellcL}{\slcellcR}{#1}{#2}\par}
+% One heading row of an entry whose other rows are empty: #1 is the row (a, b or c) whose cell
+% styles apply. The first row printed (Head) takes the entry gap.
+\newcommand{\resumeEntryHead}[3]{%
+  \item[]\vspace{\slentrygap}%
+  \noindent\slrow{\csname slcell#1L\endcsname}{\csname slcell#1R\endcsname}{#2}{#3}\par}
+\newcommand{\resumeEntryRow}[3]{%
+  \item[]\noindent\slrow{\csname slcell#1L\endcsname}{\csname slcell#1R\endcsname}{#2}{#3}\par}
 \newcommand{\resumeProjectHeading}[2]{%
   \item[]\vspace{\slentrygap}%
   \noindent\slrow{\slcellaL}{\slcellaR}{#1}{#2}\par}

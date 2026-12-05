@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, File, UploadFile
 from pydantic import BaseModel, ConfigDict
 
+from shortlist.adapters.generic.params import layout_of
 from shortlist.adapters.generic.presets import preset_style, presets
 from shortlist.api.auth import CurrentUser
 from shortlist.api.deps import Db, SettingsDep, StorageDep
@@ -161,7 +162,8 @@ async def pick_template(
     resume_id: UUID, body: TemplateBody, user: CurrentUser, conn: Db
 ) -> dict[str, str]:  # fmt: skip
     """Switch the base document to a preset of the generic adapter (the template picker). The
-    content tree is unchanged; only the style is replaced, as a new version."""
+    content tree is unchanged; the style is replaced, as a new version, except the arrangement of
+    each section's entry rows, which is content layout, not look (D-83)."""
     r = await _resume(conn, user, resume_id)
     if r.base_document_id is None:
         raise ApiError(409, "not_ready", "there is no content to put in a template")
@@ -172,10 +174,12 @@ async def pick_template(
     if stored is None:
         raise ApiError(404, "not_found", "no such document")
     base = stored.version
+    # the template sets the look; the base's arrangement of entry rows stays (D-83)
+    style = preset_style(body.preset).model_copy(update={"adapter_params": layout_of(base.style)})
     new = DocumentVersion(
         document_id=base.document_id, resume_id=base.resume_id, kind="base",
         version=base.version + 1, parent_version=base.version, tree=base.tree,
-        style=preset_style(body.preset), created_by="studio",
+        style=style, created_by="studio",
     )  # fmt: skip
     async with conn.transaction():
         try:

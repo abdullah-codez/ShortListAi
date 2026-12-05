@@ -33,7 +33,7 @@ The envelope is `ErrorEnvelope` in `backend/src/shortlist/api/errors.py`, export
 | `GET /resumes/{id}` | — | `{resume_id, status: ingesting\|ready\|needs_review\|unsupported\|failed, tier, score: {original_pages, replica_pages, reasons[], missing_lines[], can_accept} (D-70), fonts_substituted[], base_document_id}` |
 | `GET /resumes/{id}/review` | — | `{status, tier, original_pages: [url], replica_pages: [url], replica_ready, reasons[], missing_lines[], fonts_substituted[], can_accept, base_document_id}` (signed URLs, 10 min; D-70) |
 | `POST /resumes/{id}/accept` | — | `{status: "ready"}`; `409 not_ready` when there is no replica with every line placed |
-| `POST /resumes/{id}/template` | `{adapter: "generic", preset}` | `{status: "ready", base_document_id}`; a new studio version with the preset's style and the same content |
+| `POST /resumes/{id}/template` | `{adapter: "generic", preset}` | `{status: "ready", base_document_id}`; a new studio version with the preset's style and the same content. The base's arrangement of entry rows per section type (and its header line breaks) stays in `adapter_params`: the template changes the look, not which fields a row shows (D-83) |
 | `DELETE /resumes/{id}` | — | `204`; deletes files, documents, facts and runs (`SECURITY.md`) |
 
 ## Tailor runs

@@ -83,6 +83,7 @@ Rules are evaluated in order. Thresholds live in `replica/tiering.py` and are ca
 4. Assemble the tree:
    - headings open sections, and the section type comes from a heading-synonym table;
    - consecutive `entry_row` lines form an entry. Split left/right spans map to fields by pattern (dates → `dates`, a city/state pattern → `location`, otherwise by row position following `style.entry_rows`). An entry with no bullets whose rows all look the same (bold lead, italic) with nothing on the right is a list, one entry per row (an entry with bullets keeps its rows: a bold title over a bold company is one job); in a `custom` section made only of such one-row entries, each row becomes a `paragraph` that keeps its runs (a certificate line: a bold name, then the issuer) (D-82);
+   - a short line right after a row whose right cell ends in a separator in the cell's look (≤ 4 words) is that cell wrapped, not a new entry, when the cell ends in `·`, `•`, `|`, `/` or `&` and holds no date; a link or path (`/repo`, `@handle`, a URL) at the right edge after a gap of 1.5 em (an icon sat there) is the row's right cell; a `Label – text` line goes into the bullet above only when that bullet wrapped onto it (D-83);
    - a mid-gray span (lightness 0.3–0.75, untinted) gets the run colour `subtitle`, unless the page's dominant text colour is itself gray (D-82);
    - `bullet` plus following `bullet_cont` lines merge into one bullet, keeping bold, italic and link runs;
    - skills rows split into `label: items`.
