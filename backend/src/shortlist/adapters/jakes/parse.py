@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from shortlist.docmodel.ids import new_node_id
 from shortlist.docmodel.kinds import SectionType
 from shortlist.docmodel.models import ContentTree, DocumentVersion, EntryRow, Node, StyleSpec
+from shortlist.docmodel.palette import PALETTE
 
 _MARKER = re.compile(r"%@(n|begin|end):([A-Za-z0-9_.\-]+)\s*$")
 _BEGIN_DOC = "\\begin{document}"
@@ -253,7 +254,21 @@ def parse_runs(tex: str) -> list[dict[str, Any]]:
             plain.clear()
 
     while i < len(tex):
-        for cmd, flag in (("\\textbf", "bold"), ("\\textit", "italic"), ("\\href", None)):
+        if tex.startswith("\\textcolor{slc", i):
+            flush()
+            name, j = _group(tex, i + len("\\textcolor"))
+            color = name.removeprefix("slc")
+            if color not in PALETTE:
+                raise _NoMatch(f"unknown colour {name!r}")
+            inner, k = _group(tex, j)
+            for run in parse_runs(inner):
+                run["color"] = color
+                runs.append(run)
+            i = k
+            continue
+        for cmd, flag in (
+            ("\\textbf", "bold"), ("\\textit", "italic"), ("\\uline", "underline"), ("\\href", None)
+        ):  # fmt: skip
             if tex.startswith(cmd, i) and (cmd == "\\href" or tex.startswith(cmd + "{", i)):
                 flush()
                 if flag is None:
@@ -263,7 +278,9 @@ def parse_runs(tex: str) -> list[dict[str, Any]]:
                     if link is None:
                         raise _NoMatch("bad link")
                     target, display = link
-                    runs.append({"text": unescape(display), "url": _checked_target(target)})
+                    url = _checked_target(target)
+                    for run in parse_runs(display) or [{"text": ""}]:
+                        runs.append({**run, "url": url})
                     i = k
                 else:
                     inner, j = _group(tex, i + len(cmd))

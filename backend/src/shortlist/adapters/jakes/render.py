@@ -24,6 +24,7 @@ from shortlist.adapters.jakes.params import JakesParams, RowParams
 from shortlist.docmodel.fonts import FontFamily, catalogue
 from shortlist.docmodel.kinds import SectionType
 from shortlist.docmodel.models import (
+    LIST_NUMBER,
     ContentTree,
     DocumentVersion,
     EntryRow,
@@ -33,6 +34,7 @@ from shortlist.docmodel.models import (
     StyleSpec,
 )
 from shortlist.docmodel.pagemodel import PageModel
+from shortlist.docmodel.palette import PALETTE
 
 TEMPLATE_DIR = Path(__file__).parent
 TEMPLATE = "template.tex.j2"
@@ -64,6 +66,7 @@ _BULLET_OPTIONS = {
 
 
 RULE_ABOVE_GAP_PT = 2  # gap under a rule above the heading (Jake's has no rule above)
+NUM_LIST_OPTIONS = r"label=\arabic*."  # a numbered list, otherwise as the item list
 
 
 def _family(family_id: str) -> FontFamily:
@@ -100,11 +103,16 @@ class _Renderer:
     # Hooks the generic adapter overrides: its class styles the entry cells, so the body is plain.
     plain_cells = False  # entry cells carry no \textbf or \emph; the slot's own style does that
     list_options = "leftmargin=0.15in, label={}"  # paragraph and skills lists
+    defines_num_list = True  # the class doesn't define \resumeNumListStart; the preamble must
 
     def __init__(self, style: StyleSpec, params: RowParams) -> None:
         self.style = style
         self.params = params
         self.spans: dict[str, tuple[int, int]] = {}
+        # What the body used, so the preamble loads only that (unused: byte-identical output).
+        self.run_colors: set[str] = set()
+        self.underlines = False
+        self.numbered = False
 
     # ------------------------------------------------------------------ inline text
 
@@ -121,10 +129,20 @@ class _Renderer:
         return f"{prefix}{content}{suffix}%@n:{node_id}"
 
     def runs(self, runs: list[Run]) -> str:
+        """Each run, innermost first: underline, colour, link, italic, bold (DOCUMENT_MODEL.md →
+        Content tree). The colour sits inside the link so it beats hyperref's `colorlinks`
+        colour; a link the style already underlines isn't underlined twice."""
         out = []
         for run in runs:
             text = escape_latex(run.text)
-            if run.url and (target := href_target(run.url)):
+            target = href_target(run.url) if run.url else None
+            if run.underline and not (target and self.style.links.style == "underline"):
+                text = f"\\uline{{{text}}}"
+                self.underlines = True
+            if run.color is not None:
+                text = f"\\textcolor{{slc{run.color}}}{{{text}}}"
+                self.run_colors.add(run.color)
+            if target:
                 text = self.link(target, text)
             if run.italic:
                 text = f"\\textit{{{text}}}"
@@ -234,11 +252,12 @@ class _Renderer:
                 out += self.entry(section, entry)
             return [*out, "  \\resumeSubHeadingListEnd"]
         if kind == "bullet":
-            out = ["  \\resumeItemListStart"]
+            start, end = self.list_macros(section)
+            out = [f"  {start}"]
             out += [
                 self.line_node(b.id, "    \\resumeItem{", self.runs(b.runs), "} ") for b in nodes
             ]
-            return [*out, "  \\resumeItemListEnd"]
+            return [*out, f"  {end}"]
         if kind == "paragraph":
             out = [f"  \\begin{{itemize}}[{self.list_options}]"]
             out += [
@@ -343,7 +362,8 @@ class _Renderer:
             lines.append(f"    \\resumeSubSubheading{{{rest}}}{{}}")
         children = [c for c in node.children if not c.hidden]
         if any(c.kind == "bullet" for c in children):
-            lines.append("      \\resumeItemListStart")
+            start, end = self.list_macros(node)
+            lines.append(f"      {start}")
             for child in children:
                 if child.kind == "bullet":
                     lines.append(
@@ -353,11 +373,34 @@ class _Renderer:
                     )
                 else:
                     lines += self.raw(child)
-            lines.append("      \\resumeItemListEnd")
+            lines.append(f"      {end}")
         else:
             for child in children:
                 lines += self.raw(child)
         lines.append(f"%@end:{node.id}")
+        return lines
+
+    def list_macros(self, owner: Node) -> tuple[str, str]:
+        """The list a node's bullets go in: numbered when the user chose numbers for it."""
+        if owner.fields.get("list") == LIST_NUMBER:
+            self.numbered = True
+            return "\\resumeNumListStart", "\\resumeNumListEnd"
+        return "\\resumeItemListStart", "\\resumeItemListEnd"
+
+    def extra_preamble(self) -> list[str]:
+        """Preamble lines for what the body used; call after `body()`. Empty for a document with
+        no run colours, underlines or numbered lists, so its output doesn't change."""
+        lines = [
+            f"\\definecolor{{slc{name}}}{{rgb}}{{{_rgb(PALETTE[name])}}}"
+            for name in sorted(self.run_colors)
+        ]
+        if self.underlines:
+            lines.append("\\usepackage[normalem]{ulem}")
+        if self.numbered and self.defines_num_list:
+            lines += [
+                f"\\newcommand{{\\resumeNumListStart}}{{\\begin{{enumerate}}[{NUM_LIST_OPTIONS}]}}",
+                "\\newcommand{\\resumeNumListEnd}{\\end{enumerate}\\vspace{-5pt}}",
+            ]
         return lines
 
     def raw(self, node: Node) -> list[str]:
@@ -460,6 +503,7 @@ class JakesAdapter:
         r = _Renderer(style, params)
         margins = style.page.margins_pt
         heading_format, heading_after = r.heading_format()
+        body = r.body(tree)  # first: the preamble loads only what the body used
         tex = self._env.get_template(TEMPLATE).render(
             paper="a4paper" if style.page.size == "a4" else "letterpaper",
             class_size=_class_size(style.fonts.base_size_pt),
@@ -484,7 +528,8 @@ class JakesAdapter:
             width=_num(params.subheading_width),
             item_list_options=_BULLET_OPTIONS[style.bullets.glyph],
             raw_preamble=style.raw_preamble or "",
-            body=r.body(tree),
+            extra_preamble=r.extra_preamble(),
+            body=body,
         )
         return RenderedTex(tex=tex, line_map=line_map(tex), spans=r.spans)
 

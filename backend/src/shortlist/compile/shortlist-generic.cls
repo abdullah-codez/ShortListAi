@@ -67,3 +67,9 @@
     labelindent=\slbulletindent, labelwidth=\slbulletgap, labelsep=0pt, align=left,
     label=\slbulletlabel, itemsep=\slitemsep, parsep=0pt, topsep=1pt, partopsep=0pt]}
 \newcommand{\resumeItemListEnd}{\end{itemize}}
+% Numbered bullets (an entry or section with list=number): the item list with arabic labels.
+\newcommand{\resumeNumListStart}{%
+  \begin{enumerate}[leftmargin=\dimexpr\slbulletindent+\slbulletgap+6bp\relax,
+    labelindent=\slbulletindent, labelwidth=\dimexpr\slbulletgap+6bp\relax, labelsep=0pt,
+    align=left, label=\arabic*., itemsep=\slitemsep, parsep=0pt, topsep=1pt, partopsep=0pt]}
+\newcommand{\resumeNumListEnd}{\end{enumerate}}

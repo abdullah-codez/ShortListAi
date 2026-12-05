@@ -50,8 +50,10 @@ export type Latex = string | null;
 export type Origin = "upload" | "tailor" | "user";
 export type Pinned = boolean;
 export type Bold = boolean;
+export type Color = ("gray" | "navy" | "blue" | "teal" | "green" | "maroon" | "purple") | null;
 export type Italic = boolean;
 export type Text1 = string;
+export type Underline = boolean;
 export type Url = string | null;
 export type Runs = Run[];
 export type NodeId1 = string;
@@ -312,8 +314,10 @@ export interface Fields {
  */
 export interface Run {
   bold?: Bold;
+  color?: Color;
   italic?: Italic;
   text: Text1;
+  underline?: Underline;
   url?: Url;
 }
 /**

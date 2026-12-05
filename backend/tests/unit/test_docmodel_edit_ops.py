@@ -274,7 +274,16 @@ def test_applied_version_and_change_records() -> None:
         ("o3", None, "pending"),
     ]
     assert v.changes[0].before == {
-        "runs": [{"text": "Built REST APIs", "bold": False, "italic": False, "url": None}],
+        "runs": [
+            {
+                "text": "Built REST APIs",
+                "bold": False,
+                "italic": False,
+                "underline": False,
+                "color": None,
+                "url": None,
+            }
+        ],
         "origin": "upload",
         "evidence": [],
     }
@@ -283,7 +292,14 @@ def test_applied_version_and_change_records() -> None:
 
 def test_bold_markers_follow_the_document_convention() -> None:
     assert [r.model_dump() for r in text_to_runs("Cut **p95** latency", bold_keywords=False)] == [
-        {"text": "Cut p95 latency", "bold": False, "italic": False, "url": None}
+        {
+            "text": "Cut p95 latency",
+            "bold": False,
+            "italic": False,
+            "underline": False,
+            "color": None,
+            "url": None,
+        }
     ]
     runs = text_to_runs("Cut **p95** latency", bold_keywords=True)
     assert [(r.text, r.bold) for r in runs] == [("Cut ", False), ("p95", True), (" latency", False)]

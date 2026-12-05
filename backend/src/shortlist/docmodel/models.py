@@ -13,6 +13,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
 
 from shortlist.docmodel.kinds import SECTION_TYPES
+from shortlist.docmodel.palette import PaletteColor
 from shortlist.docmodel.rawtex import raw_latex_problem
 
 _MODEL = ConfigDict(extra="forbid", frozen=True)
@@ -29,8 +30,8 @@ FIELDS_ALLOWED: dict[str, frozenset[str]] = {
     "document": frozenset(),
     "header": frozenset({"name"}),
     "contact": frozenset({"type", "text", "url"}),
-    "section": frozenset({"title", "type"}),
-    "entry": frozenset({"title", "org", "location", "dates", "subtitle", "url"}),
+    "section": frozenset({"title", "type", "list"}),
+    "entry": frozenset({"title", "org", "location", "dates", "subtitle", "url", "list"}),
     "bullet": frozenset(),
     "paragraph": frozenset(),
     "skills_row": frozenset({"label"}),
@@ -57,6 +58,7 @@ TEXT_KINDS = frozenset({"bullet", "paragraph"})  # kinds that carry `runs`
 ITEM_KINDS = frozenset({"skills_row", "entry"})  # kinds that carry `items`
 CONTACT_TYPES = frozenset({"email", "phone", "location", "link", "text"})
 PARAGRAPH_SECTIONS = frozenset({"summary", "custom"})  # DOCUMENT_MODEL.md: paragraph parents
+LIST_NUMBER = "number"  # fields["list"] on an entry or section: numbered bullets
 
 # Characters no stored text may contain (D-50): C0 controls and DEL, C1 controls and lone
 # surrogates. LaTeX can't typeset them (adapters/escape.py refuses them too). Line breaks,
@@ -115,6 +117,8 @@ class Run(BaseModel):
     text: str
     bold: bool = False
     italic: bool = False
+    underline: bool = False
+    color: PaletteColor | None = None  # None: the document's text colour
     url: str | None = None
 
     @model_validator(mode="after")
@@ -149,6 +153,8 @@ class Node(BaseModel):
             raise ValueError(f"{self.kind} {self.id}: missing fields: {sorted(missing)}")
         if self.kind == "contact" and self.fields["type"] not in CONTACT_TYPES:
             raise ValueError(f"contact {self.id}: unknown type {self.fields['type']!r}")
+        if self.fields.get("list", LIST_NUMBER) != LIST_NUMBER:
+            raise ValueError(f"{self.kind} {self.id}: list must be {LIST_NUMBER!r} or absent")
         if self.kind == "section" and self.fields["type"] not in SECTION_TYPES:
             raise ValueError(f"section {self.id}: unknown type {self.fields['type']!r}")
         if self.runs and self.kind not in TEXT_KINDS:

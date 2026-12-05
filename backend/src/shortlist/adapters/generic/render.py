@@ -64,6 +64,7 @@ _CELLS = (("a", "L"), ("a", "R"), ("b", "L"), ("b", "R"), ("c", "L"), ("c", "R")
 class _GenericRenderer(_Renderer):
     plain_cells = True
     list_options = "leftmargin=0pt, label={}"
+    defines_num_list = False  # shortlist-generic.cls defines \resumeNumListStart
 
     def __init__(self, style: StyleSpec, params: GenericParams) -> None:
         super().__init__(style, params)
@@ -151,6 +152,7 @@ class GenericAdapter:
         r = self.renderer(style)
         margins = style.page.margins_pt
         heading_format, heading_after = r.heading_format()
+        body = r.body(tree)  # first: the preamble loads only what the body used
         spec = style.heading
         base = style.fonts.base_size_pt
         bullet_size = style.bullets.size_pt
@@ -184,7 +186,8 @@ class GenericAdapter:
             heading_before=_num(style.spacing.section_gap_pt + spec.space_before_pt),
             heading_gap=_num(spec.space_after_pt),
             raw_preamble=style.raw_preamble or "",
-            body=r.body(tree),
+            extra_preamble=r.extra_preamble(),
+            body=body,
         )
         return RenderedTex(tex=tex, line_map=line_map(tex), spans=r.spans)
 

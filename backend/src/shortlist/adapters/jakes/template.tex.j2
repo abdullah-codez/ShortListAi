@@ -32,6 +32,9 @@
 \definecolor{slheading}{rgb}{<< colors.heading >>}
 \definecolor{slrule}{rgb}{<< colors.rule >>}
 \definecolor{sllink}{rgb}{<< colors.link >>}
+<% for line in extra_preamble %>
+<< line >>
+<% endfor %>
 
 \pagestyle{fancy}
 \fancyhf{} % clear all header and footer fields
