@@ -4,7 +4,9 @@ import { CSS } from "@dnd-kit/utilities";
 import { useState, type ReactNode } from "react";
 import type { StudioOp } from "../api/http";
 import type { Node } from "../api/types.gen";
+import { autoTarget } from "./links";
 import { RichText } from "./RichText";
+import { linkProblem } from "./runs";
 import { labelOf, moveTarget } from "./tree";
 
 interface Ctx {
@@ -243,71 +245,103 @@ function HeaderBlock({ node, ...ctx }: { node: Node } & Ctx) {
           ctx.send([{ op: "edit_fields", node_id: node.id, fields: { name } }]);
         }}
       />
-      {(node.children ?? []).map((c) => (
-        <FieldEditor
-          key={c.id}
-          label={c.fields?.type ?? "contact"}
-          value={c.fields?.text ?? ""}
-          onSave={(text) => {
-            ctx.send([{ op: "edit_fields", node_id: c.id, fields: { text } }]);
-          }}
-        />
-      ))}
+      {(node.children ?? []).map((c) => {
+        const auto = autoTarget(c.fields?.type, c.fields?.text ?? "");
+        return (
+          <div key={c.id} className="mt-1">
+            <FieldEditor
+              label={c.fields?.type ?? "contact"}
+              value={c.fields?.text ?? ""}
+              onSave={(text) => {
+                ctx.send([{ op: "edit_fields", node_id: c.id, fields: { text } }]);
+              }}
+            />
+            <div className="pl-3">
+              <FieldEditor
+                label={`${c.fields?.type ?? "contact"} link`}
+                value={c.fields?.url ?? ""}
+                small
+                allowEmpty
+                empty={auto === null ? "+ add a link" : `↗ ${auto} (automatic)`}
+                check={linkProblem}
+                onSave={(url) => {
+                  ctx.send([{ op: "edit_fields", node_id: c.id, fields: { url } }]);
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-/** Click to edit; Enter or leaving the box saves, Escape cancels. */
+/** Click to edit; Enter or leaving the box saves, Escape cancels. A value `check` refuses stays
+ * open with its reason; `allowEmpty` lets "" through (clearing a field such as a link). */
 function FieldEditor({
   label,
   value,
   onSave,
   strong = false,
   muted = false,
+  small = false,
+  allowEmpty = false,
+  empty,
+  check,
 }: {
   label: string;
   value: string;
   onSave: (value: string) => void;
   strong?: boolean;
   muted?: boolean;
+  small?: boolean;
+  allowEmpty?: boolean;
+  empty?: string;
+  check?: (value: string) => string | null;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   if (draft === null) {
     return (
       <button
-        className={`block w-full text-left ${strong ? "font-medium" : ""} ${muted ? "text-slate-400 line-through" : ""}`}
+        className={`block w-full text-left ${strong ? "font-medium" : ""} ${muted ? "text-slate-400 line-through" : ""} ${small ? "text-xs text-slate-500" : ""}`}
         aria-label={`Edit ${label}`}
         onClick={() => {
           setDraft(value);
         }}
       >
-        {value === "" ? <span className="text-slate-400">({label})</span> : value}
+        {value === "" ? <span className="text-slate-400">{empty ?? `(${label})`}</span> : value}
       </button>
     );
   }
+  const trimmed = draft.trim();
+  const problem = trimmed === "" || check === undefined ? null : check(trimmed);
   const finish = (save: boolean) => {
-    if (save && draft !== value && draft.trim() !== "") onSave(draft);
+    if (save && problem !== null) return; // keep the box open with its reason
+    if (save && trimmed !== value.trim() && (trimmed !== "" || allowEmpty)) {
+      onSave(allowEmpty ? trimmed : draft);
+    }
     setDraft(null);
   };
-  const common = {
-    autoFocus: true,
-    "aria-label": label,
-    className: "w-full rounded border border-indigo-400 p-1 text-sm",
-    value: draft,
-    onBlur: () => {
-      finish(true);
-    },
-  };
   return (
-    <input
-      {...common}
-      onChange={(e) => {
-        setDraft(e.target.value);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") finish(false);
-        if (e.key === "Enter") finish(true);
-      }}
-    />
+    <div>
+      <input
+        autoFocus
+        aria-label={label}
+        aria-invalid={problem !== null}
+        className={`w-full rounded border p-1 text-sm ${problem === null ? "border-indigo-400" : "border-rose-500"}`}
+        value={draft}
+        onBlur={() => {
+          finish(problem === null);
+        }}
+        onChange={(e) => {
+          setDraft(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") finish(false);
+          if (e.key === "Enter") finish(true);
+        }}
+      />
+      {problem !== null && <p className="text-xs text-rose-600">{problem}</p>}
+    </div>
   );
 }

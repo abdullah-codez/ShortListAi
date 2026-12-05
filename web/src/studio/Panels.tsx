@@ -3,6 +3,7 @@ import { api, type Coverage, type GapNote, type StudioOp } from "../api/http";
 import type { Change, StyleSpec } from "../api/types.gen";
 import { Button } from "../flow/ui";
 import { asText } from "./tree";
+import { linkStyleOp, type LinkStyle } from "./styleOps";
 
 export function ChangesPanel({
   changes,
@@ -221,6 +222,21 @@ export function StylePanel({
           <option value="compact">Compact</option>
           <option value="normal">Normal</option>
           <option value="relaxed">Relaxed</option>
+        </select>
+      </label>
+      <label className="block">
+        Links
+        <select
+          className="mt-1 block w-full rounded border border-slate-300 p-1"
+          disabled={disabled}
+          value={style.links?.style ?? "plain"}
+          onChange={(e) => {
+            send([linkStyleOp(e.target.value as LinkStyle, style)]);
+          }}
+        >
+          <option value="plain">Plain (look like text)</option>
+          <option value="underline">Underlined</option>
+          <option value="colored">Coloured</option>
         </select>
       </label>
       <label className="block">

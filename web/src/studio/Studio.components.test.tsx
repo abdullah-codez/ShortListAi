@@ -138,6 +138,38 @@ describe("Outline", () => {
     expect(send).toHaveBeenCalledWith([{ op: "unhide", node_id: "s1.e1.b2" }]);
   });
 
+  it("sets, refuses and clears a contact's link", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByRole("button", { name: "Edit email link" }));
+    const box = screen.getByRole("textbox", { name: "email link" });
+    await user.type(box, "javascript:alert(1){Enter}");
+    expect(screen.getByText(/web, email or phone/)).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+    await user.clear(box);
+    await user.type(box, "https://alex.example.com{Enter}");
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "c1", fields: { url: "https://alex.example.com" } },
+    ]);
+  });
+
+  it("clears a contact's link with an empty box", async () => {
+    const send = vi.fn();
+    const user = userEvent.setup();
+    const linked: Node = structuredClone(root);
+    const contact = linked.children?.[0]?.children?.[0];
+    if (contact?.fields) contact.fields.url = "https://old.example.com";
+    render(<Outline root={linked} selected={null} select={() => undefined} send={send} />);
+    await user.click(screen.getByRole("button", { name: "Edit email link" }));
+    await user.clear(screen.getByRole("textbox", { name: "email link" }));
+    await user.keyboard("{Enter}");
+    expect(send).toHaveBeenCalledWith([{ op: "edit_fields", node_id: "c1", fields: { url: "" } }]);
+  });
+
+  it("shows the automatic link of a contact that has none", () => {
+    setup();
+    expect(screen.getByText("↗ mailto:alex@example.com (automatic)")).toBeTruthy();
+  });
+
   it("edits an entry field with edit_fields", async () => {
     const { send, user } = setup();
     await user.click(screen.getByText("Acme"));
