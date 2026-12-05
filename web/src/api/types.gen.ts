@@ -41,6 +41,10 @@ export type Rule = string;
 export type Text = string;
 export type Children = Node[];
 export type Evidence = string[];
+export type Bold = boolean | null;
+export type Color = ("gray" | "navy" | "blue" | "teal" | "green" | "maroon" | "purple" | "subtitle") | null;
+export type Italic = boolean | null;
+export type Underline = boolean;
 export type Hidden = boolean;
 export type Id = string;
 export type Items = string[];
@@ -49,11 +53,11 @@ export type Kind =
 export type Latex = string | null;
 export type Origin = "upload" | "tailor" | "user";
 export type Pinned = boolean;
-export type Bold = boolean;
-export type Color = ("gray" | "navy" | "blue" | "teal" | "green" | "maroon" | "purple") | null;
-export type Italic = boolean;
+export type Bold1 = boolean;
+export type Color1 = ("gray" | "navy" | "blue" | "teal" | "green" | "maroon" | "purple" | "subtitle") | null;
+export type Italic1 = boolean;
 export type Text1 = string;
-export type Underline = boolean;
+export type Underline1 = boolean;
 export type Url = string | null;
 export type Runs = Run[];
 export type NodeId1 = string;
@@ -128,7 +132,7 @@ export type Adapter1 = string;
  * @maxItems 3
  */
 export type EntryRows = [EntryRow] | [EntryRow, EntryRow] | [EntryRow, EntryRow, EntryRow];
-export type Bold1 = boolean;
+export type Bold2 = boolean;
 /**
  * @minItems 1
  */
@@ -136,7 +140,7 @@ export type Fields3 = [
   "title" | "org" | "location" | "dates" | "subtitle" | "items",
   ...("title" | "org" | "location" | "dates" | "subtitle" | "items")[]
 ];
-export type Italic1 = boolean;
+export type Italic2 = boolean;
 export type Separator = string;
 export type SizePt1 = number | null;
 export type Smallcaps = boolean;
@@ -151,7 +155,7 @@ export type ContactLines = 1 | 2;
 export type ContactSeparator = string;
 export type NameBold = boolean;
 export type NameSmallcaps = boolean;
-export type Bold2 = boolean;
+export type Bold3 = boolean;
 export type Case = "upper" | "title" | "smallcaps" | "as_is";
 export type Rule1 = "none" | "below" | "above";
 export type RuleWeightPt = number;
@@ -293,6 +297,7 @@ export interface ContentTree {
 export interface Node {
   children?: Children;
   evidence?: Evidence;
+  field_styles?: FieldStyles;
   fields?: Fields;
   hidden?: Hidden;
   id: Id;
@@ -302,6 +307,22 @@ export interface Node {
   origin?: Origin;
   pinned?: Pinned;
   runs?: Runs;
+}
+export interface FieldStyles {
+  [k: string]: FieldStyle;
+}
+/**
+ * How one text field looks on top of the template. `None` keeps the template's look; `False`
+ * turns off a bold or italic the template would add.
+ *
+ * This interface was referenced by `ShortlistApi`'s JSON-Schema
+ * via the `definition` "FieldStyle".
+ */
+export interface FieldStyle {
+  bold?: Bold;
+  color?: Color;
+  italic?: Italic;
+  underline?: Underline;
 }
 export interface Fields {
   [k: string]: string;
@@ -313,11 +334,11 @@ export interface Fields {
  * via the `definition` "Run".
  */
 export interface Run {
-  bold?: Bold;
-  color?: Color;
-  italic?: Italic;
+  bold?: Bold1;
+  color?: Color1;
+  italic?: Italic1;
   text: Text1;
-  underline?: Underline;
+  underline?: Underline1;
   url?: Url;
 }
 /**
@@ -359,9 +380,13 @@ export interface EditFieldsOp {
   items?: Items1;
   node_id: NodeId3;
   op: Op4;
+  styles?: Styles;
 }
 export interface Fields1 {
   [k: string]: string;
+}
+export interface Styles {
+  [k: string]: FieldStyle;
 }
 /**
  * This interface was referenced by `ShortlistApi`'s JSON-Schema
@@ -503,9 +528,9 @@ export interface EntryRow {
  * via the `definition` "Slot".
  */
 export interface Slot {
-  bold?: Bold1;
+  bold?: Bold2;
   fields: Fields3;
-  italic?: Italic1;
+  italic?: Italic2;
   separator?: Separator;
   size_pt?: SizePt1;
   smallcaps?: Smallcaps;
@@ -539,7 +564,7 @@ export interface HeaderSpec {
   name_smallcaps?: NameSmallcaps;
 }
 export interface HeadingSpec {
-  bold?: Bold2;
+  bold?: Bold3;
   case?: Case;
   rule?: Rule1;
   rule_weight_pt?: RuleWeightPt;
@@ -634,7 +659,7 @@ export interface HeaderSpec1 {
  * via the `definition` "HeadingSpec".
  */
 export interface HeadingSpec1 {
-  bold?: Bold2;
+  bold?: Bold3;
   case?: Case;
   rule?: Rule1;
   rule_weight_pt?: RuleWeightPt;

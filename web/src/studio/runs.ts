@@ -10,8 +10,13 @@ export const PALETTE = {
   green: "#15803D",
   maroon: "#9F1239",
   purple: "#6D28D9",
+  subtitle: "#666666", // Google Docs' subtitle gray: offered as a text style, not a swatch
 } as const;
 export type PaletteColor = keyof typeof PALETTE;
+/** The colours shown as swatches; "subtitle" has its own button. */
+export const SWATCH_COLORS = (Object.keys(PALETTE) as PaletteColor[]).filter(
+  (c) => c !== "subtitle",
+);
 
 const BY_HEX = new Map<string, PaletteColor>(
   Object.entries(PALETTE).map(([name, hex]) => [hex.toLowerCase(), name as PaletteColor]),

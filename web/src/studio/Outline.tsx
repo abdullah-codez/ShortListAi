@@ -3,7 +3,9 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { useState, type ReactNode } from "react";
 import type { StudioOp } from "../api/http";
-import type { Node } from "../api/types.gen";
+import type { FieldStyle, Node } from "../api/types.gen";
+import { FieldStyleBar } from "./FieldStyleBar";
+import { fieldCss } from "./fieldStyle";
 import { autoTarget } from "./links";
 import { RichText, RunEditor } from "./RichText";
 import { linkProblem } from "./runs";
@@ -91,6 +93,16 @@ function SortableItem({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
+/** The style props for one text field: its saved style, and the op that changes it. */
+function styleOf(node: Node, key: string, send: (ops: StudioOp[]) => void) {
+  return {
+    fieldStyle: node.field_styles?.[key],
+    onStyle: (style: FieldStyle) => {
+      send([{ op: "edit_fields", node_id: node.id, styles: { [key]: style } }]);
+    },
+  };
+}
+
 function Eye({ node, send }: { node: Node; send: (ops: StudioOp[]) => void }) {
   const hidden = node.hidden === true;
   return (
@@ -122,12 +134,20 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
     >
       <div className="mb-1 flex items-center justify-between">
         <h3
-          className={`font-semibold uppercase tracking-wide ${node.hidden === true ? "text-slate-400 line-through" : ""}`}
+          className="min-w-0 flex-1 font-semibold uppercase tracking-wide"
           onClick={() => {
             ctx.select(node.id);
           }}
         >
-          {labelOf(node)}
+          <FieldEditor
+            label="heading"
+            value={node.fields?.title ?? labelOf(node)}
+            muted={node.hidden === true}
+            onSave={(title) => {
+              ctx.send([{ op: "edit_fields", node_id: node.id, fields: { title } }]);
+            }}
+            {...styleOf(node, "title", ctx.send)}
+          />
         </h3>
         <div className="flex items-center">
           {direct.length > 0 && <ListToggle node={node} send={ctx.send} />}
@@ -164,7 +184,7 @@ function Entry({ node, ...ctx }: { node: Node } & Ctx) {
             ctx.select(node.id);
           }}
         >
-          {(["title", "org", "dates", "location"] as const).map((key) =>
+          {(["title", "org", "dates", "location", "subtitle"] as const).map((key) =>
             fields[key] === undefined ? null : (
               <FieldEditor
                 key={key}
@@ -174,6 +194,7 @@ function Entry({ node, ...ctx }: { node: Node } & Ctx) {
                   ctx.send([{ op: "edit_fields", node_id: node.id, fields: { [key]: value } }]);
                 }}
                 strong={key === "title"}
+                {...styleOf(node, key, ctx.send)}
               />
             ),
           )}
@@ -324,7 +345,18 @@ function SkillsRow({ node, selected, select, send }: { node: Node } & Ctx) {
         select(node.id);
       }}
     >
-      <span className="pt-1 font-medium">{node.fields?.label}</span>
+      {node.fields?.label !== undefined && (
+        <div className="shrink-0 pt-0.5 font-medium">
+          <FieldEditor
+            label="skills label"
+            value={node.fields.label}
+            onSave={(label) => {
+              send([{ op: "edit_fields", node_id: node.id, fields: { label } }]);
+            }}
+            {...styleOf(node, "label", send)}
+          />
+        </div>
+      )}
       <div className="min-w-0 flex-1">
         <FieldEditor
           label="skills"
@@ -353,6 +385,7 @@ function HeaderBlock({ node, ...ctx }: { node: Node } & Ctx) {
         onSave={(name) => {
           ctx.send([{ op: "edit_fields", node_id: node.id, fields: { name } }]);
         }}
+        {...styleOf(node, "name", ctx.send)}
       />
       {(node.children ?? []).map((c) => {
         const auto = autoTarget(c.fields?.type, c.fields?.text ?? "");
@@ -364,6 +397,7 @@ function HeaderBlock({ node, ...ctx }: { node: Node } & Ctx) {
               onSave={(text) => {
                 ctx.send([{ op: "edit_fields", node_id: c.id, fields: { text } }]);
               }}
+              {...styleOf(c, "text", ctx.send)}
             />
             <div className="pl-3">
               <FieldEditor
@@ -386,7 +420,9 @@ function HeaderBlock({ node, ...ctx }: { node: Node } & Ctx) {
 }
 
 /** Click to edit; Enter or leaving the box saves, Escape cancels. A value `check` refuses stays
- * open with its reason; `allowEmpty` lets "" through (clearing a field such as a link). */
+ * open with its reason; `allowEmpty` lets "" through (clearing a field such as a link). With
+ * `onStyle`, the box shows a style bar (bold, italic, underline, Subtitle, colour) for the whole
+ * field, and read mode shows the field in its style. */
 function FieldEditor({
   label,
   value,
@@ -397,6 +433,8 @@ function FieldEditor({
   allowEmpty = false,
   empty,
   check,
+  fieldStyle,
+  onStyle,
 }: {
   label: string;
   value: string;
@@ -407,6 +445,8 @@ function FieldEditor({
   allowEmpty?: boolean;
   empty?: string;
   check?: (value: string) => string | null;
+  fieldStyle?: FieldStyle | undefined;
+  onStyle?: (style: FieldStyle) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   if (draft === null) {
@@ -414,6 +454,7 @@ function FieldEditor({
       <button
         className={`block w-full text-left ${strong ? "font-medium" : ""} ${muted ? "text-slate-400 line-through" : ""} ${small ? "text-xs text-slate-500" : ""}`}
         aria-label={`Edit ${label}`}
+        style={fieldCss(fieldStyle)}
         onClick={() => {
           setDraft(value);
         }}
@@ -433,11 +474,13 @@ function FieldEditor({
   };
   return (
     <div>
+      {onStyle !== undefined && <FieldStyleBar style={fieldStyle} onStyle={onStyle} />}
       <input
         autoFocus
         aria-label={label}
         aria-invalid={problem !== null}
-        className={`w-full rounded border p-1 text-sm ${problem === null ? "border-indigo-400" : "border-rose-500"}`}
+        className={`w-full rounded border p-1 text-sm normal-case tracking-normal ${problem === null ? "border-indigo-400" : "border-rose-500"}`}
+        style={fieldCss(fieldStyle)}
         value={draft}
         onBlur={() => {
           finish(problem === null);

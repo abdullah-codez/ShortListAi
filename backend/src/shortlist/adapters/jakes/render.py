@@ -151,10 +151,28 @@ class _Renderer:
             out.append(text)
         return "".join(out)
 
+    def styled(self, node: Node, key: str, tex: str, *, linked: bool = False) -> str:
+        """A text field as the user styled it (FieldStyle), innermost first: underline, colour,
+        italic or upright, bold or medium. Unstyled fields come back unchanged; a linked field the
+        link style already underlines isn't underlined twice."""
+        st = node.field_styles.get(key)
+        if st is None or not tex:
+            return tex
+        if st.underline and not (linked and self.style.links.style == "underline"):
+            tex = f"\\uline{{{tex}}}"
+            self.underlines = True
+        if st.color is not None:
+            tex = f"\\textcolor{{slc{st.color}}}{{{tex}}}"
+            self.run_colors.add(st.color)
+        if st.italic is not None:
+            tex = f"\\{'textit' if st.italic else 'textup'}{{{tex}}}"
+        if st.bold is not None:
+            tex = f"\\{'textbf' if st.bold else 'textmd'}{{{tex}}}"
+        return tex
+
     # ------------------------------------------------------------------ header
 
     def contact(self, node: Node) -> str:
-        text = escape_latex(node.fields["text"])
         url = node.fields.get("url")
         kind = node.fields["type"]
         target = None
@@ -164,13 +182,14 @@ class _Renderer:
             target = mailto_target(node.fields["text"])
         elif kind == "link":
             target = href_target(node.fields["text"])
+        text = self.styled(node, "text", escape_latex(node.fields["text"]), linked=bool(target))
         return self.link(target, text) if target else text
 
     def header(self, node: Node) -> list[str]:
         spec = self.style.header
         env = "center" if spec.align == "center" else "flushleft"
         size = self.style.fonts.name_size_pt
-        name = escape_latex(node.fields["name"])
+        name = self.styled(node, "name", escape_latex(node.fields["name"]))
         family = "\\slnamefont " if self._own_family("name") else ""
         if spec.name_smallcaps:
             self.require_smallcaps("name", "bold" if spec.name_bold else "regular")
@@ -231,8 +250,11 @@ class _Renderer:
             title = " ".join(w[:1].upper() + w[1:] for w in title.split(" "))
         return escape_latex(title)
 
+    def section_title(self, node: Node) -> str:
+        return self.styled(node, "title", self.heading_text(node.fields["title"]))
+
     def section(self, node: Node) -> list[str]:
-        lines = [f"%@begin:{node.id}", f"\\section{{{self.heading_text(node.fields['title'])}}}"]
+        lines = [f"%@begin:{node.id}", f"\\section{{{self.section_title(node)}}}"]
         visible = [c for c in node.children if not c.hidden]
         i = 0
         while i < len(visible):
@@ -281,7 +303,7 @@ class _Renderer:
         raw_label = row.fields.get("label", "").strip()
         if not raw_label:
             return f"{{{items}}}"  # no label: no stray bold group or leading colon
-        label = escape_latex(raw_label)
+        label = self.styled(row, "label", escape_latex(raw_label))
         label = f"\\textbf{{{label}}}" if spec.label_bold else label
         return f"{label}{{{escape_latex(spec.label_suffix)} {items}}}"
 
@@ -314,7 +336,8 @@ class _Renderer:
             value = entry.fields.get(field, "")
             if not value:
                 continue
-            text = escape_latex(value)
+            linked = field == "title" and bool(href_target(entry.fields.get("url") or ""))
+            text = self.styled(entry, field, escape_latex(value), linked=linked)
             if field == "title":
                 if entry.fields.get("url") and (target := href_target(entry.fields["url"])):
                     text = self.link(target, text)
@@ -330,7 +353,7 @@ class _Renderer:
         for field in ("title", "org", "location", "dates", "subtitle"):
             value = node.fields.get(field, "").strip()
             if value and field not in slotted:
-                parts.append(escape_latex(value))
+                parts.append(self.styled(node, field, escape_latex(value)))
         if node.items and "items" not in slotted:
             parts.append(", ".join(escape_latex(i) for i in node.items))
         url = node.fields.get("url")
