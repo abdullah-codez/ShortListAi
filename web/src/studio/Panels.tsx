@@ -3,7 +3,7 @@ import { api, type Coverage, type GapNote, type StudioOp } from "../api/http";
 import type { Change, StyleSpec } from "../api/types.gen";
 import { Button } from "../flow/ui";
 import { asText } from "./tree";
-import { linkStyleOp, type LinkStyle } from "./styleOps";
+import { STYLE_COLORS, colorOp, linkStyleOp, type LinkStyle } from "./styleOps";
 
 export function ChangesPanel({
   changes,
@@ -125,6 +125,44 @@ const SPACING: Record<
 };
 
 /** Font, base size, margins, spacing, template. Nothing else (REVISED.md §7). */
+function Swatches({
+  label,
+  current,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  current: string;
+  disabled: boolean;
+  onPick: (hex: string) => void;
+}) {
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {STYLE_COLORS.map(([name, hex]) => {
+          const on = current.toLowerCase() === hex.toLowerCase();
+          return (
+            <button
+              key={name}
+              type="button"
+              aria-label={`${label}: ${name}`}
+              aria-pressed={on}
+              title={name}
+              disabled={disabled}
+              className={`h-5 w-5 rounded-full border border-slate-300 ${on ? "ring-2 ring-indigo-500 ring-offset-1" : ""}`}
+              style={{ backgroundColor: hex }}
+              onClick={() => {
+                if (!on) onPick(hex);
+              }}
+            />
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 export function StylePanel({
   style,
   send,
@@ -224,6 +262,22 @@ export function StylePanel({
           <option value="relaxed">Relaxed</option>
         </select>
       </label>
+      <Swatches
+        label="Heading colour"
+        current={style.colors?.heading ?? "#000000"}
+        disabled={disabled}
+        onPick={(hex) => {
+          send([colorOp("heading", hex)]);
+        }}
+      />
+      <Swatches
+        label="Text colour"
+        current={style.colors?.text ?? "#000000"}
+        disabled={disabled}
+        onPick={(hex) => {
+          send([colorOp("text", hex)]);
+        }}
+      />
       <label className="block">
         Links
         <select

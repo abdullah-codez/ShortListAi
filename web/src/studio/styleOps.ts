@@ -15,3 +15,17 @@ export function linkStyleOp(next: LinkStyle, style: StyleSpec): StudioOp {
         : { links: { style: next } },
   };
 }
+
+/** Black plus the run palette: the colours the style panel offers for headings and body text. */
+export const STYLE_COLORS: readonly (readonly [string, string])[] = [
+  ["black", "#000000"],
+  ...Object.entries(PALETTE),
+];
+
+/** A heading colour also colours its rule, so the two never clash. */
+export function colorOp(target: "heading" | "text", hex: string): StudioOp {
+  return {
+    op: "set_style",
+    style: { colors: target === "heading" ? { heading: hex, rule: hex } : { text: hex } },
+  };
+}

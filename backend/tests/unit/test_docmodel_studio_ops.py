@@ -500,3 +500,32 @@ def test_diff_doesnt_report_neighbours_of_an_insert_or_delete_as_moved() -> None
     )
     kinds = {(d.node_id, d.kind) for d in diff_trees(version().tree, v.tree)}
     assert kinds == {("s2.e1.b1", "removed"), ("n_u1", "added")}
+
+
+def test_an_entry_switches_to_numbers_and_back() -> None:
+    numbered = studio(s(op="edit_fields", node_id="s2.e1", fields={"list": "number"}))
+    assert index(numbered.tree).nodes["s2.e1"].fields["list"] == "number"
+    plain = studio(s(op="edit_fields", node_id="s2.e1", fields={"list": ""}), base=numbered)
+    assert "list" not in index(plain.tree).nodes["s2.e1"].fields
+    with pytest.raises(InvalidOp):
+        studio(s(op="edit_fields", node_id="s2.e1", fields={"list": "roman"}))
+    with pytest.raises(InvalidOp):
+        studio(s(op="edit_fields", node_id="s2.e1.b1", fields={"list": "number"}))
+
+
+def test_a_user_bullet_keeps_its_marks() -> None:
+    runs = [
+        {"text": "Led ", "bold": True},
+        {"text": "the launch", "color": "teal", "underline": True},
+    ]
+    v = studio(
+        s(op="insert", parent_id="s2.e1", after_id="s2.e1.b1",
+          node={"kind": "bullet", "runs": runs}),
+    )  # fmt: skip
+    added = [n for n in index(v.tree).nodes.values() if n.id.startswith("n_u")]
+    assert len(added) == 1
+    assert added[0].origin == "user"
+    assert [(r.text, r.bold, r.color, r.underline) for r in added[0].runs] == [
+        ("Led ", True, None, False),
+        ("the launch", False, "teal", True),
+    ]

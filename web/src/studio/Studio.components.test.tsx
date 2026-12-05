@@ -170,6 +170,52 @@ describe("Outline", () => {
     expect(screen.getByText("↗ mailto:alex@example.com (automatic)")).toBeTruthy();
   });
 
+  it("adds a bullet only once it has text, after the last bullet", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByRole("button", { name: "+ Add bullet" }));
+    await screen.findByRole("textbox", { name: "new bullet" });
+    await user.keyboard("{Enter}"); // empty: nothing is sent
+    expect(send).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "+ Add bullet" }));
+    await screen.findByRole("textbox", { name: "new bullet" });
+    await user.keyboard("Led the launch{Enter}");
+    expect(send).toHaveBeenCalledWith([
+      {
+        op: "insert",
+        parent_id: "s1.e1",
+        after_id: "s1.e1.b2",
+        node: { kind: "bullet", runs: [{ text: "Led the launch" }] },
+      },
+    ]);
+  });
+
+  it("deletes a bullet only after a confirm", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getAllByRole("button", { name: "Delete" })[0] as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "No" }));
+    expect(send).not.toHaveBeenCalled();
+    await user.click(screen.getAllByRole("button", { name: "Delete" })[0] as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "Yes" }));
+    expect(send).toHaveBeenCalledWith([{ op: "delete", node_id: "s1.e1.b1" }]);
+  });
+
+  it("switches an entry's bullets to numbers and back", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByRole("button", { name: "Number the bullets" }));
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "s1.e1", fields: { list: "number" } },
+    ]);
+    cleanup();
+    const numbered: Node = structuredClone(root);
+    const entry = numbered.children?.[1]?.children?.[0];
+    if (entry?.fields) entry.fields.list = "number";
+    render(<Outline root={numbered} selected={null} select={() => undefined} send={send} />);
+    await user.click(screen.getByRole("button", { name: "Use bullets" }));
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "s1.e1", fields: { list: "" } },
+    ]);
+  });
+
   it("edits an entry field with edit_fields", async () => {
     const { send, user } = setup();
     await user.click(screen.getByText("Acme"));

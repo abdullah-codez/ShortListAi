@@ -6,6 +6,7 @@ import Link from "@tiptap/extension-link";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
+import { Placeholder } from "@tiptap/extensions";
 import Underline from "@tiptap/extension-underline";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
@@ -105,7 +106,7 @@ export function RichText({
     );
   }
   return (
-    <Editing
+    <RunEditor
       label={label}
       runs={runs}
       onDone={(next) => {
@@ -118,13 +119,16 @@ export function RichText({
   );
 }
 
-function Editing({
+/** The open editor: `onDone` gets the runs on save, or null on cancel. */
+export function RunEditor({
   label,
   runs,
+  placeholder,
   onDone,
 }: {
   label: string;
   runs: readonly Run[];
+  placeholder?: string;
   onDone: (runs: Run[] | null) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -144,6 +148,7 @@ function Editing({
       TextStyle,
       Color,
       Link.configure({ openOnClick: false, autolink: false, linkOnPaste: false }),
+      Placeholder.configure({ placeholder: placeholder ?? "" }),
       keys(
         (e) => {
           finish(true, e);
