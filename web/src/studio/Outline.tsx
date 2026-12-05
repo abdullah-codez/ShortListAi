@@ -4,7 +4,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { useState, type ReactNode } from "react";
 import type { StudioOp } from "../api/http";
 import type { Node } from "../api/types.gen";
-import { labelOf, moveTarget, runsText } from "./tree";
+import { RichText } from "./RichText";
+import { labelOf, moveTarget } from "./tree";
 
 interface Ctx {
   selected: string | null;
@@ -190,13 +191,12 @@ function TextLine({ node, selected, select, send }: { node: Node } & Ctx) {
           select(node.id);
         }}
       >
-        <FieldEditor
+        <RichText
           label="text"
-          value={runsText(node)}
-          multiline
+          runs={node.runs ?? []}
           muted={hidden}
-          onSave={(text) => {
-            send([{ op: "edit_runs", node_id: node.id, runs: [{ text }] }]);
+          onSave={(runs) => {
+            send([{ op: "edit_runs", node_id: node.id, runs }]);
           }}
         />
       </div>
@@ -262,14 +262,12 @@ function FieldEditor({
   label,
   value,
   onSave,
-  multiline = false,
   strong = false,
   muted = false,
 }: {
   label: string;
   value: string;
   onSave: (value: string) => void;
-  multiline?: boolean;
   strong?: boolean;
   muted?: boolean;
 }) {
@@ -300,22 +298,7 @@ function FieldEditor({
       finish(true);
     },
   };
-  return multiline ? (
-    <textarea
-      {...common}
-      rows={3}
-      onChange={(e) => {
-        setDraft(e.target.value);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") finish(false);
-        if (e.key === "Enter" && !e.shiftKey) {
-          e.preventDefault();
-          finish(true);
-        }
-      }}
-    />
-  ) : (
+  return (
     <input
       {...common}
       onChange={(e) => {

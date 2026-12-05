@@ -8,6 +8,12 @@ import { ChangesPanel, GapPanel } from "./Panels";
 
 afterEach(cleanup);
 
+// jsdom has no layout: ProseMirror measures the caret to scroll it into view.
+const noRects = (): DOMRectList => Object.assign([], { item: () => null });
+Range.prototype.getClientRects = noRects;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+document.elementFromPoint = () => null;
+
 const root: Node = {
   id: "doc",
   kind: "document",
@@ -54,12 +60,76 @@ describe("Outline", () => {
   it("edits a bullet in place and sends an edit_runs op", async () => {
     const { send, user } = setup();
     await user.click(screen.getByText("Built an API"));
-    const box = screen.getByRole("textbox", { name: "text" });
-    await user.clear(box);
-    await user.type(box, "Built a billing API{Enter}");
+    await screen.findByRole("textbox", { name: "text" });
+    await user.keyboard("{Control>}a{/Control}");
+    await user.keyboard("Built a billing API{Enter}");
     expect(send).toHaveBeenCalledWith([
       { op: "edit_runs", node_id: "s1.e1.b1", runs: [{ text: "Built a billing API" }] },
     ]);
+  });
+
+  it("bolds and colours the selected text and keeps the marks on save", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByText("Built an API"));
+    await screen.findByRole("textbox", { name: "text" });
+    await user.keyboard("{Control>}a{/Control}");
+    await user.click(screen.getByRole("button", { name: "Bold" }));
+    await user.click(screen.getByRole("button", { name: "Colour navy" }));
+    await user.keyboard("{Enter}");
+    expect(send).toHaveBeenCalledWith([
+      {
+        op: "edit_runs",
+        node_id: "s1.e1.b1",
+        runs: [{ text: "Built an API", bold: true, color: "navy" }],
+      },
+    ]);
+  });
+
+  it("sends nothing when the text didn't change, or on Escape", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByText("Built an API"));
+    await screen.findByRole("textbox", { name: "text" });
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByText("Built an API"));
+    await screen.findByRole("textbox", { name: "text" });
+    await user.keyboard(" more{Escape}");
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByText("Built an API")).toBeTruthy();
+  });
+
+  it("refuses a link that isn't web, email or phone", async () => {
+    const { user } = setup();
+    await user.click(screen.getByText("Built an API"));
+    await screen.findByRole("textbox", { name: "text" });
+    await user.keyboard("{Control>}a{/Control}");
+    await user.click(screen.getByRole("button", { name: "Link" }));
+    await user.type(screen.getByRole("textbox", { name: "Link address" }), "javascript:alert(1)");
+    expect(screen.getByRole("button", { name: "Apply" })).toHaveProperty("disabled", true);
+    expect(screen.getByText(/web, email or phone/)).toBeTruthy();
+  });
+
+  it("shows a bullet's marks in the outline", () => {
+    const formatted: Node = {
+      ...root,
+      children: [
+        {
+          id: "s9",
+          kind: "section",
+          fields: { title: "Projects", type: "projects" },
+          children: [
+            {
+              id: "s9.b1",
+              kind: "bullet",
+              runs: [{ text: "Shipped " }, { text: "v2", bold: true, color: "teal" }],
+            },
+          ],
+        },
+      ],
+    };
+    render(<Outline root={formatted} selected={null} select={() => undefined} send={vi.fn()} />);
+    const v2 = screen.getByText("v2");
+    expect(v2.style.fontWeight).toBe("600");
+    expect(v2.style.color).toBe("rgb(15, 118, 110)");
   });
 
   it("shows a hidden bullet struck through, with a way to bring it back", async () => {
