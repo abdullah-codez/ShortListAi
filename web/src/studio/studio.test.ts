@@ -92,6 +92,16 @@ describe("change text", () => {
       "FastAPI, Kubernetes",
     );
     expect(asText({ text: "Built an API" })).toBe("Built an API");
+    expect(
+      asText({
+        runs: [
+          { text: "Built ", bold: false },
+          { text: "an API", bold: true, url: null },
+        ],
+        origin: "upload",
+        evidence: [],
+      }),
+    ).toBe("Built an API");
     expect(asText("plain")).toBe("plain");
   });
 });
