@@ -298,3 +298,86 @@ def test_a_field_is_slotted_once_so_its_text_prints_once() -> None:
     assert _unique_fields([("title", "dates"), ("org", "location")]) == [
         ("title", "dates"), ("org", "location"),
     ]  # fmt: skip
+
+
+def certificates_page(*, body_gray: float | None = None) -> MiniPage:
+    """A resume whose custom section lists badges: a bold name, then a gray issuer."""
+    p = resume_page()
+    if body_gray is not None:  # every line of the page in one gray
+        p = MiniPage()
+        p.text(230, 60, ["Casey Brennan"], font=BOLD, size=20, gray=body_gray)
+        p.text(LEFT, 116, ["EXPERIENCE"], font=BOLD, size=12, gray=body_gray)
+        p.rule(LEFT, RIGHT, 120)
+        p.text(LEFT, 140, ["Northwind Labs"], font=BOLD, gray=body_gray)
+        p.text(473, 140, ["Jan 2020 - Present"], gray=body_gray)
+        p.text(66, 156, ["-"], gray=body_gray)
+        p.text(80, 156, ["Wrote the deployment pipeline."], gray=body_gray)
+    p.text(LEFT, 360, ["BADGES"], font=BOLD, size=12).rule(LEFT, RIGHT, 364)
+    for k, (name, issuer) in enumerate(
+        [("Cloud Practitioner", ", Example Academy"), ("Data Basics", ", Sample Institute")]
+    ):
+        y = 380 + 14 * k
+        p.text(LEFT, y, [name], font=BOLD, gray=body_gray)
+        p.text(LEFT + 6.2 * len(name), y, [issuer], gray=0.4 if body_gray is None else body_gray)
+    return p
+
+
+def test_same_look_lines_with_nothing_on_the_right_are_each_a_line() -> None:
+    result = extract(certificates_page())
+    assert result.report.ok, result.report.problems
+    tree = result.tree
+    assert tree is not None
+    certs = tree.root.children[-1]
+    assert certs.fields["type"] == "custom"
+    assert [c.kind for c in certs.children] == ["paragraph", "paragraph"]
+    first = certs.children[0].runs
+    assert first[0].text == "Cloud Practitioner"
+    assert first[0].bold
+    assert first[-1].text.strip() == ", Example Academy"
+    assert first[-1].color == "subtitle"  # gray text reads as the Subtitle gray
+
+
+def test_gray_body_text_is_the_body_not_a_subtitle() -> None:
+    result = extract(certificates_page(body_gray=0.4))
+    tree = result.tree
+    assert tree is not None
+    runs = [r for n in tree.root.children[-1].children for r in n.runs]
+    assert runs
+    assert all(r.color is None for r in runs)
+
+
+def test_is_gray() -> None:
+    from shortlist.adapters.jakes.extract import is_gray
+
+    assert is_gray((0.4,))
+    assert is_gray((0.5, 0.5, 0.52))
+    assert is_gray((0, 0, 0, 0.6))
+    for color in [(0.0,), (1.0,), None]:
+        assert not is_gray(color)
+    assert not is_gray((0.2, 0.4, 0.8))  # a blue, not a gray
+    assert not is_gray((0.1, 0.1, 0.1))  # near black is body text
+
+
+def test_same_look_rows_in_a_typed_section_are_each_an_entry() -> None:
+    page = certificates_page()
+    page.ops = [op.replace("(BADGES)", "(CERTIFICATIONS)") for op in page.ops]
+    tree = extract(page).tree
+    assert tree is not None
+    certs = tree.root.children[-1]
+    assert certs.fields["type"] == "certifications"
+    assert [c.kind for c in certs.children] == ["entry", "entry"]  # not one entry of two rows
+
+
+def test_a_bold_title_over_a_bold_company_with_bullets_is_one_entry() -> None:
+    p = MiniPage()
+    p.text(230, 60, ["Casey Brennan"], font=BOLD, size=20)
+    p.text(LEFT, 116, ["EXPERIENCE"], font=BOLD, size=12).rule(LEFT, RIGHT, 120)
+    p.text(LEFT, 140, ["Backend Engineer"], font=BOLD)
+    p.text(LEFT, 154, ["Northwind Labs"], font=BOLD)
+    p.text(66, 170, ["-"]).text(80, 170, ["Wrote the deployment pipeline."])
+    tree = extract(p).tree
+    assert tree is not None
+    (job,) = tree.root.children[-1].children
+    assert job.kind == "entry"
+    assert set(job.fields.values()) == {"Backend Engineer", "Northwind Labs"}
+    assert [c.kind for c in job.children] == ["bullet"]

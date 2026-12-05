@@ -199,7 +199,7 @@ export type StudioOp =
       op: "insert";
       parent_id: string;
       after_id: string | null;
-      node: { kind: "bullet"; runs: Run[] };
+      node: { kind: "bullet" | "paragraph"; runs: Run[] };
     }
   | { op: "delete"; node_id: string }
   | { op: "hide" | "unhide"; node_id: string }

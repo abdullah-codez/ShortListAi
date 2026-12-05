@@ -25,16 +25,19 @@ class MiniPage:
     def text(
         self, x: float, y_top: float, parts: list[str | float], *, font: str = "F1",
         size: float = 10, tracking: float = 0, vertical: bool = False,
+        gray: float | None = None,
     ) -> "MiniPage":  # fmt: skip
         """Text at (x, baseline y from the top). Numbers are TJ adjustments in 1/1000 em:
         negative widens the gap (-150 adds 0.15 em). `tracking` is letter-spacing in points
-        (Tc); `vertical` sets the text rotated 90 degrees."""
+        (Tc); `vertical` sets the text rotated 90 degrees; `gray` fills it gray (0 black,
+        1 white)."""
         items = " ".join(f"({_esc(p)})" if isinstance(p, str) else f"{p:g}" for p in parts)
         m = "0 1 -1 0" if vertical else "1 0 0 1"
-        self.ops.append(
+        op = (
             f"BT /{font} {size:g} Tf {tracking:g} Tc {m} {x:g} {self._y(y_top):g} Tm"
             f" [{items}] TJ ET"
         )
+        self.ops.append(op if gray is None else f"q {gray:g} g {op} Q")
         return self
 
     def rule(self, x0: float, x1: float, y_top: float, weight: float = 0.4) -> "MiniPage":

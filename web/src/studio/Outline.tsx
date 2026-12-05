@@ -128,6 +128,7 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
       c.kind === "bullet",
   );
   const direct = entries.filter((c) => c.kind === "bullet");
+  const lines = entries.filter((c) => c.kind === "paragraph");
   return (
     <section
       className={`mb-3 rounded-md border p-2 ${ctx.selected === node.id ? "border-indigo-500" : "border-slate-200"}`}
@@ -167,6 +168,14 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
       </Sortable>
       {direct.length > 0 && (
         <AddBullet parent={node} after={direct.at(-1)?.id ?? null} send={ctx.send} />
+      )}
+      {lines.length > 0 && (
+        <AddBullet
+          parent={node}
+          after={lines.at(-1)?.id ?? null}
+          send={ctx.send}
+          kind="paragraph"
+        />
       )}
     </section>
   );
@@ -219,7 +228,7 @@ function TextLine({ node, selected, select, send }: { node: Node } & Ctx) {
     <div
       className={`flex items-start gap-1 rounded p-0.5 ${selected === node.id ? "bg-indigo-50" : ""}`}
     >
-      <span className="pt-1 text-slate-400">•</span>
+      <span className="w-2 shrink-0 pt-1 text-slate-400">{node.kind === "bullet" ? "•" : ""}</span>
       <div
         className="min-w-0 flex-1"
         onClick={() => {
@@ -290,16 +299,20 @@ function ListToggle({ node, send }: { node: Node; send: (ops: StudioOp[]) => voi
   );
 }
 
-/** "+ Add bullet": the insert goes to the server only once the user saves some text. */
+/** "+ Add bullet" (or "+ Add line" for a section of plain lines): the insert goes to the server
+ * only once the user saves some text. */
 function AddBullet({
   parent,
   after,
   send,
+  kind = "bullet",
 }: {
   parent: Node;
   after: string | null;
   send: (ops: StudioOp[]) => void;
+  kind?: "bullet" | "paragraph";
 }) {
+  const what = kind === "bullet" ? "bullet" : "line";
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
@@ -309,16 +322,16 @@ function AddBullet({
           setOpen(true);
         }}
       >
-        + Add bullet
+        + Add {what}
       </button>
     );
   }
   return (
     <div className="ml-6 mt-1">
       <RunEditor
-        label="new bullet"
+        label={`new ${what}`}
         runs={[]}
-        placeholder="Describe an accomplishment"
+        placeholder={kind === "bullet" ? "Describe an accomplishment" : "Add a line"}
         onDone={(runs) => {
           setOpen(false);
           if (runs !== null && runs.some((r) => r.text.trim() !== "")) {
@@ -327,7 +340,7 @@ function AddBullet({
                 op: "insert",
                 parent_id: parent.id,
                 after_id: after,
-                node: { kind: "bullet", runs },
+                node: { kind, runs },
               },
             ]);
           }
