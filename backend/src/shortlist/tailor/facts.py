@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from shortlist.answer_shape import NOTE_MAX, metric_number_ok, note_ok
 from shortlist.docmodel.models import ContentTree, Node
 from shortlist.docmodel.text import node_text
 from shortlist.llm.port import ModelPort, PromptRef, RunCtx
@@ -219,7 +220,13 @@ async def extract_context_facts(
     return ExtractResult(facts, dropped)
 
 
-NOTE_MAX = 300  # characters in the "something else" box of a skill card
+def card_anchor(card: Card) -> str:
+    """The words an answer's fact is built from: the bullet asked about (metric and ownership
+    cards) or the code-built question. Never model-worded text, which could carry a number or a
+    skill the user never showed."""
+    if card.context:
+        return f'About "{card.context}":'
+    return card.question
 
 
 def is_yes(value: object, key: str = "") -> bool:
@@ -246,7 +253,7 @@ def answer_fits_key(key: str, value: object) -> bool:
     if key.startswith("skill:"):
         return value is True or (isinstance(value, str) and len(value.strip()) <= NOTE_MAX)
     if key.startswith("metric:"):
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
+        return metric_number_ok(value) or note_ok(value)
     if key.startswith("own:"):
         return isinstance(value, str)
     return False
@@ -263,19 +270,30 @@ def answer_fact(
         return None  # a text or number can't stand in for a yes (a hand-edited saved answer)
     if card.key.startswith("skill:") and not is_yes(value, card.key):
         return None  # "I'm learning it" and the like make no claim
+    note = isinstance(value, str)
+    if card.type == "number" and not note and not card.unit:
+        return None  # a bare "40" could be 40%, 40 users or 40 hours: never guess (D-77)
+    if card.key.startswith("metric:") and note and NOT_A_CLAIM.search(str(value)):
+        return None  # "not measured", "no idea": nothing to claim
     if isinstance(value, bool):
         said = "yes"
-    elif card.type == "number" and card.unit:
-        said = f"{value}{card.unit}" if card.unit == "%" else f"{value} {card.unit}"
+    elif card.type == "number" and card.unit and not note:
+        if card.unit == "$":
+            said = f"${value}"
+        elif card.unit in ("%", "x"):
+            said = f"{value}{card.unit}"
+        else:
+            said = f"{value} {card.unit}"
     else:
-        said = str(value)
-    kind: FactKind = "metric" if card.type == "number" else "skill_use"
+        said = " ".join(str(value).split())
+    numbers = numbers_in(said) if card.type == "number" else []
+    kind: FactKind = ("metric" if numbers else "other") if card.type == "number" else "skill_use"
     skill = card.key.removeprefix("skill:") if card.key.startswith("skill:") else None
-    text = f"{card.question} {said}"
+    text = f"{card_anchor(card)} {said}"
     return Fact(
         id=fact_id, kind=kind, text=text, source="answer", node_id=card.node_id,
         answer_id=answer_id, skills=[skill] if skill and is_yes(value, card.key) else [],
-        numbers=numbers_in(said) if card.type == "number" else [],
+        numbers=numbers,
     )  # fmt: skip
 
 

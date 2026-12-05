@@ -128,7 +128,8 @@ def test_an_answer_becomes_a_fact_but_a_no_or_a_skip_makes_none() -> None:
     for nothing in (False, None, "", "  "):  # REVISED.md §1: skipped means "do not claim"
         assert answer_fact(card, nothing, fact_id="f_10", answer_id="a2") is None
     number = Card(id="c2", type="number", question="How many users?", why="x", key="metric:r:n")
-    got = answer_fact(number, 2000, fact_id="f_11", answer_id="a3")
+    assert answer_fact(number, 2000, fact_id="f_11", answer_id="a3") is None  # 2000 what?
+    got = answer_fact(number, "2000 users", fact_id="f_11", answer_id="a3")
     assert got is not None
     assert got.numbers == ["2000"]
     pct = Card(id="c3", type="number", question="By how much?", why="x", key="metric:r:n", unit="%")

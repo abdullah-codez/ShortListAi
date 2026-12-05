@@ -46,13 +46,18 @@ class ClaimItem(BaseModel):
 # A yes_no card is answered yes, no, or "something else": a short note (<= 300 characters) the
 # user types in the suggestion box. A note is their own claim ("used it in a course project") and
 # counts as a yes unless it says they lack the skill or are still learning it; it can still only
-# reach the skills row, never a job's bullets.
+# reach the skills row, never a job's bullets. A number card takes a positive number
+# (0 < n <= 1e9) or the same kind of note ("about 12 teams"): a note is the user's own words and
+# goes to the writer as a fact unless it says there is nothing to claim; its numbers still pass
+# the number check.
 class Card(BaseModel):
     id: str
     type: Literal["yes_no", "number", "short_text"]
     question: str                            # <= 120 chars, second person, no jargon
     why: str                                 # <= 100 chars: what it unlocks on the page
-    unit: str | None = None                  # number cards
+    unit: str | None = None                  # number cards: one of an allow-list
+    context: str | None = None               # metric / ownership cards: the bullet, as written
+    hint: str | None = None                  # <= 100 chars: a generic example of an answer
     key: str                                 # reuse key, see "Saved answers"
     requirement_id: str | None = None
     node_id: str | None = None               # metric / ownership cards
@@ -63,7 +68,7 @@ class Card(BaseModel):
 
 1. **Anchoring.** A `resume` or `context` fact's `text` must occur in its source after whitespace normalisation, and `span` must point to it. Unanchored facts are dropped and logged. They are never "fixed".
 2. **Canonical skills.** Skills are normalised with `rules/canon.py`: an alias table seeded from `WRITING_RULES.md` canonical spellings. Unknown skills are kept as written.
-3. **Answers are facts.** A confirmed card answer becomes a fact with `source="answer"` and `text` built from the question and value. For example, "Used Kubernetes: yes (side project)".
+3. **Answers are facts.** A confirmed card answer becomes a fact with `source="answer"` and `text` built from code-chosen words and the value: the bullet (`context`) for metric and ownership cards, the code-built question otherwise. Never from model-worded text. For example, `About "Built a billing service": about 12 teams`.
 
 ## Ingest graph: the facts step
 
@@ -125,9 +130,14 @@ General → specific is never equivalent: "vector database" does not imply Pinec
   - `confirm` items, where an adjacent skill exists and the requirement is a must or nice;
   - **metric** cards for the 3 most relevant bullets with no number;
   - **ownership** cards when a top bullet's verb is ambiguous (helped/worked on/contributed).
+  - Metric and ownership cards are asked only about visible **bullets** with at least 4 words that are not skill terms. Never about skills rows, entry lines, paragraphs or tech lists.
 - `value = priority_weight (must 3, nice 1) × relevance (0–1 from claim_map) × novelty (0 if the key is already answered)`.
 - Ask at most **5**. Ties go to must-haves, then metrics.
 - Questions are plain-language and second person, with no leading wording. Write "Have you used Kubernetes, even in a side project?", not "You have Kubernetes experience, right?".
+- A metric card says what kind of number helps (how many, how much, how fast), shows the bullet as `context`, and gives a generic `hint`.
+- **Wording** (`card_wording`, role `plan`, one call when a metric or ownership card is asked): the model words those questions; code keeps its own wording when the model's has a digit, names a technology the bullet doesn't, or gives a unit outside the allow-list, and on a model failure (D-78). The wording is display text only.
+- A number answer needs a unit: the card's `unit`, or the user picks one and the answer is sent as their words ("40%", "12 teams"). A bare number with no unit makes no fact.
+- An answer about one bullet (metric, ownership) may only be cited by a `rewrite_bullet` of that same bullet; anything else is dropped as `unanchored`.
 
 ### Verification (in order)
 

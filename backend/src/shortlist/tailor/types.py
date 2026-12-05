@@ -24,6 +24,7 @@ RequirementKind = Literal["skill", "experience", "education", "credential", "dom
 ClaimState = Literal["met", "confirm", "gap"]
 Match = Literal["direct", "equivalent", "adjacent", "none"]
 CardType = Literal["yes_no", "number", "short_text"]
+CARD_UNITS = frozenset({"%", "x", "users", "people", "teams", "hours", "days", "$"})
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
 
@@ -77,7 +78,9 @@ class Card(BaseModel):
     type: CardType
     question: str = Field(max_length=120)  # second person, no jargon
     why: str = Field(max_length=100)  # what it unlocks on the page
-    unit: str | None = None
+    unit: str | None = None  # number cards: one of CARD_UNITS
+    context: str | None = Field(default=None, max_length=160)  # the bullet asked about
+    hint: str | None = Field(default=None, max_length=100)  # a generic example answer
     key: str  # reuse key: skill:<canonical>, metric:<resume>:<node>, own:<resume>:<node>
     requirement_id: str | None = None
     node_id: str | None = None
