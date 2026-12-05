@@ -678,7 +678,7 @@ class _Parser:
             letter, i = _group(head, len(macro))
             left, i = _group(head, i)
             right, i = _group(head, i)
-            index = "abc".find(letter)
+            index = ("a", "b", "c").index(letter) if letter in ("a", "b", "c") else -1
             if i != len(head) or not 0 <= index < min(len(rows), 3) or index in seen:
                 raise _NoMatch("entry row")
             seen.add(index)

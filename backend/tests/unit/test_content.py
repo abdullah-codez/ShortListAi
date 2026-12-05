@@ -439,3 +439,44 @@ def test_label_lines_under_a_bullet_that_did_not_wrap_are_their_own_bullets() ->
     assert tree is not None
     certs = tree.root.children[-1]
     assert len(certs.children) == 2
+
+
+def _job_page(right_text: str, *, right_font: str = "F1", next_font: str = ITALIC) -> MiniPage:
+    p = MiniPage()
+    p.text(230, 60, ["Casey Brennan"], font=BOLD, size=20)
+    p.text(LEFT, 116, ["EXPERIENCE"], font=BOLD, size=12).rule(LEFT, RIGHT, 120)
+    p.text(LEFT, 140, ["Northwind Labs"], font=BOLD)
+    _right(p, 140, right_text, font=right_font)
+    p.text(LEFT, 154, ["Senior Engineer"], font=next_font)
+    p.text(66, 170, ["-"]).text(80, 170, ["Built the scheduler for the team."])
+    return p
+
+
+def test_an_open_date_does_not_swallow_the_next_row() -> None:
+    tree = extract(_job_page("Jan 2021 -")).tree
+    assert tree is not None
+    (job,) = tree.root.children[-1].children
+    assert "Senior Engineer" in job.fields.values()
+    assert all("Senior Engineer" not in v for k, v in job.fields.items() if k == "dates")
+
+
+def test_a_tech_list_ending_in_a_plus_does_not_swallow_the_next_row() -> None:
+    p = MiniPage()
+    p.text(230, 60, ["Casey Brennan"], font=BOLD, size=20)
+    p.text(LEFT, 116, ["PROJECTS"], font=BOLD, size=12).rule(LEFT, RIGHT, 120)
+    p.text(LEFT, 140, ["Chess Engine"], font=BOLD)
+    _right(p, 140, "Python, Rust, Go, C++", font=ITALIC)
+    p.text(LEFT, 154, ["Course project"], font=ITALIC)
+    p.text(66, 170, ["-"]).text(80, 170, ["Wrote the move search."])
+    tree = extract(p).tree
+    assert tree is not None
+    (project,) = tree.root.children[-1].children
+    assert project.items == ["Python", "Rust", "Go", "C++"]
+
+
+def test_a_line_in_another_look_than_the_right_cell_is_not_its_rest() -> None:
+    tree = extract(_job_page("Remote |", right_font=BOLD, next_font=ITALIC)).tree
+    assert tree is not None
+    (job,) = tree.root.children[-1].children
+    assert "Senior Engineer" in job.fields.values()
+    assert "Remote |" in job.fields.values()

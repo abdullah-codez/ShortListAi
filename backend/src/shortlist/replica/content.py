@@ -65,7 +65,7 @@ WRAP_SLACK = 0.15  # a line ending within this share of the text width of its ed
 PARAGRAPH_STEP = 1.5  # x the size: a larger baseline step starts a new paragraph
 INDENT_TOLERANCE = 2.0  # pt
 MAX_ENTRY_ROWS = 3
-WRAP_WORDS = 4  # at most this many words on a line that finishes a wrapped right cell
+WRAP_WORDS = 4  # words on a line that finishes a wrapped right cell (a company name; D-83)
 MIN_LINES = 3  # fewer lines than this is not a resume
 SUBROW_WORDS = 14  # a line this short under an entry row may be the entry's next row
 ENTRY_ROW_WORDS = 14  # a bold-led line this short may be an entry row
@@ -530,17 +530,25 @@ def _signature(row: _Row) -> tuple[bool, bool]:
     return ln.bold_led, ln.italic_all
 
 
-# a right cell ending in one of these goes on (it wrapped): middle dot, bullet, dashes, | , / & +
-RIGHT_CONTINUES = "\u00b7\u2022|\u2013\u2014-,/&+"
+# a right cell ending in one of these goes on (it wrapped): middle dot, bullet, |, /, &.
+# Not dashes or commas: they end open dates ("Jan 2021 -") and tech lists (D-83 review).
+RIGHT_CONTINUES = "\u00b7\u2022|/&"
 
 
 def _continues_right(entry: _Entry, row: _Row) -> bool:
-    """A short line with nothing on its right, right after a row whose right cell ends in a
-    separator ("Internship ·"), is the rest of that cell, wrapped: not a new entry."""
+    """A short line with nothing on its right, in the right cell's look, right after a row whose
+    right cell ends in a separator ("Internship ·") and holds no date, is the rest of that cell,
+    wrapped: not a new entry."""
     if entry.children or not entry.rows or row.right or row.url:
         return False
-    before = entry.rows[-1].right
-    return bool(before) and before[-1] in RIGHT_CONTINUES and _words(row.left) <= WRAP_WORDS
+    last = entry.rows[-1]
+    before = last.right
+    if not before or before[-1] not in RIGHT_CONTINUES or _has_date(before):
+        return False
+    if _words(row.left) > WRAP_WORDS or not last.line.right or not row.line.spans:
+        return False
+    cell, line = last.line.right[0], row.line.spans[0]
+    return (cell.bold, cell.italic) == (line.bold, line.italic)  # the cell's own look
 
 
 def _starts_entry(entry: _Entry | None, row: _Row) -> bool:
