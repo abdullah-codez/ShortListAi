@@ -10,7 +10,8 @@ from shortlist.api.routes.tailor import _checked
 from shortlist.tailor.claim_map import SavedAnswer
 from shortlist.tailor.runner import _answer_card, answers_to_facts
 
-NUMBER = {"id": "c1", "type": "number"}
+NUMBER = {"id": "c1", "type": "number", "unit": "users"}
+BARE = {"id": "c3", "type": "number", "unit": None}
 YES_NO = {"id": "c2", "type": "yes_no"}
 
 
@@ -25,6 +26,12 @@ def test_a_number_card_takes_a_positive_number_or_a_note() -> None:
 def test_a_number_card_refuses_negative_absurd_or_empty_answers(bad: object) -> None:
     with pytest.raises(ApiError):
         _checked(NUMBER, bad)  # type: ignore[arg-type]
+
+
+def test_a_number_card_without_a_unit_takes_only_a_note() -> None:
+    assert _checked(BARE, "40 users") == "40 users"
+    with pytest.raises(ApiError):
+        _checked(BARE, 40)  # 40%? 40 users? never guess
 
 
 def test_a_yes_no_card_still_takes_a_bool_or_a_note_but_not_a_number() -> None:

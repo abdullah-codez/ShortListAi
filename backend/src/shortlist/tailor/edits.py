@@ -195,6 +195,12 @@ def _vet_one(
     entry_id = entry.id if entry is not None else (parent if parent else None)
     if any(f.source == "answer" and f.kind == "skill_use" and f.node_id is None for f in cited):
         return "unanchored"  # a side-project yes belongs in the skills row, never under a job
+    if any(
+        f.source == "answer" and f.node_id is not None
+        and (op.op != "rewrite_bullet" or op.node_id != f.node_id)
+        for f in cited
+    ):  # fmt: skip
+        return "unanchored"  # an answer about one bullet (its number, its owner) stays on it
     if not any(_in_entry(tree, f, entry) for f in cited):
         return "unanchored"  # context and card facts may add to, never replace, this entry's own
     if checks.number_problem(text, cited, origin):

@@ -357,10 +357,14 @@ METRIC = Card(id="c1", type="number", question="Can you add a number to this?", 
               key="metric:r1:n1", node_id="n1", context="Built the billing service")  # fmt: skip
 
 
-def test_a_number_answer_must_be_positive_and_sane() -> None:
-    assert answer_fact(METRIC, 12, fact_id="x1", answer_id="a") is not None
+def test_a_number_answer_must_be_positive_sane_and_have_a_unit() -> None:
+    teams = METRIC.model_copy(update={"unit": "teams"})
+    made = answer_fact(teams, 12, fact_id="x1", answer_id="a")
+    assert made is not None
+    assert made.text.endswith(": 12 teams")
     for bad in (-12, 0, float("nan"), float("inf"), 1e12):
-        assert answer_fact(METRIC, bad, fact_id="x1", answer_id="a") is None
+        assert answer_fact(teams, bad, fact_id="x1", answer_id="a") is None
+    assert answer_fact(METRIC, 12, fact_id="x1", answer_id="a") is None  # 12 what? never guess
 
 
 def test_a_metric_note_is_the_users_own_words_and_keeps_its_numbers() -> None:
@@ -379,7 +383,9 @@ def test_a_metric_note_is_the_users_own_words_and_keeps_its_numbers() -> None:
 
 
 def test_the_answer_fact_never_carries_the_display_wording() -> None:
-    worded = METRIC.model_copy(update={"question": "How many of the 5 Kubernetes teams used it?"})
+    worded = METRIC.model_copy(
+        update={"question": "How many of the 5 Kubernetes teams used it?", "unit": "teams"}
+    )
     made = answer_fact(worded, 12, fact_id="x1", answer_id="a")
     assert made is not None
     assert "5" not in made.text

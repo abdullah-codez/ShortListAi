@@ -15,3 +15,14 @@ export function noteOk(raw: string): boolean {
   const note = raw.trim();
   return note !== "" && note.length <= 300 && !/^[-−]\s*\d/.test(note);
 }
+
+/** Units a number answer can have (backend `CARD_UNITS`). A bare number is never sent. */
+export const UNITS = ["%", "x", "$", "users", "people", "teams", "hours", "days"] as const;
+
+/** A number and its unit as the user's own words: "40%", "3x", "$500", "12 teams". */
+export function withUnit(raw: string, unit: string): string {
+  const n = String(Number(raw));
+  if (unit === "$") return "$" + n;
+  if (unit === "%" || unit === "x") return n + unit;
+  return n + " " + unit;
+}

@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/http";
-import { noteOk, numberOk } from "./answers";
+import { noteOk, numberOk, withUnit } from "./answers";
 import { Cards } from "./Cards";
 
 const CARDS = [
@@ -46,13 +46,15 @@ describe("Cards", () => {
     await user.click(screen.getByRole("button", { name: "Use this answer" }));
     await screen.findByText("How many users?");
     await user.type(screen.getByLabelText("Number"), "2000");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
+    await user.selectOptions(screen.getByLabelText("Unit"), "users");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(send).toHaveBeenCalled();
     });
     expect(send).toHaveBeenCalledWith("r1", [
       { card_id: "c1", value: "built a CLI in Go for a course" },
-      { card_id: "c2", value: 2000 },
+      { card_id: "c2", value: "2000 users" },
     ]);
   });
 
@@ -108,6 +110,12 @@ describe("answer checks", () => {
     expect(["12", "0.5", "1000000000"].every(numberOk)).toBe(true);
     expect(["-12", "0", "", "abc", "1e12"].some(numberOk)).toBe(false);
     expect(noteOk("about 12 teams")).toBe(true);
+    expect([
+      withUnit("40", "%"),
+      withUnit("3", "x"),
+      withUnit("500", "$"),
+      withUnit("12", "teams"),
+    ]).toEqual(["40%", "3x", "$500", "12 teams"]);
     expect(["", "   ", "-5 users", "x".repeat(301)].some(noteOk)).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type CardInfo, type CardValue } from "../api/http";
-import { noteOk, numberOk } from "./answers";
+import { UNITS, noteOk, numberOk, withUnit } from "./answers";
 import { Button, ErrorNote, Page } from "./ui";
 
 type Choice = "yes" | "no" | "other";
@@ -95,6 +95,7 @@ function CardForm({
   const [choice, setChoice] = useState<Choice | null>(null);
   const [text, setText] = useState("");
   const [number, setNumber] = useState("");
+  const [unit, setUnit] = useState<string>(card.unit ?? "");
   const other = (
     <Button
       tone="plain"
@@ -184,11 +185,25 @@ function CardForm({
                 setNumber(e.target.value);
               }}
             />
-            {card.unit !== null && <span className="text-sm text-slate-600">{card.unit}</span>}
+            <select
+              aria-label="Unit"
+              className="rounded-md border border-slate-300 p-2 text-sm"
+              value={unit}
+              onChange={(e) => {
+                setUnit(e.target.value);
+              }}
+            >
+              <option value="">unit…</option>
+              {UNITS.map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
+            </select>
             <Button
-              disabled={disabled || !numberOk(number)}
+              disabled={disabled || !numberOk(number) || unit === ""}
               onClick={() => {
-                onAnswer(Number(number));
+                onAnswer(withUnit(number, unit)); // "40%", "12 teams": never a bare number
               }}
             >
               Save

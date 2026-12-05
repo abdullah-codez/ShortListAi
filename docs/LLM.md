@@ -10,7 +10,7 @@ All model calls go through **`ModelPort`** (`backend/src/shortlist/llm/port.py`)
 | --- | --- | --- |
 | `extract` | `extract_facts`, `analyze_jd`, `replica_roles` (with image) | `MODEL_EXTRACT=deepseek-flash` |
 | `verify` | `verify_support` | `MODEL_VERIFY=deepseek-flash` |
-| `plan` | `claim_map` | `MODEL_PLAN=deepseek-v4-pro` |
+| `plan` | `claim_map`, `card_wording` | `MODEL_PLAN=deepseek-v4-pro` |
 | `write` | `tailor_edits`, `tailor_fix`, `tailor_tighten` | `MODEL_WRITE=deepseek-v4-pro` |
 | `audit` | sampled cross-family audit (CI + 10% of runs) | `AUDIT_PROVIDER` (open decision O-03) |
 
@@ -61,7 +61,7 @@ max_output_tokens: 4000
 - Prompt changes go through `/prompt-change`, which runs `make eval-tailor` against the baseline.
 - Prompt inputs are rendered as compact, labelled blocks (`[f_12] …`, `[q_3] must · …`). Don't send full JSON blobs when a list will do.
 
-Prompts in v1: `extract_facts`, `analyze_jd`, `replica_roles`, `claim_map`, `tailor_edits`, `tailor_fix`, `tailor_tighten`, `verify_support`.
+Prompts in v1: `extract_facts`, `analyze_jd`, `replica_roles`, `claim_map`, `card_wording`, `tailor_edits`, `tailor_fix`, `tailor_tighten`, `verify_support`.
 
 ## Prices and cost accounting
 
@@ -85,6 +85,7 @@ These are estimates per resume, at peak, before caching. Replace them with measu
 | `analyze_jd` | extract | 3k / 1.2k | 0.0023 |
 | `extract_facts` on context text | extract | 2k / 1k | 0.0018 |
 | `claim_map` | plan | 7k / 3k | 0.0211 |
+| `card_wording` (only with a metric or ownership card) | plan | 0.6k / 0.3k | ≈ 0.002 |
 | `tailor_edits` | write | 8k / 3k | 0.0224 |
 | `verify_support` | verify | 6k / 1.5k | 0.0036 |
 | `tailor_fix` + `tailor_tighten` (average) | write | 2k / 0.7k | 0.0054 |

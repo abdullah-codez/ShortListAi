@@ -271,12 +271,19 @@ def answer_fact(
     if card.key.startswith("skill:") and not is_yes(value, card.key):
         return None  # "I'm learning it" and the like make no claim
     note = isinstance(value, str)
+    if card.type == "number" and not note and not card.unit:
+        return None  # a bare "40" could be 40%, 40 users or 40 hours: never guess (D-77)
     if card.key.startswith("metric:") and note and NOT_A_CLAIM.search(str(value)):
         return None  # "not measured", "no idea": nothing to claim
     if isinstance(value, bool):
         said = "yes"
     elif card.type == "number" and card.unit and not note:
-        said = f"{value}{card.unit}" if card.unit == "%" else f"{value} {card.unit}"
+        if card.unit == "$":
+            said = f"${value}"
+        elif card.unit in ("%", "x"):
+            said = f"{value}{card.unit}"
+        else:
+            said = f"{value} {card.unit}"
     else:
         said = " ".join(str(value).split())
     numbers = numbers_in(said) if card.type == "number" else []

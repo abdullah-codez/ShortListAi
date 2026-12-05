@@ -30,6 +30,7 @@ from shortlist.store import jobs
 from shortlist.store.events import add_event
 from shortlist.store.repos import documents, resumes
 from shortlist.store.repos import tailor as repo
+from shortlist.tailor.card_wording import word_cards
 from shortlist.tailor.claim_map import (
     Guarded,
     SavedAnswer,
@@ -193,6 +194,7 @@ async def _plan(conn: AsyncConnection, port: ModelPort, run: repo.Run) -> None:
     guarded = await claim_map(port, reqs, all_facts, saved, run=ctx)
     cards = build_cards(reqs, all_facts, guarded, saved, resume_id=str(run.resume_id),
                         bullets=card_nodes(base.tree))  # fmt: skip
+    cards = await word_cards(port, cards, run=ctx)
     payload: dict[str, JsonValue] = {"user_id": str(run.user_id), "run_id": str(run.id)}
     async with conn.transaction():
         await repo.update_run(

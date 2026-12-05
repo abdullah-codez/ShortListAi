@@ -135,6 +135,9 @@ General → specific is never equivalent: "vector database" does not imply Pinec
 - Ask at most **5**. Ties go to must-haves, then metrics.
 - Questions are plain-language and second person, with no leading wording. Write "Have you used Kubernetes, even in a side project?", not "You have Kubernetes experience, right?".
 - A metric card says what kind of number helps (how many, how much, how fast), shows the bullet as `context`, and gives a generic `hint`.
+- **Wording** (`card_wording`, role `plan`, one call when a metric or ownership card is asked): the model words those questions; code keeps its own wording when the model's has a digit, names a technology the bullet doesn't, or gives a unit outside the allow-list, and on a model failure (D-78). The wording is display text only.
+- A number answer needs a unit: the card's `unit`, or the user picks one and the answer is sent as their words ("40%", "12 teams"). A bare number with no unit makes no fact.
+- An answer about one bullet (metric, ownership) may only be cited by a `rewrite_bullet` of that same bullet; anything else is dropped as `unanchored`.
 
 ### Verification (in order)
 

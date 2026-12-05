@@ -37,6 +37,7 @@ from shortlist.llm.budget import Budget
 from shortlist.llm.port import ModelPort, RunCtx
 from shortlist.rules import canon
 from shortlist.rules.linter import lint_bullet
+from shortlist.tailor.card_wording import word_cards
 from shortlist.tailor.claim_map import (
     SavedAnswer,
     apply_answers,
@@ -155,6 +156,7 @@ async def _run(
     guarded = await claim_map(port, reqs, facts, [], run=ctx)
     cards = build_cards(reqs, facts, guarded, [], resume_id=str(resume_id),
                         bullets=card_nodes(tree))  # fmt: skip
+    cards = await word_cards(port, cards, run=ctx)
     res.cards = len(cards)
     answers: dict[str, SavedAnswer] = {}
     answer_facts: dict[str, str] = {}

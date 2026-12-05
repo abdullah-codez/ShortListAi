@@ -194,6 +194,21 @@ def test_a_side_project_yes_cannot_be_written_under_a_job() -> None:
     assert dict(dropped) == {"a": "unanchored", "b": "unanchored", "c": "unanchored"}
 
 
+def test_an_answer_about_one_bullet_stays_on_that_bullet() -> None:
+    answer = Fact.model_validate({"id": "x_2", "kind": "metric", "source": "answer",
+                                  "node_id": "s2.e1.b1", "numbers": ["40%"],
+                                  "text": f'About "{FASTAPI}": 40%'})  # fmt: skip
+    facts = {**FACTS, "x_2": answer}
+    here = rewrite("a", "s2.e1.b1", "Developed a REST API using FastAPI and PostgreSQL that cut "
+                   "load times by 40%", ["f_1", "x_2"])  # fmt: skip
+    sibling = rewrite("b", "s2.e1.b2", "Cut the report load times by 40%", ["x_2"])
+    added = EditOp(op_id="c", op="add_bullet", parent_id="s2.e1", reason="x",
+                   text="Cut load times by 40%", cites={"text": ["x_2"]})  # fmt: skip
+    kept, dropped = vet([here, sibling, added], base().tree, facts, REQS)
+    assert [k.op_id for k in kept] == ["a"]
+    assert dict(dropped) == {"b": "unanchored", "c": "unanchored"}
+
+
 def test_a_skills_row_that_forgets_items_is_repaired_never_shortened() -> None:
     op = EditOp(op_id="r", op="rewrite_skills_row", node_id="s4.r2", items=["PostgreSQL", "React"],
                 cites={"PostgreSQL": ["f_1"], "React": ["f_1"]}, reason="x")  # fmt: skip

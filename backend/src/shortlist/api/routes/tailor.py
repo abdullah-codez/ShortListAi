@@ -125,7 +125,8 @@ def _checked(card: dict[str, Any], value: str | float | bool | None) -> JsonValu
     kind = card["type"]
     ok = (
         (kind == "yes_no" and (isinstance(value, bool) or note_ok(value)))
-        or (kind == "number" and (metric_number_ok(value) or note_ok(value)))
+        or (kind == "number" and note_ok(value))
+        or (kind == "number" and bool(card.get("unit")) and metric_number_ok(value))
         or (kind == "short_text" and isinstance(value, str) and len(value) <= SHORT_TEXT_MAX)
     )
     if not ok:
