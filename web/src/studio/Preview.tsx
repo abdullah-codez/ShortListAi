@@ -2,11 +2,19 @@ import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useEffect, useRef, useState } from "react";
 import { nodeAt } from "./hit";
+import { linkSpots, type LinkSpot } from "./links";
 import type { Preview as PreviewState } from "./stale";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 const WIDTH_PX = 560; // page width on screen
+
+interface PageImage {
+  canvasUrl: string;
+  w: number;
+  h: number;
+  links: LinkSpot[];
+}
 
 /**
  * The compiled PDF with a click-to-select overlay. The overlay uses the layout map of the version
@@ -23,7 +31,7 @@ export function PreviewPane({
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
-  const [pages, setPages] = useState<{ canvasUrl: string; w: number; h: number }[]>([]);
+  const [pages, setPages] = useState<PageImage[]>([]);
   const [error, setError] = useState<string | null>(null);
   const url = preview?.pdfUrl ?? null;
 
@@ -33,7 +41,7 @@ export function PreviewPane({
     void (async () => {
       try {
         const pdf = await pdfjs.getDocument(url).promise;
-        const out: { canvasUrl: string; w: number; h: number }[] = [];
+        const out: PageImage[] = [];
         for (let n = 1; n <= pdf.numPages; n += 1) {
           const page = await pdf.getPage(n);
           const base = page.getViewport({ scale: 1 });
@@ -45,7 +53,13 @@ export function PreviewPane({
           const context = canvas.getContext("2d");
           if (context === null) throw new Error("no canvas");
           await page.render({ canvasContext: context, viewport }).promise;
-          out.push({ canvasUrl: canvas.toDataURL("image/png"), w: base.width, h: base.height });
+          const links = linkSpots(await page.getAnnotations(), base.height);
+          out.push({
+            canvasUrl: canvas.toDataURL("image/png"),
+            w: base.width,
+            h: base.height,
+            links,
+          });
         }
         if (!state.cancelled) {
           setPages(out);
@@ -116,6 +130,24 @@ export function PreviewPane({
                     }}
                   />
                 ))}
+            {page.links.map((link, i) => (
+              // A small badge, not the whole link area: a click on the text still selects it.
+              <a
+                key={`link-${String(i)}`}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={link.url}
+                aria-label={`Open ${link.url}`}
+                className="absolute flex h-3 w-3 -translate-y-2/3 items-center justify-center rounded-full bg-indigo-600 text-[8px] leading-none text-white opacity-70 hover:opacity-100"
+                style={{ left: link.x1 * scale + 1, top: link.y0 * scale }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                }}
+              >
+                ↗
+              </a>
+            ))}
           </div>
         );
       })}
