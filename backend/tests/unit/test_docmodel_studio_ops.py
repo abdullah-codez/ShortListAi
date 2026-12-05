@@ -120,6 +120,36 @@ CASES: list[tuple[Rule, list[dict[str, Any]], list[dict[str, Any]]]] = [
         [{"op": "edit_runs", "node_id": "s2.e1", "runs": [{"text": "x"}]}],
     ),
     (
+        Rule.LINK_SCHEME,
+        [
+            {
+                "op": "edit_runs",
+                "node_id": "s2.e1.b1",
+                "runs": [{"text": "x", "url": "github.com/a", "underline": True, "color": "navy"}],
+            },
+            {"op": "edit_fields", "node_id": "s2.e1", "fields": {"url": "mailto:a@b.co"}},
+            {"op": "edit_fields", "node_id": "s2.e1", "fields": {"url": ""}},  # clears the link
+        ],
+        [
+            {
+                "op": "edit_runs",
+                "node_id": "s2.e1.b1",
+                "runs": [{"text": "x", "url": "javascript:alert(1)"}],
+            }
+        ],
+    ),
+    (
+        Rule.LINK_SCHEME,
+        [{"op": "insert", "parent_id": "s2.e1", "node": NEW_BULLET}],
+        [
+            {
+                "op": "insert",
+                "parent_id": "s2.e1",
+                "node": {"kind": "bullet", "runs": [{"text": "x", "url": "file:///etc/passwd"}]},
+            }
+        ],
+    ),
+    (
         Rule.ITEMS_KIND,
         [{"op": "edit_fields", "node_id": "s2.e1", "items": ["Go"]}],
         [{"op": "edit_fields", "node_id": "s2.e1.b1", "items": ["Go"]}],

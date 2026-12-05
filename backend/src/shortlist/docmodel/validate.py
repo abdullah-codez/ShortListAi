@@ -10,10 +10,11 @@ There is deliberately no edit op that writes a locked field (invariant 2), and n
 """
 
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from enum import StrEnum
 
 from shortlist.docmodel.kinds import SECTION_TYPES
+from shortlist.docmodel.links import link_problem
 from shortlist.docmodel.models import (
     CHILDREN_ALLOWED,
     ITEM_MAX,
@@ -31,6 +32,7 @@ from shortlist.docmodel.models import (
     NewNode,
     Node,
     ReplaceTexOp,
+    Run,
     SetAdapterOp,
     SetStyleOp,
     StudioOp,
@@ -94,6 +96,7 @@ class Rule(StrEnum):
     CHANGE_NOT_PENDING = "change_not_pending"
     CHANGE_STALE = "change_stale"  # what a reject would restore into no longer exists
     INVALID_RESULT = "invalid_result"  # the op would produce an invalid tree or style
+    LINK_SCHEME = "link_scheme"  # a link the user sets must be http(s), mailto or tel
 
 
 class InvalidOp(ValueError):
@@ -442,6 +445,21 @@ def _not_before_header(target: Node, after_id: str | None) -> None:
     )
 
 
+def _links_ok(runs: Sequence[Run], fields: Mapping[str, str]) -> None:
+    urls = [r.url for r in runs if r.url is not None]
+    if fields.get("url"):  # "" clears the link
+        urls.append(fields["url"])
+    for url in urls:
+        problem = link_problem(url)
+        _require(problem is None, Rule.LINK_SCHEME, problem or "")
+
+
+def _new_links_ok(node: NewNode) -> None:
+    _links_ok(node.runs, node.fields)
+    for child in node.children:
+        _new_links_ok(child)
+
+
 def _new_node_ok(parent: Node, node: NewNode) -> None:
     _require(
         node.kind in CHILDREN_ALLOWED[parent.kind] and node.kind not in ("document", "header"),
@@ -507,6 +525,7 @@ def check_studio_op(version: DocumentVersion, op: StudioOp, *, has_tex_parser: b
     elif isinstance(op, EditFieldsOp):
         node = _node(ix, op.node_id)
         _require(node.id != root_id, Rule.ROOT_FIXED, "the document has no fields")
+        _links_ok([], op.fields)
         if op.items is not None:
             _require(
                 node.kind in ("skills_row", "entry"), Rule.ITEMS_KIND, f"a {node.kind} has no items"
@@ -516,9 +535,11 @@ def check_studio_op(version: DocumentVersion, op: StudioOp, *, has_tex_parser: b
         _require(
             node.kind in ("bullet", "paragraph"), Rule.RUNS_KIND, f"a {node.kind} has no text runs"
         )
+        _links_ok(op.runs, {})
     elif isinstance(op, InsertOp):
         parent = _node(ix, op.parent_id, "parent")
         _new_node_ok(parent, op.node)
+        _new_links_ok(op.node)
         _not_before_header(parent, op.after_id)
         _after_ok(ix, parent, op.after_id)
     elif isinstance(op, DeleteOp):

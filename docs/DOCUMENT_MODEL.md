@@ -41,7 +41,14 @@ class Run(BaseModel):            # inline text run
     text: str
     bold: bool = False
     italic: bool = False
+    underline: bool = False
+    color: PaletteColor | None = None   # None: the document's text colour
     url: str | None = None
+
+PaletteColor = Literal["gray", "navy", "blue", "teal", "green", "maroon", "purple"]
+# Fixed hex values in docmodel/palette.py. A run renders, outermost first:
+# \textbf, \textit, \href, \textcolor{slc<name>}, \uline (ulem, loaded only when used).
+# The colour sits inside the link so it beats hyperref's link colour.
 
 class Node(BaseModel):
     id: str                      # stable, never reused (see IDs)
@@ -66,8 +73,8 @@ class ContentTree(BaseModel):
 | --- | --- | --- | --- |
 | `header` | document | `name` | `name` (the whole header subtree) |
 | `contact` | header | `type` ∈ email, phone, location, link, text; `text`; `url` | all |
-| `section` | document | `title`; `type` ∈ experience, education, projects, skills, summary, certifications, awards, publications, leadership, custom | `title`, `type`, position |
-| `entry` | section | `title`, `org`, `location`, `dates`, `subtitle`, `url`, plus `items` (tech list) | all fields; `items` only via `rewrite_tech` |
+| `section` | document | `title`; `list` (optional, `number`: its own bullets are numbered); `type` ∈ experience, education, projects, skills, summary, certifications, awards, publications, leadership, custom | `title`, `type`, position |
+| `entry` | section | `title`, `org`, `location`, `dates`, `subtitle`, `url`, `list` (optional, `number`: its bullets are numbered; absent means bullets), plus `items` (tech list) | all fields; `items` only via `rewrite_tech` |
 | `bullet` | entry or section | `runs` | none (rewritable) |
 | `paragraph` | section (summary, custom) | `runs` | none (rewritable only in a summary section) |
 | `skills_row` | section (skills) | `label`, plus `items` | `label`; `items` only via `rewrite_skills_row` |
@@ -202,7 +209,7 @@ The user can do everything tailoring can't. Users own their document.
 
 `move` (any node, including sections) · `edit_fields` (including locked fields) · `edit_runs` · `insert` · `delete` · `hide` / `unhide` · `pin` / `unpin` · `set_style` (partial StyleSpec) · `set_adapter` · `replace_tex` (code pane → `parse()`) · `accept_change` / `reject_change` (by `op_id`).
 
-The exact op shapes, the document root and header being fixed, and the drop constraints from `STUDIO.md` are in D-49 and `docmodel/validate.py`. A batch is one new version; if any op fails, nothing is applied.
+A link the user sets (`Run.url`, a contact's or entry's `url`) must be http, https, mailto or tel, or have no scheme; anything else is refused (`link_scheme`), never rendered unlinked in silence. The exact op shapes, the document root and header being fixed, and the drop constraints from `STUDIO.md` are in D-49 and `docmodel/validate.py`. A batch is one new version; if any op fails, nothing is applied.
 
 ## Change tracking
 
