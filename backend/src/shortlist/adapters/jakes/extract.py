@@ -37,6 +37,8 @@ SMALL_TO_CLASS_PT = {9.0: 10.0, 10.0: 10.95, 10.95: 12.0}
 LEFT_TOLERANCE = 1.5  # pt: how far from the text's left edge a heading may start
 RULE_GAP_PT = 8.0  # a heading's rule is within this distance of its baseline
 FULL_WIDTH = 0.9  # a heading rule spans at least this share of the text width
+GRAY_LIGHT = (0.3, 0.75)  # lightness of text read as the Subtitle gray (#666666 is 0.4)
+GRAY_TINT = 0.05  # channels this close to each other: a gray, not a colour
 # The name line's height above its baseline as a share of its size: the template's first line
 # sits that far below the top margin (measured on the canonical sample; calibration refines it).
 NAME_HEIGHT_EM = 0.694
@@ -125,6 +127,25 @@ class _Ctx:
     used: set[int] = field(default_factory=set)
     chars: dict[int, list[Any]] = field(default_factory=dict)  # page -> its glyphs
     header_lines: list[int] = field(default_factory=list)  # contacts on each header line
+    gray_runs: bool = False  # mark gray text as the Subtitle colour (the body text isn't gray)
+
+
+def is_gray(color: tuple[float, ...] | None) -> bool:
+    """A mid gray: neither black nor white, and not a colour."""
+    if not color:
+        return False
+    if len(color) == 1:
+        rgb: tuple[float, ...] = (color[0],) * 3
+    elif len(color) == 3:
+        rgb = color
+    elif len(color) == 4:
+        c, m, y, k = color
+        rgb = ((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k))
+    else:
+        return False
+    if max(rgb) - min(rgb) > GRAY_TINT:
+        return False
+    return GRAY_LIGHT[0] <= sum(rgb) / 3 <= GRAY_LIGHT[1]
 
 
 def _rules(graphics: list[Graphic], page_width: float) -> list[Graphic]:
@@ -528,6 +549,8 @@ def _runs(
                 run["italic"] = True
             if url:
                 run["url"] = url
+            if ctx.gray_runs and is_gray(s.color):
+                run["color"] = "subtitle"
             runs.append(run)
         prev = s
     return runs

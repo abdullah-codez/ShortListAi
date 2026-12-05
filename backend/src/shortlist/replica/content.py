@@ -554,6 +554,12 @@ class _Assembler:
         self.ignored: list[int] = []  # overrides on header lines, which have no role to change
         self.pipes = 0  # `|` separators consumed splitting project cells
         self.header_lines = 0  # lines between the name and the first heading
+        weight = Counter[tuple[float, ...] | None]()
+        for ln in lines:
+            for sp in ln.spans:
+                weight[sp.color] += len(sp.text)
+        body = weight.most_common(1)[0][0] if weight else None
+        self.ctx.gray_runs = not jx.is_gray(body)  # gray body text is the body, not a subtitle
 
     # -- text helpers
 
@@ -566,6 +572,44 @@ class _Assembler:
             return ran
         step = ln.line.baseline - previous.line.baseline
         return ran and 0 < step <= PARAGRAPH_STEP * ln.size
+
+    def split_lists(self, sec: _Section) -> None:
+        """An entry with no bullets whose rows all look the same and have nothing on the right is
+        a list of one-line items (certificates), not one entry's rows: one entry per row. An
+        entry with bullets keeps its rows (a bold title over a bold company is one job)."""
+        out: list[_Entry | dict[str, Any]] = []
+        for node in sec.nodes:
+            if (
+                isinstance(node, _Entry)
+                and not node.children
+                and len(node.rows) > 1
+                and len({_signature(r) for r in node.rows}) == 1
+                and not any(r.right for r in node.rows)
+            ):
+                out += [_Entry(node.id, [row]) for row in node.rows]
+            else:
+                out.append(node)
+        if len(out) == len(sec.nodes):
+            return
+        for k, node in enumerate(x for x in out if isinstance(x, _Entry)):
+            old, node.id = node.id, f"s{sec.n}.e{k + 1}"
+            for child in node.children:  # bullet ids carry their entry's id
+                child["id"] = node.id + child["id"][len(old) :]
+        sec.nodes = out
+
+    def lines_as_paragraphs(self, sec: _Section) -> None:
+        """A custom section that is only one-line rows with nothing on the right (certificates:
+        a bold name, then the issuer) is a list of lines, not of entries: each row becomes a
+        paragraph with its own runs, so every line looks and edits the same."""
+        entries = [x for x in sec.nodes if isinstance(x, _Entry)]
+        if not entries or len(entries) != len(sec.nodes):
+            return
+        if any(e.children or len(e.rows) != 1 or e.rows[0].right for e in entries):
+            return
+        sec.nodes = [
+            {"id": f"s{sec.n}.p{k}", "kind": "paragraph", "runs": self.runs(e.rows[0].line)}
+            for k, e in enumerate(entries, 1)
+        ]
 
     # -- sections
 
@@ -676,6 +720,9 @@ class _Assembler:
                     container().append(bullet)
                     paragraph = None
             previous = ln
+        self.split_lists(sec)
+        if sec.type == "custom":
+            self.lines_as_paragraphs(sec)
         for node in sec.nodes:
             for target in node.children if isinstance(node, _Entry) else [node]:
                 if isinstance(target, dict) and "runs" in target:

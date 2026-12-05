@@ -210,6 +210,38 @@ describe("Outline", () => {
     ]);
   });
 
+  it("adds a line to a section of plain lines", async () => {
+    const lines: Node = {
+      id: "doc",
+      kind: "document",
+      children: [
+        {
+          id: "s5",
+          kind: "section",
+          fields: { title: "Badges", type: "custom" },
+          children: [
+            { id: "s5.p1", kind: "paragraph", runs: [{ text: "Cloud Practitioner", bold: true }] },
+          ],
+        },
+      ],
+    };
+    const send = vi.fn();
+    const user = userEvent.setup();
+    render(<Outline root={lines} selected={null} select={() => undefined} send={send} />);
+    expect(screen.queryByRole("button", { name: "+ Add bullet" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "+ Add line" }));
+    await editorBox("new line");
+    await user.keyboard("Data Basics{Enter}");
+    expect(send).toHaveBeenCalledWith([
+      {
+        op: "insert",
+        parent_id: "s5",
+        after_id: "s5.p1",
+        node: { kind: "paragraph", runs: [{ text: "Data Basics" }] },
+      },
+    ]);
+  });
+
   it("deletes a bullet only after a confirm", async () => {
     const { send, user } = setup();
     await user.click(screen.getAllByRole("button", { name: "Delete" })[0] as HTMLElement);

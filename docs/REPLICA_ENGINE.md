@@ -82,7 +82,8 @@ Rules are evaluated in order. Thresholds live in `replica/tiering.py` and are ca
 3. Lines with confidence below 0.7 are sent **once, in one batch**, to the `extract` model role. The model gets the page PNG plus the numbered line list and returns `{line_id: role}` (prompt `replica_roles`). It never returns text.
 4. Assemble the tree:
    - headings open sections, and the section type comes from a heading-synonym table;
-   - consecutive `entry_row` lines form an entry. Split left/right spans map to fields by pattern (dates → `dates`, a city/state pattern → `location`, otherwise by row position following `style.entry_rows`);
+   - consecutive `entry_row` lines form an entry. Split left/right spans map to fields by pattern (dates → `dates`, a city/state pattern → `location`, otherwise by row position following `style.entry_rows`). An entry with no bullets whose rows all look the same (bold lead, italic) with nothing on the right is a list, one entry per row (an entry with bullets keeps its rows: a bold title over a bold company is one job); in a `custom` section made only of such one-row entries, each row becomes a `paragraph` that keeps its runs (a certificate line: a bold name, then the issuer) (D-82);
+   - a mid-gray span (lightness 0.3–0.75, untinted) gets the run colour `subtitle`, unless the page's dominant text colour is itself gray (D-82);
    - `bullet` plus following `bullet_cont` lines merge into one bullet, keeping bold, italic and link runs;
    - skills rows split into `label: items`.
 5. Links attach to runs and contacts by bbox overlap.
