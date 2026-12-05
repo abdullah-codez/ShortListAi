@@ -4,7 +4,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from shortlist.docmodel import validate
 from shortlist.docmodel.apply import apply_edit_ops, apply_studio_ops
@@ -529,3 +529,32 @@ def test_a_user_bullet_keeps_its_marks() -> None:
         ("Led ", True, None, False),
         ("the launch", False, "teal", True),
     ]
+
+
+def test_the_user_styles_a_heading_and_clears_it() -> None:
+    styled = studio(
+        s(op="edit_fields", node_id="s2", styles={"title": {"color": "subtitle", "bold": False}})
+    )
+    node = index(styled.tree).nodes["s2"]
+    assert node.field_styles["title"].color == "subtitle"
+    assert node.field_styles["title"].bold is False
+    assert node.origin == "user"
+    cleared = studio(s(op="edit_fields", node_id="s2", styles={"title": {}}), base=styled)
+    assert index(cleared.tree).nodes["s2"].field_styles == {}
+
+
+def test_only_text_fields_take_a_style() -> None:
+    with pytest.raises(InvalidOp):  # a section's type isn't text on the page
+        studio(s(op="edit_fields", node_id="s2", styles={"type": {"bold": True}}))
+    with pytest.raises(InvalidOp):  # a bullet's text is runs, styled in place
+        studio(s(op="edit_fields", node_id="s2.e1.b1", styles={"text": {"bold": True}}))
+    with pytest.raises(ValidationError):
+        s(op="edit_fields", node_id="s2", styles={"title": {"color": "red"}})
+
+
+def test_clearing_a_field_drops_its_style() -> None:
+    styled = studio(s(op="edit_fields", node_id="s2.e1", styles={"location": {"italic": True}}))
+    cleared = studio(s(op="edit_fields", node_id="s2.e1", fields={"location": ""}), base=styled)
+    node = index(cleared.tree).nodes["s2.e1"]
+    assert "location" not in node.fields
+    assert "location" not in node.field_styles

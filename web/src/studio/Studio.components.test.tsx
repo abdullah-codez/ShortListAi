@@ -94,6 +94,18 @@ describe("Outline", () => {
     ]);
   });
 
+  it("makes the selected text Subtitle", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByText("Built an API"));
+    await editorBox("text");
+    await user.keyboard("{Control>}a{/Control}");
+    await user.click(screen.getByRole("button", { name: "Subtitle" }));
+    await user.keyboard("{Enter}");
+    expect(send).toHaveBeenCalledWith([
+      { op: "edit_runs", node_id: "s1.e1.b1", runs: [{ text: "Built an API", color: "subtitle" }] },
+    ]);
+  });
+
   it("sends nothing when the text didn't change, or on Escape", async () => {
     const { send, user } = setup();
     await user.click(screen.getByText("Built an API"));
@@ -233,6 +245,77 @@ describe("Outline", () => {
     await user.type(box, "Acme Corp{Enter}");
     expect(send).toHaveBeenCalledWith([
       { op: "edit_fields", node_id: "s1.e1", fields: { org: "Acme Corp" } },
+    ]);
+  });
+
+  it("renames a section heading", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByRole("button", { name: "Edit heading" }));
+    const box = screen.getByRole("textbox", { name: "heading" });
+    await user.clear(box);
+    await user.type(box, "Work{Enter}");
+    expect(send).toHaveBeenCalledWith([
+      { op: "edit_fields", node_id: "s1", fields: { title: "Work" } },
+    ]);
+  });
+
+  it("styles a heading: bold off, Subtitle, a colour, back to the template", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByRole("button", { name: "Edit heading" }));
+    await user.click(screen.getByRole("button", { name: "Bold: as the template" }));
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "s1", styles: { title: { bold: true } } },
+    ]);
+    await user.click(screen.getByRole("button", { name: "Subtitle" }));
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "s1", styles: { title: { color: "subtitle" } } },
+    ]);
+    await user.click(screen.getByRole("button", { name: "Colour navy" }));
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "s1", styles: { title: { color: "navy" } } },
+    ]);
+    // the box keeps focus: the style buttons don't close it
+    expect(screen.getByRole("textbox", { name: "heading" })).toBeTruthy();
+  });
+
+  it("shows a styled field in its style and cycles bold through on, off, template", async () => {
+    const styled: Node = {
+      ...root,
+      children: [
+        {
+          id: "header",
+          kind: "header",
+          fields: { name: "Alex Rivera" },
+          field_styles: { name: { bold: false, color: "subtitle" } },
+          children: [],
+        },
+      ],
+    };
+    const send = vi.fn();
+    const user = userEvent.setup();
+    render(<Outline root={styled} selected={null} select={() => undefined} send={send} />);
+    const name = screen.getByRole("button", { name: "Edit name" });
+    expect(name.style.fontWeight).toBe("400");
+    expect(name.style.color).toBe("rgb(102, 102, 102)");
+    await user.click(name);
+    await user.click(screen.getByRole("button", { name: "Bold: off" }));
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "header", styles: { name: { color: "subtitle" } } },
+    ]);
+  });
+
+  it("styles an entry's dates and a contact", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByText("2020 – 2024"));
+    await user.click(screen.getByRole("button", { name: "Italic: as the template" }));
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "s1.e1", styles: { dates: { italic: true } } },
+    ]);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByText("alex@example.com"));
+    await user.click(screen.getByRole("button", { name: "Underline" }));
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "c1", styles: { text: { underline: true } } },
     ]);
   });
 });

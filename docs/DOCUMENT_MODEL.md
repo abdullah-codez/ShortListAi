@@ -45,7 +45,9 @@ class Run(BaseModel):            # inline text run
     color: PaletteColor | None = None   # None: the document's text colour
     url: str | None = None
 
-PaletteColor = Literal["gray", "navy", "blue", "teal", "green", "maroon", "purple"]
+PaletteColor = Literal["gray", "navy", "blue", "teal", "green", "maroon", "purple", "subtitle"]
+# "subtitle" is the light gray of a Google Docs subtitle (#666666); the studio offers it as a
+# text style, not a swatch.
 # Fixed hex values in docmodel/palette.py. A run renders, outermost first:
 # \textbf, \textit, \href, \textcolor{slc<name>}, \uline (ulem, loaded only when used).
 # The colour sits inside the link so it beats hyperref's link colour.
@@ -62,6 +64,18 @@ class Node(BaseModel):
     pinned: bool = False         # user-set; tailoring must not touch
     origin: Literal["upload", "tailor", "user"] = "upload"
     evidence: list[str] = []     # fact ids cited (tailor-written text only)
+    field_styles: dict[str, FieldStyle] = {}  # user look of a whole text field, below
+
+class FieldStyle(BaseModel):     # how one text field looks, on top of the template
+    bold: bool | None = None     # None: as the template draws it; False: not bold even if it would be
+    italic: bool | None = None
+    underline: bool = False
+    color: PaletteColor | None = None
+# Allowed keys per kind (STYLED_FIELDS): header `name`; contact `text`; section `title`;
+# entry `title`, `org`, `location`, `dates`, `subtitle`; skills_row `label`. A style equal to
+# the default is never stored. Adapters wrap the field's text, innermost first: \uline,
+# \textcolor{slc<name>}, \textit/\textup, \textbf/\textmd. Tailoring never writes it; only
+# the user does (`edit_fields.styles`).
 
 class ContentTree(BaseModel):
     root: Node                   # kind="document"
@@ -207,7 +221,7 @@ Across every op: a pinned node and everything inside it is untouched, and each (
 
 The user can do everything tailoring can't. Users own their document.
 
-`move` (any node, including sections) · `edit_fields` (including locked fields) · `edit_runs` · `insert` · `delete` · `hide` / `unhide` · `pin` / `unpin` · `set_style` (partial StyleSpec) · `set_adapter` · `replace_tex` (code pane → `parse()`) · `accept_change` / `reject_change` (by `op_id`).
+`move` (any node, including sections) · `edit_fields` (including locked fields; `styles` sets or, with a default style, clears a field's `FieldStyle`) · `edit_runs` · `insert` · `delete` · `hide` / `unhide` · `pin` / `unpin` · `set_style` (partial StyleSpec) · `set_adapter` · `replace_tex` (code pane → `parse()`) · `accept_change` / `reject_change` (by `op_id`).
 
 A link the user sets (`Run.url`, a contact's or entry's `url`) must be http, https, mailto or tel, or have no scheme; anything else is refused (`link_scheme`), never rendered unlinked in silence. The exact op shapes, the document root and header being fixed, and the drop constraints from `STUDIO.md` are in D-49 and `docmodel/validate.py`. A batch is one new version; if any op fails, nothing is applied.
 

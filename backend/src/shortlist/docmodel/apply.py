@@ -384,7 +384,13 @@ def _apply_studio(
             fields = {**n.fields, **op.fields}
             fields = {k: v for k, v in fields.items() if v != ""}  # "" clears an optional field
             items = list(op.items) if op.items is not None else n.items
-            return n.model_copy(update={"fields": fields, "items": items, "origin": "user"})
+            styles = {**n.field_styles, **op.styles}
+            cleared = {
+                k for k, v in op.fields.items() if v == ""
+            }  # a cleared field loses its style
+            styles = {k: v for k, v in styles.items() if not v.is_default() and k not in cleared}
+            update = {"fields": fields, "items": items, "field_styles": styles, "origin": "user"}
+            return n.model_copy(update=update)  # the whole tree is validated afterwards
 
         tree = replace(tree, op.node_id, edit)
         changes = _decide_for(changes, {op.node_id}, "accepted")
