@@ -8,7 +8,7 @@ nothing is applied. Change records follow DOCUMENT_MODEL.md → Change tracking,
 
 import difflib
 from collections.abc import Callable, Mapping, Sequence
-from typing import cast
+from typing import Any, cast
 from uuid import UUID
 
 from pydantic import JsonValue, ValidationError
@@ -229,6 +229,31 @@ def apply_edit_ops(
 # --------------------------------------------------------------------------- studio ops
 
 
+_SLOT_LOOK = ("bold", "italic", "smallcaps", "size_pt")
+
+
+def _row_layout(params: Mapping[str, Any]) -> dict[str, Any]:
+    """`adapter_params` reduced to the per-section entry rows, without their styling: the part
+    every adapter reads the same way."""
+    rows = params.get("entry_rows")
+    if not isinstance(rows, dict) or not rows:
+        return {}
+    plain: dict[str, Any] = {}
+    for kind, kept in rows.items():
+        if not isinstance(kept, list):
+            return {}
+        plain[kind] = [
+            {
+                side: {k: v for k, v in slot.items() if k not in _SLOT_LOOK}
+                for side, slot in row.items()
+                if isinstance(slot, dict)
+            }
+            for row in kept
+            if isinstance(row, dict)
+        ]
+    return {"entry_rows": plain}
+
+
 def _build(node: NewNode, new_id: IdFactory) -> Node:
     try:
         return Node(
@@ -425,7 +450,10 @@ def _apply_studio(
         except ValidationError as exc:
             raise InvalidOp(Rule.INVALID_RESULT, exc.errors()[0]["msg"]) from exc
     elif isinstance(op, SetAdapterOp):
-        style = style.model_copy(update={"adapter": op.adapter, "adapter_params": {}})
+        # the generic adapter keeps which fields each section's rows show, not how they look;
+        # Jake's has its own fixed layouts (D-83)
+        kept = _row_layout(style.adapter_params) if op.adapter == "generic" else {}
+        style = style.model_copy(update={"adapter": op.adapter, "adapter_params": kept})
     elif isinstance(op, ReplaceTexOp):
         if parse_tex is None:
             raise InvalidOp(Rule.NO_TEX_PARSER, "replace_tex needs the adapter's parser")

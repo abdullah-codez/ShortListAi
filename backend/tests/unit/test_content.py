@@ -381,3 +381,61 @@ def test_a_bold_title_over_a_bold_company_with_bullets_is_one_entry() -> None:
     assert job.kind == "entry"
     assert set(job.fields.values()) == {"Backend Engineer", "Northwind Labs"}
     assert [c.kind for c in job.children] == ["bullet"]
+
+
+def _right(p: MiniPage, y: float, text: str, *, font: str = "F1", end: float = RIGHT) -> None:
+    """`text` set about flush right, ending near `end` (Helvetica is close to 0.5 em a char)."""
+    p.text(end - len(text) * {"F1": 5.0, "F2": 5.6, "F3": 5.0}[font], y, [text], font=font)
+
+
+def projects_page() -> MiniPage:
+    """Projects in the common two-row layout: title | tech, then description | a short note that
+    wraps ("Internship |" then the company on the next line) or a repo path after an icon gap."""
+    p = MiniPage()
+    p.text(230, 60, ["Casey Brennan"], font=BOLD, size=20)
+    p.text(LEFT, 116, ["PROJECTS"], font=BOLD, size=12).rule(LEFT, RIGHT, 120)
+    p.text(LEFT, 140, ["Paper Planner"], font=BOLD)
+    _right(p, 140, "Python, Flask, Redis, Docker", font=ITALIC)
+    p.text(LEFT, 154, ["A planner that sorts daily tasks."])
+    _right(p, 154, "Internship |", font=BOLD, end=RIGHT + 8)
+    p.text(LEFT, 168, ["Northwind"], font=BOLD)
+    p.text(66, 184, ["-"]).text(80, 184, ["Wrote the scheduler."])
+    p.text(LEFT, 214, ["Tide Tracker"], font=BOLD)
+    _right(p, 214, "Go, SQLite, Redis, Docker", font=ITALIC)
+    # the repo path sits about 2 em after the text: a profile icon filled the gap
+    desc = "A tide table for small harbours that warns owners before the water is low and the tide"
+    p.text(LEFT, 228, [desc + " turns now"])
+    _right(p, 228, "/tide-tracker")
+    p.text(66, 244, ["-"]).text(80, 244, ["Cached the tide data."])
+    return p
+
+
+def test_project_rows_keep_the_tech_the_wrapped_note_and_the_repo_path() -> None:
+    page = projects_page()
+    lines = read_pdf(build([page])).pages[0].lines
+    desc, path = lines[7].spans
+    gap = (path.x0 - desc.x1) / path.size
+    assert 1.5 < gap < 3.0  # narrower than a right column's gap: the icon case
+    result = extract(page)
+    assert result.report.ok, result.report.problems
+    tree = result.tree
+    assert tree is not None
+    first, second = tree.root.children[-1].children  # "Northwind" did not start an entry
+    assert first.items == ["Python", "Flask", "Redis", "Docker"]
+    assert "Internship | Northwind" in first.fields.values()
+    assert [c.kind for c in first.children] == ["bullet"]
+    assert second.items == ["Go", "SQLite", "Redis", "Docker"]
+    assert "/tide-tracker" in second.fields.values()
+    assert all("/tide-tracker" not in v for k, v in second.fields.items() if v != "/tide-tracker")
+
+
+def test_label_lines_under_a_bullet_that_did_not_wrap_are_their_own_bullets() -> None:
+    p = MiniPage()
+    p.text(230, 60, ["Casey Brennan"], font=BOLD, size=20)
+    p.text(LEFT, 116, ["CERTIFICATIONS"], font=BOLD, size=12).rule(LEFT, RIGHT, 120)
+    p.text(64, 140, ["Cloud Basics"], font=BOLD).text(130, 140, ["- Example Academy"])
+    p.text(64, 154, ["Data Skills"], font=BOLD).text(124, 154, ["- Sample Institute"])
+    tree = extract(p).tree
+    assert tree is not None
+    certs = tree.root.children[-1]
+    assert len(certs.children) == 2

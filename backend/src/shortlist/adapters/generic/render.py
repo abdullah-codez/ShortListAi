@@ -31,7 +31,7 @@ from shortlist.adapters.jakes.render import (
     _rgb,
 )
 from shortlist.docmodel.kinds import SectionType
-from shortlist.docmodel.models import ContentTree, DocumentVersion, EntryRow, Slot, StyleSpec
+from shortlist.docmodel.models import ContentTree, DocumentVersion, EntryRow, Node, Slot, StyleSpec
 
 TEMPLATE_DIR = Path(__file__).parent
 TEMPLATE = "template.tex.j2"
@@ -83,6 +83,25 @@ class _GenericRenderer(_Renderer):
 
     def layout(self, section_type: SectionType) -> str:
         return "subheading"
+
+    def subheading(self, node: Node, rows: list[EntryRow]) -> list[str]:
+        """Like Jake's, but a row with nothing in it is left out instead of printing a blank line:
+        the rows that have text go one per `\\resumeEntryHead` / `\\resumeEntryRow{a|b|c}`, which
+        keep each row's own cell styles (D-83). An entry with every row full, or every row
+        empty, is printed as before."""
+        pairs = [
+            (self.slot(node, r.left, project=False), self.slot(node, r.right, project=False))
+            for r in rows[:3]
+        ]
+        full = [bool(left or right) for left, right in pairs]
+        if all(full) or not any(full):
+            return super().subheading(node, rows)
+        lines: list[str] = []
+        for letter, (left, right), shown in zip("abc", pairs, full, strict=False):
+            if shown:
+                macro = "\\resumeEntryHead" if not lines else "\\resumeEntryRow"
+                lines.append(f"    {macro}{{{letter}}}{{{left}}}{{{right}}}")
+        return lines
 
     def url_text(self, url: str) -> str:
         if self.style.links.show_protocol:

@@ -163,7 +163,7 @@ class RenderedTex(BaseModel):
     line_map: dict[str, tuple[int, int]]   # node id -> (first_line, last_line), 1-based
 ```
 
-The **generic adapter** (`adapters/generic/`, D-63) is the Tier B target: single-column layouts that match no known template. It renders through `shortlist-generic.cls` and every StyleSpec field except `bullets.bold_keywords` changes its output. Its body grammar is Jake's, so one parser reads both.
+The **generic adapter** (`adapters/generic/`, D-63) is the Tier B target: single-column layouts that match no known template. It renders through `shortlist-generic.cls` and every StyleSpec field except `bullets.bold_keywords` changes its output. Its body grammar is Jake's, so one parser reads both. One addition: an entry with an empty heading row (a project with no org) prints only the rows that have text, as `esumeEntryHead{a|b|c}{left}{right}` then `esumeEntryRow{..}{..}{..}`, where the letter names the row whose cell styles apply, instead of a blank line (D-83).
 
 ### Rendering contract
 
@@ -221,7 +221,7 @@ Across every op: a pinned node and everything inside it is untouched, and each (
 
 The user can do everything tailoring can't. Users own their document.
 
-`move` (any node, including sections) · `edit_fields` (including locked fields; `styles` sets or, with a default style, clears a field's `FieldStyle`) · `edit_runs` · `insert` · `delete` · `hide` / `unhide` · `pin` / `unpin` · `set_style` (partial StyleSpec) · `set_adapter` · `replace_tex` (code pane → `parse()`) · `accept_change` / `reject_change` (by `op_id`).
+`move` (any node, including sections) · `edit_fields` (including locked fields; `styles` sets or, with a default style, clears a field's `FieldStyle`) · `edit_runs` · `insert` · `delete` · `hide` / `unhide` · `pin` / `unpin` · `set_style` (partial StyleSpec) · `set_adapter` (to the generic adapter it keeps `adapter_params.entry_rows` without their styling; to Jake's, Jake's own layouts) · `replace_tex` (code pane → `parse()`) · `accept_change` / `reject_change` (by `op_id`).
 
 A link the user sets (`Run.url`, a contact's or entry's `url`) must be http, https, mailto or tel, or have no scheme; anything else is refused (`link_scheme`), never rendered unlinked in silence. The exact op shapes, the document root and header being fixed, and the drop constraints from `STUDIO.md` are in D-49 and `docmodel/validate.py`. A batch is one new version; if any op fails, nothing is applied.
 

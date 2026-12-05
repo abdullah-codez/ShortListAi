@@ -8,11 +8,11 @@ no separate project layout. Overrides carry no styling (a validator rejects it).
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
-from shortlist.adapters.jakes.params import EntryLayout
+from shortlist.adapters.jakes.params import EntryLayout, JakesParams
 from shortlist.docmodel.kinds import SectionType
-from shortlist.docmodel.models import EntryRow
+from shortlist.docmodel.models import EntryRow, Slot, StyleSpec
 
 
 class GenericParams(BaseModel):
@@ -39,3 +39,29 @@ class GenericParams(BaseModel):
                             "shows; its styling comes from style.entry_rows"
                         )
         return self
+
+
+def _plain(slot: Slot | None) -> Slot | None:
+    return None if slot is None else Slot(fields=slot.fields, separator=slot.separator)
+
+
+def layout_of(style: StyleSpec) -> dict[str, JsonValue]:
+    """The generic `adapter_params` that keep `style`'s arrangement of content: which fields each
+    section type's entry rows show, and the header's line breaks. A template switch keeps these
+    (the arrangement is the user's content layout) and takes everything about the look from the
+    template. Styling on the rows is dropped: the template's cells style them (D-63, D-83)."""
+    if style.adapter == "jakes":
+        jakes = JakesParams.model_validate(style.adapter_params)
+        rows, header = jakes.entry_rows, []
+    elif style.adapter == "generic":
+        generic = GenericParams.model_validate(style.adapter_params)
+        rows, header = generic.entry_rows, generic.header_lines
+    else:
+        return {}
+    plain = {
+        kind: [EntryRow(left=Slot(fields=r.left.fields, separator=r.left.separator),
+                        right=_plain(r.right)) for r in kept]
+        for kind, kept in rows.items()
+    }  # fmt: skip
+    params = GenericParams(entry_rows=plain, header_lines=header)
+    return params.model_dump(mode="json", exclude_defaults=True)
