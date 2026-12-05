@@ -24,7 +24,11 @@
 \definecolor{slheading}{rgb}{0,0,0}
 \definecolor{slrule}{rgb}{0,0,0}
 \definecolor{sllink}{rgb}{0,0,0}
+\definecolor{slcgray}{rgb}{0.2941,0.3333,0.3882}
+\definecolor{slcmaroon}{rgb}{0.6235,0.0706,0.2235}
 \definecolor{slcnavy}{rgb}{0.1216,0.2275,0.4078}
+\definecolor{slcpurple}{rgb}{0.4275,0.1569,0.851}
+\definecolor{slcsubtitle}{rgb}{0.4,0.4,0.4}
 \definecolor{slcteal}{rgb}{0.0588,0.4627,0.4314}
 \usepackage[normalem]{ulem}
 \newcommand{\resumeNumListStart}{\begin{enumerate}[label=\arabic*.]}
@@ -100,17 +104,17 @@
 
 %@begin:header
 \begin{center}
-    \textbf{\fontsize{24.787bp}{29.8879bp}\selectfont Jake Ryan} \\ \vspace{1pt}
+    \textbf{\fontsize{24.787bp}{29.8879bp}\selectfont \textcolor{slcnavy}{Jake Ryan}} \\ \vspace{1pt}
     \small
     123-456-7890 %@n:c1
-    $|$ \href{mailto:x@x.com}{\underline{jake@su.edu}} %@n:c2
-    $|$ \href{https://linkedin.com/in/...}{\underline{linkedin.com/in/jake}} %@n:c3
+    $|$ \href{mailto:x@x.com}{\underline{\textit{jake@su.edu}}} %@n:c2
+    $|$ \href{https://linkedin.com/in/...}{\underline{\textcolor{slcsubtitle}{linkedin.com/in/jake}}} %@n:c3
     $|$ \href{https://github.com/...}{\underline{github.com/jake}}%@n:c4
 \end{center}
 %@end:header
 
 %@begin:s1
-\section{Education}
+\section{\textcolor{slcmaroon}{\uline{Education}}}
   \resumeSubHeadingListStart
 %@begin:s1.e1
     \resumeSubheading{Southwestern University}{Georgetown, TX}{Bachelor of Arts in Computer Science, Minor in Business}{Aug. 2018 – May 2021}
@@ -125,7 +129,7 @@
 \section{Experience}
   \resumeSubHeadingListStart
 %@begin:s2.e1
-    \resumeSubheading{Undergraduate Research Assistant}{June 2020 – Present}{Texas A\&M University}{College Station, TX}
+    \resumeSubheading{\textmd{\uline{Undergraduate Research Assistant}}}{June 2020 – Present}{\textcolor{slcsubtitle}{Texas A\&M University}}{College Station, TX}
       \resumeNumListStart
         \resumeItem{Built \textbf{a REST API} with \textit{\href{https://fastapi.tiangolo.com}{\underline{FastAPI}}} used by \uline{40 teams} across \textcolor{slcnavy}{campus} (\textbf{\textit{\href{https://example.com/demo}{\underline{\textcolor{slcteal}{demo}}}}})} %@n:s2.e1.b1
         \resumeItem{Developed a full-stack web application using Flask, React, PostgreSQL and Docker to analyze GitHub data} %@n:s2.e1.b2
@@ -133,7 +137,7 @@
       \resumeNumListEnd
 %@end:s2.e1
 %@begin:s2.e2
-    \resumeSubheading{Information Technology Support Specialist}{Sep. 2018 – Present}{Southwestern University}{Georgetown, TX}
+    \resumeSubheading{Information Technology Support Specialist}{\textup{\textcolor{slcgray}{Sep. 2018 – Present}}}{Southwestern University}{Georgetown, TX}
       \resumeItemListStart
         \resumeItem{Communicate with managers to set up campus computers used on campus} %@n:s2.e2.b1
         \resumeItem{Assess and troubleshoot computer problems brought by students, faculty and staff} %@n:s2.e2.b2
@@ -158,7 +162,7 @@
 \section{Projects}
   \resumeSubHeadingListStart
 %@begin:s3.e1
-    \resumeProjectHeading{\textbf{Gitlytics} $|$ \emph{Python, Flask, React, PostgreSQL, Docker}}{June 2020 – Present}
+    \resumeProjectHeading{\textbf{\textcolor{slcteal}{Gitlytics}} $|$ \emph{Python, Flask, React, PostgreSQL, Docker}}{June 2020 – Present}
       \resumeItemListStart
         \resumeItem{Developed a full-stack web application using with Flask serving a REST API with React as the frontend} %@n:s3.e1.b1
         \resumeItem{Implemented GitHub OAuth to get data from user’s repositories} %@n:s3.e1.b2
@@ -182,8 +186,8 @@
 \section{Technical Skills}
  \begin{itemize}[leftmargin=0.15in, label={}]
     \small{\item{
-     \textbf{Languages}{: Java, Python, C/C++, SQL (Postgres), JavaScript, HTML/CSS, R} \\ %@n:s4.r1
-     \textbf{Frameworks}{: React, Node.js, Flask, JUnit, WordPress, Material-UI, FastAPI} \\ %@n:s4.r2
+     \textbf{\textit{\textcolor{slcpurple}{Languages}}}{: Java, Python, C/C++, SQL (Postgres), JavaScript, HTML/CSS, R} \\ %@n:s4.r1
+     \textbf{\textmd{Frameworks}}{: React, Node.js, Flask, JUnit, WordPress, Material-UI, FastAPI} \\ %@n:s4.r2
      \textbf{Developer Tools}{: Git, Docker, TravisCI, Google Cloud Platform, VS Code, Visual Studio, PyCharm, IntelliJ, Eclipse} \\ %@n:s4.r3
      \textbf{Libraries}{: pandas, NumPy, Matplotlib} %@n:s4.r4
     }}

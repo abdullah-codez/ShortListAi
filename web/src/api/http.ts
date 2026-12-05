@@ -5,7 +5,7 @@
  */
 
 import { ApiError, errorFromResponse } from "./client";
-import type { Change, DocumentVersion, LayoutMap, Run, StyleSpec } from "./types.gen";
+import type { Change, DocumentVersion, FieldStyle, LayoutMap, Run, StyleSpec } from "./types.gen";
 
 export const TOKEN_KEY = "shortlist.token";
 
@@ -187,7 +187,13 @@ export const api = {
 /** The studio ops the app sends (types.gen.ts has the full union; these are the ones it uses). */
 export type StudioOp =
   | { op: "move"; node_id: string; parent_id: string; after_id: string | null }
-  | { op: "edit_fields"; node_id: string; fields?: Record<string, string>; items?: string[] }
+  | {
+      op: "edit_fields";
+      node_id: string;
+      fields?: Record<string, string>;
+      items?: string[];
+      styles?: Record<string, FieldStyle>;
+    }
   | { op: "edit_runs"; node_id: string; runs: Run[] }
   | {
       op: "insert";

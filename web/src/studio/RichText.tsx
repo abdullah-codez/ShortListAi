@@ -13,6 +13,7 @@ import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import type { Run } from "../api/types.gen";
 import {
   PALETTE,
+  SWATCH_COLORS,
   colorName,
   docToRuns,
   linkProblem,
@@ -182,7 +183,7 @@ export function RunEditor({
   );
 }
 
-const SWATCHES = Object.keys(PALETTE) as PaletteColor[];
+const SWATCHES: readonly PaletteColor[] = SWATCH_COLORS;
 
 function Toolbar({
   editor,
@@ -269,6 +270,21 @@ function Toolbar({
         "",
         state.empty && !state.link,
       )}
+      <button
+        type="button"
+        aria-label="Subtitle"
+        aria-pressed={state.color === "subtitle"}
+        title="Subtitle: light gray"
+        className={`h-6 rounded px-1 text-xs ${state.color === "subtitle" ? "bg-indigo-100 text-indigo-800" : "text-[#666666] hover:bg-slate-100"}`}
+        onMouseDown={keep}
+        onClick={() =>
+          state.color === "subtitle"
+            ? editor.chain().focus().unsetColor().run()
+            : editor.chain().focus().setColor(PALETTE.subtitle).run()
+        }
+      >
+        Subtitle
+      </button>
       <span className="mx-1 h-4 w-px bg-slate-200" />
       <button
         type="button"

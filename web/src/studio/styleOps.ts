@@ -19,7 +19,7 @@ export function linkStyleOp(next: LinkStyle, style: StyleSpec): StudioOp {
 /** Black plus the run palette: the colours the style panel offers for headings and body text. */
 export const STYLE_COLORS: readonly (readonly [string, string])[] = [
   ["black", "#000000"],
-  ...Object.entries(PALETTE),
+  ...Object.entries(PALETTE).filter(([name]) => name !== "subtitle"),
 ];
 
 /** A heading colour also colours its rule, so the two never clash. */

@@ -25,7 +25,14 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from shortlist.docmodel.ids import new_node_id
 from shortlist.docmodel.kinds import SectionType
-from shortlist.docmodel.models import ContentTree, DocumentVersion, EntryRow, Node, StyleSpec
+from shortlist.docmodel.models import (
+    ContentTree,
+    DocumentVersion,
+    EntryRow,
+    FieldStyle,
+    Node,
+    StyleSpec,
+)
 from shortlist.docmodel.palette import PALETTE
 
 _MARKER = re.compile(r"%@(n|begin|end):([A-Za-z0-9_.\-]+)\s*$")
@@ -230,12 +237,6 @@ def _has_hidden(node: Node) -> bool:
     return any(c.hidden or _has_hidden(c) for c in node.children)
 
 
-def _name_tex(version: DocumentVersion, header: Node) -> str:
-    from shortlist.adapters.escape import escape_latex
-
-    return escape_latex(header.fields["name"])
-
-
 def _target_url(target: str) -> str:
     for tex, plain in (("\\%", "%"), ("\\#", "#"), ("\\&", "&"), ("\\_", "_")):
         target = target.replace(tex, plain)
@@ -418,9 +419,10 @@ class _Parser:
             inner = _unwrap(text, "\\small")
             data["runs"] = parse_runs(_unwrap(inner, "\\item"))
         elif base.kind == "skills_row":
-            data.update(self.skills_row(text.removesuffix("\\\\").rstrip()))
+            data.update(self.skills_row(text.removesuffix("\\\\").rstrip(), base))
         elif base.kind == "contact":
-            data["fields"] = self.contact(text, base)
+            data["fields"], style = self.contact(text, base)
+            data["field_styles"] = _restyled(base, "text", style)
         elif base.kind == "entry":
             assert section is not None
             data.update(self.entry(region, base, section))
@@ -434,18 +436,27 @@ class _Parser:
 
     # -- one-line kinds
 
-    def skills_row(self, text: str) -> dict[str, Any]:
+    def skills_row(self, text: str, base: Node) -> dict[str, Any]:
         spec = self.base.style.skills
         sep = _sep(spec.separator)
         label = ""
-        if text.startswith("\\textbf{"):
-            label_tex, i = _group(text, len("\\textbf"))
-            label = unescape(label_tex)
-        elif not text.startswith("{"):
-            i = text.index("{") if "{" in text else len(text)
-            label = unescape(text[:i])
-        else:
+        style: dict[str, Any] = {}
+        if text.startswith("{"):
             i = 0
+        else:
+            if text.startswith("\\"):  # a wrapped label: \textbf{..}, \textcolor{slcX}{..}, ..
+                m = _COLOR_OPEN.match(text) or re.match(r"\\[A-Za-z]+(?=\{)", text)
+                if m is None:  # an escaped character (\$, \&, ..) starts a bare label
+                    i = text.index("{") if "{" in text else len(text)
+                else:
+                    _, i = _group(text, m.end())
+            else:
+                i = text.index("{") if "{" in text else len(text)
+            label_tex = text[:i]
+            if spec.label_bold and _wraps(label_tex, "\\textbf"):
+                label_tex = _unwrap(label_tex, "\\textbf")
+            label_tex, style = _peel(label_tex)
+            label = unescape(label_tex)
         body, j = _group(text, i)
         if j != len(text):
             raise _NoMatch("trailing text")
@@ -456,9 +467,10 @@ class _Parser:
             body = body[len(suffix) :]
         items = [unescape(t) for t in body.split(sep)] if body else []
         out: dict[str, Any] = {"items": items, "fields": {"label": label} if label else {}}
+        out["field_styles"] = _restyled(base, "label", style)
         return out
 
-    def contact(self, text: str, base: Node) -> dict[str, Any]:
+    def contact(self, text: str, base: Node) -> tuple[dict[str, Any], dict[str, Any]]:
         lead = _sep(self.base.style.header.contact_separator).lstrip()
         for prefix in ("\\\\ ", lead):
             if prefix and text.startswith(prefix):
@@ -469,13 +481,26 @@ class _Parser:
         link = _link(text)
         if link:
             target, display = link
+            display, style = _peel(display)
+            style = self._link_underline(base, "text", style)
             fields["text"] = unescape(display)
             if target != self._auto_target(fields):
                 fields["url"] = _checked_target(target)
         else:
+            text, style = _peel(text)
             fields["text"] = unescape(text)
             fields.pop("url", None)
-        return fields
+        return fields, style
+
+    def _link_underline(self, base: Node, key: str, style: dict[str, Any]) -> dict[str, Any]:
+        """A linked field under the underline link style shows no `\\uline` of its own (the link
+        underlines it), so its own underline is whatever the base says."""
+        if self.base.style.links.style != "underline":
+            return style
+        out = {k: v for k, v in style.items() if k != "underline"}
+        if base.field_styles.get(key, FieldStyle()).underline:
+            out["underline"] = True
+        return out
 
     def _auto_target(self, fields: dict[str, str]) -> str | None:
         plain = {k: v for k, v in fields.items() if k != "url"}
@@ -498,14 +523,18 @@ class _Parser:
         if end != len(heading):
             raise _NoMatch("heading")
         fields = dict(base.fields)
-        if title_tex != self.renderer.heading_text(base.fields["title"]):
+        styles = _restyled(base, "", {})
+        if title_tex != self.renderer.section_title(base):
+            title_tex, style = _peel(title_tex)
             fields["title"] = unescape(title_tex)
+            styles = _restyled(base, "title", style)
         skeleton = self.skeleton(base.id) - {heading}
         kids = self.children(region.items[1:], skeleton, base, base)
-        return {"fields": fields, "children": kids}
+        return {"fields": fields, "children": kids, "field_styles": styles}
 
     def header(self, region: _Region, base: Node) -> dict[str, Any]:
         fields = dict(base.fields)
+        styles = _restyled(base, "", {})
         expected = self.expected.get(base.id, [])
         name_line = next((line for line in expected if "\\selectfont" in line), "")
         names = [it for it in region.items if isinstance(it, tuple) and "\\selectfont" in it[1]]
@@ -513,7 +542,9 @@ class _Parser:
             raise _NoMatch("name line")
         user_name = names[0][1]
         if user_name != name_line:
-            prefix = name_line[: name_line.find(_name_tex(self.base, base))]
+            # everything up to the name itself: the name's own wrappers may change
+            opening = re.search(r"\\selectfont (?:\\scshape )?", name_line)
+            prefix = name_line[: opening.end()] if opening else name_line
             if not user_name.startswith(prefix):
                 raise TexParseError(
                     "only the name itself can change here; set its look in the style panel",
@@ -525,11 +556,13 @@ class _Parser:
             name = m.group(1).removesuffix(" \\\\ \\vspace{1pt}").rstrip()
             if not name.endswith("}"):
                 raise _NoMatch("name group")
-            fields["name"] = unescape(name[:-1])
+            name_tex, style = _peel(name[:-1])
+            fields["name"] = unescape(name_tex)
+            styles = _restyled(base, "name", style)
         skeleton = self.skeleton(base.id) - {name_line.strip()}
         rest = [it for it in region.items if it is not names[0]]
         kids = self.children(rest, skeleton, base, None)
-        return {"fields": fields, "children": kids}
+        return {"fields": fields, "children": kids, "field_styles": styles}
 
     def entry(self, region: _Region, base: Node, section: Node) -> dict[str, Any]:
         section_type = cast(SectionType, section.fields["type"])
@@ -540,15 +573,16 @@ class _Parser:
         heading_lines = [line for line in expected[1:] if _is_heading_row(line)]
         fields = dict(base.fields)
         items = base.items
+        styles = _restyled(base, "", {})
         user_heads = [it for it in region.items if isinstance(it, tuple) and _is_heading_row(it[1])]
         if [h[1] for h in user_heads] != heading_lines:
             if len(user_heads) != len(heading_lines):
                 raise _NoMatch("entry rows")
-            fields, items = self.entry_rows(user_heads, base, rows, layout)
+            fields, items, styles = self.entry_rows(user_heads, base, rows, layout)
         skeleton = self.skeleton(base.id) - {line.strip() for line in heading_lines}
         rest = [it for it in region.items if not (isinstance(it, tuple) and it in user_heads)]
         kids = self.children(rest, skeleton, base, section)
-        out: dict[str, Any] = {"fields": fields, "children": kids}
+        out: dict[str, Any] = {"fields": fields, "children": kids, "field_styles": styles}
         if items:
             out["items"] = items
         else:
@@ -557,9 +591,10 @@ class _Parser:
 
     def entry_rows(
         self, heads: list[tuple[int, str]], base: Node, rows: list[EntryRow], layout: str
-    ) -> tuple[dict[str, str], list[str]]:
+    ) -> tuple[dict[str, str], list[str], dict[str, Any]]:
         fields = {k: v for k, v in base.fields.items()}
         items = list(base.items)
+        styles = _restyled(base, "", {})
         first = heads[0][1].strip()
         if first.startswith("\\resumeProjectHeading"):
             left, i = _group(first, len("\\resumeProjectHeading"))
@@ -599,12 +634,19 @@ class _Parser:
                     fields[name] = values[name]
                 else:
                     fields.pop(name, None)
+                if name != "items":
+                    styles.pop(name, None)
+                    found = values.get("_styles", {}).get(name, {})
+                    if values.get("_linked") == name:
+                        found = self._link_underline(base, name, found)
+                    if found:
+                        styles[name] = _restyled(base, name, found)[name]
             if "url" in values:
                 if values["url"] is None:
                     fields.pop("url", None)  # the user removed the title's link
                 else:
                     fields["url"] = values["url"]
-        return fields, items
+        return fields, items, styles
 
     def slot(self, slot: Any, tex: str, project: bool) -> dict[str, Any]:
         sep = _sep(slot.separator)
@@ -631,6 +673,10 @@ class _Parser:
                 out["url"] = _checked_target(link[0]) if link else None
                 if link:
                     part = link[1]
+                    out["_linked"] = name
+            part, style = _peel(part)
+            if style:
+                out.setdefault("_styles", {})[name] = style
             out[name] = unescape(part)
         return out
 
@@ -640,6 +686,50 @@ _HEADING_ROWS = ("\\resumeSubheading", "\\resumeProjectHeading", "\\resumeSubSub
 
 def _is_heading_row(line: str) -> bool:
     return line.strip().startswith(_HEADING_ROWS)
+
+
+def _wraps(text: str, command: str) -> bool:
+    if not text.startswith(command + "{"):
+        return False
+    _, end = _group(text, len(command))
+    return end == len(text)
+
+
+_COLOR_OPEN = re.compile(r"\\textcolor\{slc([a-z]+)\}")
+
+
+def _peel(tex: str) -> tuple[str, dict[str, Any]]:
+    """A field's text and its FieldStyle, undoing `_Renderer.styled` (outermost first): bold or
+    medium, italic or upright, colour, underline. Only wrappers around the whole text count."""
+    style: dict[str, Any] = {}
+    for key, on, off in (("bold", "\\textbf", "\\textmd"), ("italic", "\\textit", "\\textup")):
+        for command, value in ((on, True), (off, False)):
+            if _wraps(tex, command):
+                style[key] = value
+                tex = _unwrap(tex, command)
+                break
+    m = _COLOR_OPEN.match(tex)
+    if m and m.group(1) in PALETTE:
+        inner, end = _group(tex, m.end())
+        if end == len(tex):
+            style["color"] = m.group(1)
+            tex = inner
+    if _wraps(tex, "\\uline"):
+        style["underline"] = True
+        tex = _unwrap(tex, "\\uline")
+    return tex, style
+
+
+def _restyled(base: Node, key: str, style: dict[str, Any]) -> dict[str, Any]:
+    """The node's field styles with `key` set to what the code says (none: cleared)."""
+
+    def dump(st: FieldStyle) -> dict[str, Any]:
+        return st.model_dump(mode="json", exclude_none=True)
+
+    styles = {k: dump(v) for k, v in base.field_styles.items() if k != key}
+    if style:
+        styles[key] = dump(FieldStyle.model_validate(style))
+    return styles
 
 
 def _unwrap(text: str, command: str) -> str:

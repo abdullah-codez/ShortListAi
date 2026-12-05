@@ -55,6 +55,14 @@ CHILDREN_ALLOWED: dict[str, frozenset[str]] = {
     "raw": frozenset(),
 }
 TEXT_KINDS = frozenset({"bullet", "paragraph"})  # kinds that carry `runs`
+# The text fields a user may style as a whole (FieldStyle; DOCUMENT_MODEL.md → Content tree).
+STYLED_FIELDS: dict[str, frozenset[str]] = {
+    "header": frozenset({"name"}),
+    "contact": frozenset({"text"}),
+    "section": frozenset({"title"}),
+    "entry": frozenset({"title", "org", "location", "dates", "subtitle"}),
+    "skills_row": frozenset({"label"}),
+}
 ITEM_KINDS = frozenset({"skills_row", "entry"})  # kinds that carry `items`
 CONTACT_TYPES = frozenset({"email", "phone", "location", "link", "text"})
 PARAGRAPH_SECTIONS = frozenset({"summary", "custom"})  # DOCUMENT_MODEL.md: paragraph parents
@@ -129,6 +137,21 @@ class Run(BaseModel):
         return self
 
 
+class FieldStyle(BaseModel):
+    """How one text field looks on top of the template. `None` keeps the template's look; `False`
+    turns off a bold or italic the template would add."""
+
+    model_config = _MODEL
+
+    bold: bool | None = None
+    italic: bool | None = None
+    underline: bool = False
+    color: PaletteColor | None = None
+
+    def is_default(self) -> bool:
+        return self == FieldStyle()
+
+
 class Node(BaseModel):
     model_config = _MODEL
 
@@ -143,6 +166,7 @@ class Node(BaseModel):
     pinned: bool = False
     origin: Literal["upload", "tailor", "user"] = "upload"
     evidence: list[str] = []
+    field_styles: dict[str, FieldStyle] = {}  # the user's look per text field (STYLED_FIELDS)
 
     @model_validator(mode="after")
     def _per_kind(self) -> "Node":
@@ -161,6 +185,10 @@ class Node(BaseModel):
             raise ValueError(f"{self.kind} {self.id}: only bullets and paragraphs have runs")
         if self.items and self.kind not in ITEM_KINDS:
             raise ValueError(f"{self.kind} {self.id}: only skills rows and entries have items")
+        if bad_styles := set(self.field_styles) - STYLED_FIELDS.get(self.kind, frozenset()):
+            raise ValueError(f"{self.kind} {self.id}: can't style fields {sorted(bad_styles)}")
+        if any(st.is_default() for st in self.field_styles.values()):
+            raise ValueError(f"{self.kind} {self.id}: a default field style isn't stored")
         if (self.latex is not None) != (self.kind == "raw"):
             raise ValueError(
                 f"{self.kind} {self.id}: latex is required on raw nodes and only there"
@@ -465,6 +493,7 @@ class EditFieldsOp(BaseModel):
     node_id: str
     fields: dict[str, str] = {}
     items: list[str] | None = None
+    styles: dict[str, FieldStyle] = {}  # a default style clears that field's style
 
 
 class EditRunsOp(BaseModel):
