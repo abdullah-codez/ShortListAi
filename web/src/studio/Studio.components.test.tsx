@@ -182,11 +182,11 @@ describe("Outline", () => {
   it("adds a bullet only once it has text, after the last bullet", async () => {
     const { send, user } = setup();
     await user.click(screen.getByRole("button", { name: "+ Add bullet" }));
-    await screen.findByRole("textbox", { name: "new bullet" });
+    await editorBox("new bullet");
     await user.keyboard("{Enter}"); // empty: nothing is sent
     expect(send).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "+ Add bullet" }));
-    await screen.findByRole("textbox", { name: "new bullet" });
+    await editorBox("new bullet");
     await user.keyboard("Led the launch{Enter}");
     expect(send).toHaveBeenCalledWith([
       {
