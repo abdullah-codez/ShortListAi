@@ -6,6 +6,8 @@ import type { StudioOp } from "../api/http";
 import type { FieldStyle, Node } from "../api/types.gen";
 import { FieldStyleBar } from "./FieldStyleBar";
 import { fieldCss } from "./fieldStyle";
+import { NewEntryForm, NewSectionForm } from "./Builders";
+import { ENTRY_FIELDS, fieldName, mergeUp } from "./entryFields";
 import { autoTarget } from "./links";
 import { RichText, RunEditor } from "./RichText";
 import { linkProblem } from "./runs";
@@ -19,19 +21,87 @@ interface Ctx {
 
 /** The document as an outline: drag to reorder, click text to edit, eye to hide or show. */
 export function Outline({ root, ...ctx }: { root: Node } & Ctx) {
+  const sections = (root.children ?? []).filter((n) => n.kind === "section");
+  const [adding, setAdding] = useState(false);
   return (
     <div className="text-sm">
       {root.children?.map((top) =>
         top.kind === "header" ? <HeaderBlock key={top.id} node={top} {...ctx} /> : null,
       )}
-      <Sortable
-        parent={root}
-        nodes={(root.children ?? []).filter((n) => n.kind === "section")}
-        send={ctx.send}
-      >
+      <Sortable parent={root} nodes={sections} send={ctx.send}>
         {(node) => <Section node={node} {...ctx} />}
       </Sortable>
+      {adding ? (
+        <NewSectionForm
+          onCancel={() => {
+            setAdding(false);
+          }}
+          onCreate={(node) => {
+            setAdding(false);
+            const after = sections.at(-1)?.id ?? root.children?.at(-1)?.id ?? null;
+            ctx.send([{ op: "insert", parent_id: root.id, after_id: after, node }]);
+          }}
+        />
+      ) : (
+        <button
+          className="mt-1 text-xs text-indigo-700 hover:underline"
+          onClick={() => {
+            setAdding(true);
+          }}
+        >
+          + Add section
+        </button>
+      )}
     </div>
+  );
+}
+
+/** A ✕ that asks before it deletes (Undo brings the node back; hide keeps it). */
+function DeleteButton({
+  node,
+  what,
+  send,
+}: {
+  node: Node;
+  what: string;
+  send: (ops: StudioOp[]) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  if (!confirming) {
+    return (
+      <button
+        aria-label={`Delete ${what}`}
+        title={`Delete this ${what} (Undo brings it back; hide keeps it)`}
+        className="px-1 text-slate-400 hover:text-rose-600"
+        onClick={() => {
+          setConfirming(true);
+        }}
+      >
+        ✕
+      </button>
+    );
+  }
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-xs">
+      Delete?
+      <button
+        className="rounded bg-rose-600 px-1.5 text-white"
+        onClick={() => {
+          setConfirming(false);
+          send([{ op: "delete", node_id: node.id }]);
+        }}
+      >
+        Yes
+      </button>
+      <button
+        className="rounded px-1.5 text-slate-600 hover:bg-slate-100"
+        onClick={() => {
+          setConfirming(false);
+        }}
+      >
+        No
+      </button>
+    </span>
   );
 }
 
@@ -129,6 +199,9 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
   );
   const direct = entries.filter((c) => c.kind === "bullet");
   const lines = entries.filter((c) => c.kind === "paragraph");
+  const items = entries.filter((c) => c.kind === "entry");
+  const [addingEntry, setAddingEntry] = useState(false);
+  const takesEntries = node.fields?.type !== "skills" && (items.length > 0 || entries.length === 0);
   return (
     <section
       className={`mb-3 rounded-md border p-2 ${ctx.selected === node.id ? "border-indigo-500" : "border-slate-200"}`}
@@ -152,13 +225,14 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
         </h3>
         <div className="flex items-center">
           {direct.length > 0 && <ListToggle node={node} send={ctx.send} />}
+          <DeleteButton node={node} what="section" send={ctx.send} />
           <Eye node={node} send={ctx.send} />
         </div>
       </div>
       <Sortable parent={node} nodes={entries} send={ctx.send}>
         {(child) =>
           child.kind === "entry" ? (
-            <Entry node={child} {...ctx} />
+            <Entry node={child} above={entryAbove(entries, child)} {...ctx} />
           ) : child.kind === "skills_row" ? (
             <SkillsRow node={child} {...ctx} />
           ) : (
@@ -177,13 +251,44 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
           kind="paragraph"
         />
       )}
+      {takesEntries &&
+        (addingEntry ? (
+          <NewEntryForm
+            onCancel={() => {
+              setAddingEntry(false);
+            }}
+            onCreate={(entry) => {
+              setAddingEntry(false);
+              const after = items.at(-1)?.id ?? entries.at(-1)?.id ?? null;
+              ctx.send([{ op: "insert", parent_id: node.id, after_id: after, node: entry }]);
+            }}
+          />
+        ) : (
+          <button
+            className="ml-6 mt-0.5 block text-xs text-indigo-700 hover:underline"
+            onClick={() => {
+              setAddingEntry(true);
+            }}
+          >
+            + Add entry
+          </button>
+        ))}
     </section>
   );
 }
 
-function Entry({ node, ...ctx }: { node: Node } & Ctx) {
+/** The entry right above `child` among a section's children, if the one above is an entry. */
+function entryAbove(siblings: Node[], child: Node): Node | null {
+  const k = siblings.findIndex((c) => c.id === child.id);
+  const above = k > 0 ? siblings[k - 1] : undefined;
+  return above?.kind === "entry" ? above : null;
+}
+
+function Entry({ node, above, ...ctx }: { node: Node; above: Node | null } & Ctx) {
   const fields = node.fields ?? {};
   const bullets = (node.children ?? []).filter((c) => c.kind === "bullet");
+  const missing = ENTRY_FIELDS.filter(([key]) => fields[key] === undefined);
+  const [adding, setAdding] = useState<string | null>(null);
   return (
     <div className={`mb-2 rounded p-1 ${ctx.selected === node.id ? "bg-indigo-50" : ""}`}>
       <div className="flex items-start justify-between gap-2">
@@ -193,23 +298,64 @@ function Entry({ node, ...ctx }: { node: Node } & Ctx) {
             ctx.select(node.id);
           }}
         >
-          {(["title", "org", "dates", "location", "subtitle"] as const).map((key) =>
-            fields[key] === undefined ? null : (
+          {ENTRY_FIELDS.map(([key]) =>
+            fields[key] === undefined && adding !== key ? null : (
               <FieldEditor
                 key={key}
                 label={key}
-                value={fields[key]}
+                value={fields[key] ?? ""}
+                open={adding === key}
+                allowEmpty
+                empty={`(${fieldName(key)}: empty removes it)`}
+                small={key === "url"}
+                {...(key === "url" ? { check: linkProblem } : {})}
                 onSave={(value) => {
                   ctx.send([{ op: "edit_fields", node_id: node.id, fields: { [key]: value } }]);
                 }}
+                onClose={() => {
+                  setAdding(null);
+                }}
                 strong={key === "title"}
-                {...styleOf(node, key, ctx.send)}
+                {...(key === "url" ? {} : styleOf(node, key, ctx.send))}
               />
             ),
+          )}
+          {missing.length > 0 && adding === null && (
+            <select
+              aria-label="Add a field"
+              className="mt-0.5 rounded text-xs text-indigo-700"
+              value=""
+              onClick={(e) => {
+                e.stopPropagation();
+              }}
+              onChange={(e) => {
+                setAdding(e.target.value);
+              }}
+            >
+              <option value="">+ field</option>
+              {missing.map(([key, name]) => (
+                <option key={key} value={key}>
+                  {name}
+                </option>
+              ))}
+            </select>
           )}
         </div>
         <div className="flex items-center">
           {bullets.length > 0 && <ListToggle node={node} send={ctx.send} />}
+          {above !== null && (
+            <button
+              aria-label="Merge into the entry above"
+              title="Merge into the entry above (its bullets move up; its text joins the same fields)"
+              className="px-1 text-xs text-slate-500 hover:text-indigo-700"
+              onClick={() => {
+                ctx.send(mergeUp(node, above));
+              }}
+            >
+              ⤒
+            </button>
+          )}
+          <DeleteButton node={node} what="entry" send={ctx.send} />
           <Eye node={node} send={ctx.send} />
         </div>
       </div>
@@ -223,7 +369,6 @@ function Entry({ node, ...ctx }: { node: Node } & Ctx) {
 
 function TextLine({ node, selected, select, send }: { node: Node } & Ctx) {
   const hidden = node.hidden === true;
-  const [confirming, setConfirming] = useState(false);
   return (
     <div
       className={`flex items-start gap-1 rounded p-0.5 ${selected === node.id ? "bg-indigo-50" : ""}`}
@@ -244,39 +389,7 @@ function TextLine({ node, selected, select, send }: { node: Node } & Ctx) {
           }}
         />
       </div>
-      {confirming ? (
-        <span className="flex shrink-0 items-center gap-1 text-xs">
-          Delete?
-          <button
-            className="rounded bg-rose-600 px-1.5 text-white"
-            onClick={() => {
-              setConfirming(false);
-              send([{ op: "delete", node_id: node.id }]);
-            }}
-          >
-            Yes
-          </button>
-          <button
-            className="rounded px-1.5 text-slate-600 hover:bg-slate-100"
-            onClick={() => {
-              setConfirming(false);
-            }}
-          >
-            No
-          </button>
-        </span>
-      ) : (
-        <button
-          aria-label="Delete"
-          title="Delete (Undo brings it back; hide keeps it)"
-          className="px-1 text-slate-400 hover:text-rose-600"
-          onClick={() => {
-            setConfirming(true);
-          }}
-        >
-          ✕
-        </button>
-      )}
+      <DeleteButton node={node} what={node.kind === "bullet" ? "bullet" : "line"} send={send} />
       <Eye node={node} send={send} />
     </div>
   );
@@ -448,6 +561,8 @@ function FieldEditor({
   check,
   fieldStyle,
   onStyle,
+  open = false,
+  onClose,
 }: {
   label: string;
   value: string;
@@ -460,8 +575,10 @@ function FieldEditor({
   check?: (value: string) => string | null;
   fieldStyle?: FieldStyle | undefined;
   onStyle?: (style: FieldStyle) => void;
+  open?: boolean;
+  onClose?: () => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(open ? value : null);
   if (draft === null) {
     return (
       <button
@@ -484,6 +601,7 @@ function FieldEditor({
       onSave(allowEmpty ? trimmed : draft);
     }
     setDraft(null);
+    onClose?.();
   };
   return (
     <div>

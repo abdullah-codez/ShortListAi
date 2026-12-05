@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Change, Node } from "../api/types.gen";
+import type { Change, Node, StyleSpec } from "../api/types.gen";
 import { Outline } from "./Outline";
-import { ChangesPanel, GapPanel } from "./Panels";
+import { ChangesPanel, GapPanel, StylePanel } from "./Panels";
 
 afterEach(cleanup);
 
@@ -244,12 +244,83 @@ describe("Outline", () => {
 
   it("deletes a bullet only after a confirm", async () => {
     const { send, user } = setup();
-    await user.click(screen.getAllByRole("button", { name: "Delete" })[0] as HTMLElement);
+    await user.click(screen.getAllByRole("button", { name: "Delete bullet" })[0] as HTMLElement);
     await user.click(screen.getByRole("button", { name: "No" }));
     expect(send).not.toHaveBeenCalled();
-    await user.click(screen.getAllByRole("button", { name: "Delete" })[0] as HTMLElement);
+    await user.click(screen.getAllByRole("button", { name: "Delete bullet" })[0] as HTMLElement);
     await user.click(screen.getByRole("button", { name: "Yes" }));
     expect(send).toHaveBeenCalledWith([{ op: "delete", node_id: "s1.e1.b1" }]);
+  });
+
+  it("adds a field to an entry and removes one by emptying it", async () => {
+    const { send, user } = setup();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add a field" }), "location");
+    const box = screen.getByRole("textbox", { name: "location" });
+    await user.type(box, "Austin, TX{Enter}");
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "s1.e1", fields: { location: "Austin, TX" } },
+    ]);
+    await user.click(screen.getByText("Acme"));
+    await user.clear(screen.getByRole("textbox", { name: "org" }));
+    await user.keyboard("{Enter}");
+    expect(send).toHaveBeenLastCalledWith([
+      { op: "edit_fields", node_id: "s1.e1", fields: { org: "" } },
+    ]);
+  });
+
+  it("deletes an entry and a section only after a confirm", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByRole("button", { name: "Delete entry" }));
+    await user.click(screen.getByRole("button", { name: "Yes" }));
+    expect(send).toHaveBeenLastCalledWith([{ op: "delete", node_id: "s1.e1" }]);
+    await user.click(screen.getByRole("button", { name: "Delete section" }));
+    await user.click(screen.getByRole("button", { name: "No" }));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds an entry with the parts the user turns on", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByRole("button", { name: "+ Add entry" }));
+    const add = screen.getByRole("button", { name: "Add entry" });
+    expect(add).toHaveProperty("disabled", true); // nothing typed: nothing to add
+    await user.click(screen.getByRole("button", { name: "+ Dates" }));
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "Volunteer Tutor");
+    await user.type(screen.getByRole("textbox", { name: "Dates" }), "2019");
+    await user.type(screen.getByRole("textbox", { name: "First bullet" }), "Taught algebra");
+    await user.click(add);
+    expect(send).toHaveBeenCalledWith([
+      {
+        op: "insert",
+        parent_id: "s1",
+        after_id: "s1.e1",
+        node: {
+          kind: "entry",
+          fields: { title: "Volunteer Tutor", dates: "2019" },
+          children: [{ kind: "bullet", runs: [{ text: "Taught algebra" }] }],
+        },
+      },
+    ]);
+  });
+
+  it("adds a section of plain lines after the last section", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByRole("button", { name: "+ Add section" }));
+    await user.type(screen.getByRole("textbox", { name: "Section heading" }), "Interests");
+    await user.click(screen.getByRole("radio", { name: "Plain lines" }));
+    await user.type(screen.getByRole("textbox", { name: "First line" }), "Chess, hiking");
+    await user.click(screen.getByRole("button", { name: "Add section" }));
+    expect(send).toHaveBeenCalledWith([
+      {
+        op: "insert",
+        parent_id: "doc",
+        after_id: "s1",
+        node: {
+          kind: "section",
+          fields: { title: "Interests", type: "custom" },
+          children: [{ kind: "paragraph", runs: [{ text: "Chess, hiking" }] }],
+        },
+      },
+    ]);
   });
 
   it("switches an entry's bullets to numbers and back", async () => {
@@ -398,5 +469,26 @@ describe("ChangesPanel and GapPanel", () => {
     expect(screen.getByText(/1 page\(s\) over/)).toBeTruthy();
     expect(screen.getByText("Kubernetes")).toBeTruthy();
     expect(screen.getByText(/never appears on your resume/)).toBeTruthy();
+  });
+});
+
+describe("StylePanel", () => {
+  it("sets the space between entries to zero from its slider", () => {
+    const send = vi.fn();
+    const style = {
+      adapter: "generic",
+      page: { margins_pt: { top: 36, bottom: 36, left: 36, right: 36 } },
+      fonts: { base_size_pt: 10, body: { family: "latin-modern-roman" } },
+      spacing: { line_spread: 1, section_gap_pt: 6, entry_gap_pt: 4 },
+      heading: { space_after_pt: 3 },
+      bullets: { item_sep_pt: 1 },
+    } as unknown as StyleSpec;
+    render(<StylePanel style={style} send={send} disabled={false} />);
+    const slider = screen.getByRole("slider", { name: "Between entries" });
+    fireEvent.change(slider, { target: { value: "0" } });
+    fireEvent.mouseUp(slider);
+    expect(send).toHaveBeenCalledWith([
+      { op: "set_style", style: { spacing: { entry_gap_pt: 0 } } },
+    ]);
   });
 });

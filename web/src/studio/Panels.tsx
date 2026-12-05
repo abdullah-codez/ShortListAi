@@ -124,6 +124,49 @@ const SPACING: Record<
   relaxed: { line_spread: 1.1, section_gap_pt: 10, entry_gap_pt: 5 },
 };
 
+/** A slider that sends its value when the user lets go (mouse or keyboard). */
+function Slider({
+  label,
+  value,
+  min,
+  max,
+  step = 0.5,
+  disabled,
+  onSet,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  disabled: boolean;
+  onSet: (value: number) => void;
+}) {
+  const commit = (e: { currentTarget: HTMLInputElement }) => {
+    const v = Number(e.currentTarget.value);
+    if (v !== value) onSet(v);
+  };
+  return (
+    <label className="block">
+      {label} ({value} pt)
+      <input
+        key={value}
+        type="range"
+        aria-label={label}
+        min={min}
+        max={max}
+        step={step}
+        disabled={disabled}
+        className="block w-full"
+        defaultValue={value}
+        onMouseUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+    </label>
+  );
+}
+
 /** Font, base size, margins, spacing, template. Nothing else (REVISED.md §7). */
 function Swatches({
   label,
@@ -262,6 +305,49 @@ export function StylePanel({
           <option value="relaxed">Relaxed</option>
         </select>
       </label>
+      <fieldset className="space-y-1 rounded border border-slate-200 p-2">
+        <legend className="px-1">Space (0 removes it)</legend>
+        <Slider
+          label="Between sections"
+          value={style.spacing?.section_gap_pt ?? 6}
+          min={0}
+          max={24}
+          disabled={disabled}
+          onSet={(v) => {
+            send([{ op: "set_style", style: { spacing: { section_gap_pt: v } } }]);
+          }}
+        />
+        <Slider
+          label="Under headings"
+          value={style.heading?.space_after_pt ?? 3}
+          min={0}
+          max={24}
+          disabled={disabled}
+          onSet={(v) => {
+            send([{ op: "set_style", style: { heading: { space_after_pt: v } } }]);
+          }}
+        />
+        <Slider
+          label="Between entries"
+          value={style.spacing?.entry_gap_pt ?? 3}
+          min={0}
+          max={18}
+          disabled={disabled}
+          onSet={(v) => {
+            send([{ op: "set_style", style: { spacing: { entry_gap_pt: v } } }]);
+          }}
+        />
+        <Slider
+          label="Between bullets"
+          value={style.bullets?.item_sep_pt ?? 0}
+          min={0}
+          max={12}
+          disabled={disabled}
+          onSet={(v) => {
+            send([{ op: "set_style", style: { bullets: { item_sep_pt: v } } }]);
+          }}
+        />
+      </fieldset>
       <Swatches
         label="Heading colour"
         current={style.colors?.heading ?? "#000000"}

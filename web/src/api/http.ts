@@ -184,6 +184,14 @@ export const api = {
   exportPath: (id: string, format: "pdf" | "tex") => `/v1/documents/${id}/export?format=${format}`,
 };
 
+/** A node the studio inserts: the server gives it and its children ids. */
+export interface NewNode {
+  kind: "section" | "entry" | "bullet" | "paragraph";
+  fields?: Record<string, string>;
+  runs?: Run[];
+  children?: NewNode[];
+}
+
 /** The studio ops the app sends (types.gen.ts has the full union; these are the ones it uses). */
 export type StudioOp =
   | { op: "move"; node_id: string; parent_id: string; after_id: string | null }
@@ -199,7 +207,7 @@ export type StudioOp =
       op: "insert";
       parent_id: string;
       after_id: string | null;
-      node: { kind: "bullet" | "paragraph"; runs: Run[] };
+      node: NewNode;
     }
   | { op: "delete"; node_id: string }
   | { op: "hide" | "unhide"; node_id: string }
