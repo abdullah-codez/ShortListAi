@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StyleSpec } from "../api/types.gen";
 import { autoTarget, linkSpots } from "./links";
-import { linkStyleOp } from "./styleOps";
+import { STYLE_COLORS, colorOp, linkStyleOp } from "./styleOps";
 
 describe("linkSpots", () => {
   it("turns pdf.js link annotations into top-left boxes", () => {
@@ -58,5 +58,31 @@ describe("linkStyleOp", () => {
       op: "set_style",
       style: { links: { style: "underline" } },
     });
+  });
+});
+
+describe("colorOp", () => {
+  it("colours a heading and its rule together, or the body text", () => {
+    expect(colorOp("heading", "#1F3A68")).toEqual({
+      op: "set_style",
+      style: { colors: { heading: "#1F3A68", rule: "#1F3A68" } },
+    });
+    expect(colorOp("text", "#000000")).toEqual({
+      op: "set_style",
+      style: { colors: { text: "#000000" } },
+    });
+  });
+
+  it("offers black and the run palette", () => {
+    expect(STYLE_COLORS.map(([name]) => name)).toEqual([
+      "black",
+      "gray",
+      "navy",
+      "blue",
+      "teal",
+      "green",
+      "maroon",
+      "purple",
+    ]);
   });
 });

@@ -5,7 +5,7 @@
  */
 
 import { ApiError, errorFromResponse } from "./client";
-import type { Change, DocumentVersion, LayoutMap, StyleSpec } from "./types.gen";
+import type { Change, DocumentVersion, LayoutMap, Run, StyleSpec } from "./types.gen";
 
 export const TOKEN_KEY = "shortlist.token";
 
@@ -188,7 +188,14 @@ export const api = {
 export type StudioOp =
   | { op: "move"; node_id: string; parent_id: string; after_id: string | null }
   | { op: "edit_fields"; node_id: string; fields?: Record<string, string>; items?: string[] }
-  | { op: "edit_runs"; node_id: string; runs: { text: string; bold?: boolean; italic?: boolean }[] }
+  | { op: "edit_runs"; node_id: string; runs: Run[] }
+  | {
+      op: "insert";
+      parent_id: string;
+      after_id: string | null;
+      node: { kind: "bullet"; runs: Run[] };
+    }
+  | { op: "delete"; node_id: string }
   | { op: "hide" | "unhide"; node_id: string }
   | { op: "set_style"; style: Record<string, unknown> }
   | { op: "set_adapter"; adapter: string }

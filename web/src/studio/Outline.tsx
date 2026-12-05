@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import type { StudioOp } from "../api/http";
 import type { Node } from "../api/types.gen";
 import { autoTarget } from "./links";
-import { RichText } from "./RichText";
+import { RichText, RunEditor } from "./RichText";
 import { linkProblem } from "./runs";
 import { labelOf, moveTarget } from "./tree";
 
@@ -115,6 +115,7 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
       c.kind === "paragraph" ||
       c.kind === "bullet",
   );
+  const direct = entries.filter((c) => c.kind === "bullet");
   return (
     <section
       className={`mb-3 rounded-md border p-2 ${ctx.selected === node.id ? "border-indigo-500" : "border-slate-200"}`}
@@ -128,7 +129,10 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
         >
           {labelOf(node)}
         </h3>
-        <Eye node={node} send={ctx.send} />
+        <div className="flex items-center">
+          {direct.length > 0 && <ListToggle node={node} send={ctx.send} />}
+          <Eye node={node} send={ctx.send} />
+        </div>
       </div>
       <Sortable parent={node} nodes={entries} send={ctx.send}>
         {(child) =>
@@ -141,6 +145,9 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
           )
         }
       </Sortable>
+      {direct.length > 0 && (
+        <AddBullet parent={node} after={direct.at(-1)?.id ?? null} send={ctx.send} />
+      )}
     </section>
   );
 }
@@ -171,17 +178,22 @@ function Entry({ node, ...ctx }: { node: Node } & Ctx) {
             ),
           )}
         </div>
-        <Eye node={node} send={ctx.send} />
+        <div className="flex items-center">
+          {bullets.length > 0 && <ListToggle node={node} send={ctx.send} />}
+          <Eye node={node} send={ctx.send} />
+        </div>
       </div>
       <Sortable parent={node} nodes={bullets} send={ctx.send}>
         {(b) => <TextLine node={b} {...ctx} />}
       </Sortable>
+      <AddBullet parent={node} after={bullets.at(-1)?.id ?? null} send={ctx.send} />
     </div>
   );
 }
 
 function TextLine({ node, selected, select, send }: { node: Node } & Ctx) {
   const hidden = node.hidden === true;
+  const [confirming, setConfirming] = useState(false);
   return (
     <div
       className={`flex items-start gap-1 rounded p-0.5 ${selected === node.id ? "bg-indigo-50" : ""}`}
@@ -202,7 +214,104 @@ function TextLine({ node, selected, select, send }: { node: Node } & Ctx) {
           }}
         />
       </div>
+      {confirming ? (
+        <span className="flex shrink-0 items-center gap-1 text-xs">
+          Delete?
+          <button
+            className="rounded bg-rose-600 px-1.5 text-white"
+            onClick={() => {
+              setConfirming(false);
+              send([{ op: "delete", node_id: node.id }]);
+            }}
+          >
+            Yes
+          </button>
+          <button
+            className="rounded px-1.5 text-slate-600 hover:bg-slate-100"
+            onClick={() => {
+              setConfirming(false);
+            }}
+          >
+            No
+          </button>
+        </span>
+      ) : (
+        <button
+          aria-label="Delete"
+          title="Delete (Undo brings it back; hide keeps it)"
+          className="px-1 text-slate-400 hover:text-rose-600"
+          onClick={() => {
+            setConfirming(true);
+          }}
+        >
+          ✕
+        </button>
+      )}
       <Eye node={node} send={send} />
+    </div>
+  );
+}
+
+/** Bullets or numbers for a node's own bullets (`fields.list`). */
+function ListToggle({ node, send }: { node: Node; send: (ops: StudioOp[]) => void }) {
+  const numbered = node.fields?.list === "number";
+  return (
+    <button
+      aria-label={numbered ? "Use bullets" : "Number the bullets"}
+      title={numbered ? "Use bullets" : "Number the bullets"}
+      className="px-1 text-xs text-slate-500 hover:text-indigo-700"
+      onClick={() => {
+        send([{ op: "edit_fields", node_id: node.id, fields: { list: numbered ? "" : "number" } }]);
+      }}
+    >
+      {numbered ? "1." : "•"}
+    </button>
+  );
+}
+
+/** "+ Add bullet": the insert goes to the server only once the user saves some text. */
+function AddBullet({
+  parent,
+  after,
+  send,
+}: {
+  parent: Node;
+  after: string | null;
+  send: (ops: StudioOp[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button
+        className="ml-6 mt-0.5 text-xs text-indigo-700 hover:underline"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        + Add bullet
+      </button>
+    );
+  }
+  return (
+    <div className="ml-6 mt-1">
+      <RunEditor
+        label="new bullet"
+        runs={[]}
+        placeholder="Describe an accomplishment"
+        onDone={(runs) => {
+          setOpen(false);
+          if (runs !== null && runs.some((r) => r.text.trim() !== "")) {
+            send([
+              {
+                op: "insert",
+                parent_id: parent.id,
+                after_id: after,
+                node: { kind: "bullet", runs },
+              },
+            ]);
+          }
+        }}
+      />
     </div>
   );
 }
