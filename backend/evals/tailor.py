@@ -37,7 +37,13 @@ from shortlist.llm.budget import Budget
 from shortlist.llm.port import ModelPort, RunCtx
 from shortlist.rules import canon
 from shortlist.rules.linter import lint_bullet
-from shortlist.tailor.claim_map import SavedAnswer, apply_answers, build_cards, claim_map
+from shortlist.tailor.claim_map import (
+    SavedAnswer,
+    apply_answers,
+    build_cards,
+    card_nodes,
+    claim_map,
+)
 from shortlist.tailor.edits import tailor_edits
 from shortlist.tailor.facts import answer_fact, extract_context_facts, extract_resume_facts
 from shortlist.tailor.fit import PageCounter, fit
@@ -147,7 +153,8 @@ async def _run(
                                               run=ctx)).facts  # fmt: skip
     reqs = await analyze_jd(port, jd, run=ctx)
     guarded = await claim_map(port, reqs, facts, [], run=ctx)
-    cards = build_cards(reqs, facts, guarded, [], resume_id=str(resume_id))
+    cards = build_cards(reqs, facts, guarded, [], resume_id=str(resume_id),
+                        bullets=card_nodes(tree))  # fmt: skip
     res.cards = len(cards)
     answers: dict[str, SavedAnswer] = {}
     answer_facts: dict[str, str] = {}

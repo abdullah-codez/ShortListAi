@@ -98,6 +98,10 @@ export interface CardInfo {
   question: string;
   why: string;
   unit: string | null;
+  /** Metric and ownership cards: the bullet asked about, as written. */
+  context?: string | null;
+  /** A generic example of an answer. */
+  hint?: string | null;
   key: string;
 }
 

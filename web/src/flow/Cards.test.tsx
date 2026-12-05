@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/http";
+import { noteOk, numberOk } from "./answers";
 import { Cards } from "./Cards";
 
 const CARDS = [
@@ -20,6 +21,8 @@ const CARDS = [
     question: "How many users?",
     why: "Adds a number.",
     unit: null,
+    context: "Built the billing service",
+    hint: "For example: users or teams.",
     key: "metric:r:n",
   },
 ];
@@ -74,5 +77,37 @@ describe("Cards", () => {
     for (const name of ["Yes", "No", "Something else", "Skip", "Skip all"]) {
       expect(screen.getByRole("button", { name })).toBeTruthy();
     }
+  });
+
+  it("lets a number card take a note, shows the bullet and the hint, and refuses -12", async () => {
+    const send = vi.spyOn(api, "answerCards").mockResolvedValue({ status: "running" });
+    const user = userEvent.setup();
+    render(<Cards runId="r1" />);
+    await screen.findByText(CARDS[0]?.question ?? "");
+    await user.click(screen.getByRole("button", { name: "Yes" }));
+    await screen.findByText("How many users?");
+    expect(screen.getByText("Built the billing service")).toBeTruthy();
+    expect(screen.getByText("For example: users or teams.")).toBeTruthy();
+    await user.type(screen.getByLabelText("Number"), "-12");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Something else" }));
+    await user.type(screen.getByLabelText(/own words/), "about 12 teams");
+    await user.click(screen.getByRole("button", { name: "Use this answer" }));
+    await waitFor(() => {
+      expect(send).toHaveBeenCalled();
+    });
+    expect(send).toHaveBeenCalledWith("r1", [
+      { card_id: "c1", value: true },
+      { card_id: "c2", value: "about 12 teams" },
+    ]);
+  });
+});
+
+describe("answer checks", () => {
+  it("takes positive, sane numbers and plain notes", () => {
+    expect(["12", "0.5", "1000000000"].every(numberOk)).toBe(true);
+    expect(["-12", "0", "", "abc", "1e12"].some(numberOk)).toBe(false);
+    expect(noteOk("about 12 teams")).toBe(true);
+    expect(["", "   ", "-5 users", "x".repeat(301)].some(noteOk)).toBe(false);
   });
 });

@@ -35,6 +35,7 @@ from shortlist.tailor.claim_map import (
     SavedAnswer,
     apply_answers,
     build_cards,
+    card_nodes,
     claim_map,
     skill_key,
 )
@@ -42,13 +43,14 @@ from shortlist.tailor.edits import tailor_edits
 from shortlist.tailor.facts import (
     answer_fact,
     answer_fits_key,
+    card_anchor,
     extract_context_facts,
     extract_resume_facts,
 )
 from shortlist.tailor.fit import PageCounter, fit
 from shortlist.tailor.jd import JdTooLong, analyze_jd
 from shortlist.tailor.summary import coverage, gap_note
-from shortlist.tailor.types import Card, ClaimItem, Fact, Requirement
+from shortlist.tailor.types import Card, CardType, ClaimItem, Fact, Requirement
 
 log = get_logger(__name__)
 
@@ -106,11 +108,13 @@ def saved_answers(rows: list[dict[str, Any]], resume_id: UUID | None = None) -> 
 def _answer_card(a: SavedAnswer) -> Card:
     """A card shaped like the question that was asked, to build the answer's fact from."""
     node = a.key.split(":", 2)[2] if a.key.startswith(("metric:", "own:")) else None
-    kind = (
-        "number"
-        if isinstance(a.value, (int, float)) and not isinstance(a.value, bool)
-        else ("yes_no" if isinstance(a.value, bool) else "short_text")
-    )
+    kind: CardType  # from the key: a typed note on a metric card is still a metric answer
+    if a.key.startswith("metric:"):
+        kind = "number"
+    elif a.key.startswith("own:"):
+        kind = "short_text"
+    else:
+        kind = "yes_no"
     return Card(
         id="saved", type=kind, question=a.question or a.key, why="", key=a.key, node_id=node
     )
@@ -187,7 +191,8 @@ async def _plan(conn: AsyncConnection, port: ModelPort, run: repo.Run) -> None:
     reqs = await analyze_jd(port, run.jd_text, run=ctx)
     await _stage(conn, run, "claims")
     guarded = await claim_map(port, reqs, all_facts, saved, run=ctx)
-    cards = build_cards(reqs, all_facts, guarded, saved, resume_id=str(run.resume_id))
+    cards = build_cards(reqs, all_facts, guarded, saved, resume_id=str(run.resume_id),
+                        bullets=card_nodes(base.tree))  # fmt: skip
     payload: dict[str, JsonValue] = {"user_id": str(run.user_id), "run_id": str(run.id)}
     async with conn.transaction():
         await repo.update_run(
@@ -254,9 +259,10 @@ async def apply_card_answers(
         for card_id, value in values.items():
             key = by_id[card_id]
             card = cards[key]
-            answers[key] = SavedAnswer(key, value, card.question)
+            anchor = card_anchor(card)  # code-chosen words, never the model's wording
+            answers[key] = SavedAnswer(key, value, anchor)
             saved_id = await repo.upsert_answer(
-                conn, user_id=run.user_id, key=key, question=card.question, value=value,
+                conn, user_id=run.user_id, key=key, question=anchor, value=value,
                 run_id=run.id,
             )  # fmt: skip
             fact = answer_fact(card, value, fact_id=f"{prefix}{len(new_facts) + 1}",

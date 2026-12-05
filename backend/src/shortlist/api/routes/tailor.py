@@ -1,13 +1,13 @@
 """`/v1/tailor-runs` (API.md → Tailor runs). The API only records the request, the quota charge and
 the user's answers, and queues jobs; the models run in the job worker (D-34)."""
 
-import math
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from shortlist.answer_shape import SHORT_TEXT_MAX, metric_number_ok, note_ok
 from shortlist.api.auth import CurrentUser
 from shortlist.api.deps import Db, SettingsDep
 from shortlist.api.errors import ApiError
@@ -16,8 +16,6 @@ from shortlist.store.repos import resumes
 from shortlist.store.repos import tailor as repo
 
 router = APIRouter(prefix="/v1/tailor-runs", tags=["tailor"])
-SHORT_TEXT_MAX = 300  # characters in a short-text card answer
-NOTE_MAX = 300  # the "something else" box on a yes/no card
 
 
 class RunRequest(BaseModel):
@@ -126,14 +124,8 @@ def _checked(card: dict[str, Any], value: str | float | bool | None) -> JsonValu
         return None
     kind = card["type"]
     ok = (
-        (kind == "yes_no" and isinstance(value, bool))
-        or (kind == "yes_no" and isinstance(value, str) and 0 < len(value.strip()) <= NOTE_MAX)
-        or (
-            kind == "number"
-            and isinstance(value, (int, float))
-            and not isinstance(value, bool)
-            and math.isfinite(value)
-        )
+        (kind == "yes_no" and (isinstance(value, bool) or note_ok(value)))
+        or (kind == "number" and (metric_number_ok(value) or note_ok(value)))
         or (kind == "short_text" and isinstance(value, str) and len(value) <= SHORT_TEXT_MAX)
     )
     if not ok:

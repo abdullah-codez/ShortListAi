@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type CardInfo, type CardValue } from "../api/http";
+import { noteOk, numberOk } from "./answers";
 import { Button, ErrorNote, Page } from "./ui";
 
 type Choice = "yes" | "no" | "other";
@@ -94,12 +95,57 @@ function CardForm({
   const [choice, setChoice] = useState<Choice | null>(null);
   const [text, setText] = useState("");
   const [number, setNumber] = useState("");
+  const other = (
+    <Button
+      tone="plain"
+      disabled={disabled}
+      onClick={() => {
+        setChoice(choice === "other" ? null : "other");
+      }}
+    >
+      Something else
+    </Button>
+  );
+  const note = choice === "other" && (
+    <div className="mt-3">
+      <label className="mb-1 block text-sm" htmlFor="note">
+        {card.type === "number"
+          ? "Tell us in your own words, e.g. 'about 12 teams' or '~40% faster'"
+          : "Tell us in your own words (it can only go in your skills list)"}
+      </label>
+      <textarea
+        id="note"
+        maxLength={300}
+        className="mb-2 h-20 w-full rounded-md border border-slate-300 p-2 text-sm"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+        }}
+      />
+      <Button
+        disabled={disabled || !noteOk(text)}
+        onClick={() => {
+          onAnswer(text.trim());
+        }}
+      >
+        Use this answer
+      </Button>
+    </div>
+  );
   return (
     <section>
       <h2 className="mb-1 text-lg font-medium">{card.question}</h2>
-      <p className="mb-4 text-sm text-slate-600">{card.why}</p>
+      {card.context != null && card.context !== "" && (
+        <blockquote className="mb-2 border-l-4 border-slate-300 pl-3 text-sm italic text-slate-700">
+          {card.context}
+        </blockquote>
+      )}
+      <p className="mb-1 text-sm text-slate-600">{card.why}</p>
+      {card.hint != null && card.hint !== "" && (
+        <p className="mb-4 text-xs text-slate-500">{card.hint}</p>
+      )}
       {card.type === "yes_no" && (
-        <div className="space-y-3">
+        <div>
           <div className="flex gap-2">
             <Button
               disabled={disabled}
@@ -118,62 +164,41 @@ function CardForm({
             >
               No
             </Button>
-            <Button
-              tone="plain"
-              disabled={disabled}
-              onClick={() => {
-                setChoice(choice === "other" ? null : "other");
-              }}
-            >
-              Something else
-            </Button>
+            {other}
           </div>
-          {choice === "other" && (
-            <div>
-              <label className="mb-1 block text-sm" htmlFor="note">
-                Tell us in your own words (it can only go in your skills list)
-              </label>
-              <textarea
-                id="note"
-                maxLength={300}
-                className="mb-2 h-20 w-full rounded-md border border-slate-300 p-2 text-sm"
-                value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                }}
-              />
-              <Button
-                disabled={disabled || text.trim() === ""}
-                onClick={() => {
-                  onAnswer(text.trim());
-                }}
-              >
-                Use this answer
-              </Button>
-            </div>
-          )}
+          {note}
         </div>
       )}
       {card.type === "number" && (
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            aria-label="Number"
-            className="w-32 rounded-md border border-slate-300 p-2 text-sm"
-            value={number}
-            onChange={(e) => {
-              setNumber(e.target.value);
-            }}
-          />
-          {card.unit !== null && <span className="text-sm text-slate-600">{card.unit}</span>}
-          <Button
-            disabled={disabled || number.trim() === "" || !Number.isFinite(Number(number))}
-            onClick={() => {
-              onAnswer(Number(number));
-            }}
-          >
-            Save
-          </Button>
+        <div>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              aria-label="Number"
+              className="w-32 rounded-md border border-slate-300 p-2 text-sm"
+              value={number}
+              onChange={(e) => {
+                setNumber(e.target.value);
+              }}
+            />
+            {card.unit !== null && <span className="text-sm text-slate-600">{card.unit}</span>}
+            <Button
+              disabled={disabled || !numberOk(number)}
+              onClick={() => {
+                onAnswer(Number(number));
+              }}
+            >
+              Save
+            </Button>
+            {other}
+          </div>
+          {number.trim() !== "" && !numberOk(number) && (
+            <p className="mt-1 text-xs text-red-700">Use a number above zero.</p>
+          )}
+          {note}
         </div>
       )}
       {card.type === "short_text" && (

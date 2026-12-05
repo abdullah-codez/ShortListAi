@@ -12,7 +12,9 @@ decides what stands** (REVISED.md §1: no fabrication):
 - skills the user answered "no" or skipped never come back as a question, and never as a claim.
 
 Cards are built by code, not by the model: skill confirmations from `confirm` items, metric cards
-for the most relevant bullets with no number, ownership cards for ambiguous verbs. They are ranked
+for the most relevant bullets with no number, ownership cards for ambiguous verbs. Metric and
+ownership cards are only about real bullets (`card_nodes`): never a skills row, an entry line or a
+tech list. They are ranked
 `priority weight x relevance x novelty` and capped at 5; a skipped card means "do not claim".
 """
 
@@ -23,6 +25,8 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from shortlist.docmodel.models import ContentTree, Node
+from shortlist.docmodel.text import node_text
 from shortlist.llm.port import ModelPort, PromptRef, RunCtx
 from shortlist.rules import canon
 from shortlist.tailor.facts import facts_by_id, is_yes
@@ -40,6 +44,12 @@ MAX_CARDS = 5  # docs/TAILORING_PIPELINE.md → Card ranking and limits
 METRIC_CARDS = 3  # bullets offered a "put a number on it" card
 WEIGHT = {"must": 3, "nice": 1}
 SNIPPET_CHARS = 60
+CONTEXT_CHARS = 160  # the bullet shown under a metric or ownership question
+MIN_PROSE_WORDS = 3  # a bullet needs this many ordinary words to be asked about (not a tech list)
+METRIC_QUESTION = "Can you add a number to this? How many, how much, or how much faster?"
+METRIC_HINT = "For example: users, teams, hours saved or % faster. Rough is fine, like 'about 40%'."
+OWN_QUESTION = "What was your own part in this? Say what you did yourself."
+OWN_HINT = "For example: wrote the backend, led the testing, or designed the database."
 OWNERSHIP_VERBS = re.compile(
     r"^\s*(?:help(?:ed|s|ing)?|work(?:ed|s|ing)?\s+on|contribut(?:ed|es|ing)|assist(?:ed|s|ing)?|"
     r"support(?:ed|s|ing)?|participat(?:ed|es|ing)|involved\s+in)\b",
@@ -266,9 +276,40 @@ def guard_claims(
 # ---------------------------------------------------------------------------- cards
 
 
-def _snippet(text: str) -> str:
+def _snippet(text: str, limit: int = SNIPPET_CHARS) -> str:
     text = " ".join(text.split())
-    return text if len(text) <= SNIPPET_CHARS else text[: SNIPPET_CHARS - 1].rstrip() + "…"
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+_WORD = re.compile(r"(?<![\w/.#+])[a-z][a-z'\-]*(?![\w/.#+])")
+
+
+def prose_words(text: str) -> int:
+    """Ordinary lowercase words in `text`, skill names aside: "Python Java SQL" and "FastAPI, Flask,
+    Spring Boot, REST APIs" have none; "Built the billing service for clients" has four."""
+    rest = text
+    for term in canon.find_terms(text, canon.CANONICAL_TERMS, context="skills"):
+        rest = canon.term_pattern(term, guard_short=False).sub(" ", rest)
+    return len(_WORD.findall(rest))
+
+
+def card_nodes(tree: ContentTree) -> dict[str, str]:
+    """Bullets a metric or ownership card may ask about (node id -> its text): visible bullets
+    with real prose. Skills rows, entry lines, paragraphs and tech lists are never asked about."""
+    out: dict[str, str] = {}
+
+    def visit(node: Node) -> None:
+        if node.hidden:
+            return
+        if node.kind == "bullet":
+            text = " ".join(node_text(node).split())
+            if prose_words(text) >= MIN_PROSE_WORDS:
+                out[node.id] = text
+        for child in node.children:
+            visit(child)
+
+    visit(tree.root)
+    return out
 
 
 def build_cards(
@@ -278,9 +319,11 @@ def build_cards(
     answers: Sequence[SavedAnswer],
     *,
     resume_id: str,
+    bullets: Mapping[str, str],
     cap: int = MAX_CARDS,
 ) -> list[Card]:
-    """Cards worth asking, ranked and capped. Built by code from the guarded map."""
+    """Cards worth asking, ranked and capped. Built by code from the guarded map. `bullets` is
+    `card_nodes(tree)`: metric and ownership cards are only about those."""
     saved = {a.key for a in answers}
     by_req = {r.id: r for r in reqs}
     known = facts_by_id(facts)
@@ -311,7 +354,7 @@ def build_cards(
         req = by_req[item.requirement_id]
         for fid in item.fact_ids:
             fact = known[fid]
-            if fact.node_id and fact.source == "resume":
+            if fact.node_id is not None and fact.node_id in bullets and fact.source == "resume":
                 rel, weight = node_rel.get(fact.node_id, (0.0, 0))
                 node_rel[fact.node_id] = (
                     max(rel, guarded.relevance.get(req.id, 0.0)), max(weight, WEIGHT[req.priority])
@@ -327,11 +370,12 @@ def build_cards(
         if not group:
             continue
         rel, weight = node_rel[node_id]
-        text = group[0].text
+        text = bullets[node_id]
+        context = _snippet(text, CONTEXT_CHARS)
         if OWNERSHIP_VERBS.match(text):
             card = Card(
                 id="", type="short_text", key=f"own:{resume_id}:{node_id}", node_id=node_id,
-                question=f'What was your own part in: "{_snippet(text)}"?',
+                question=OWN_QUESTION, context=context, hint=OWN_HINT,
                 why="Lets the bullet say what you did.",
             )  # fmt: skip
             add(card, weight, rel, 2)
@@ -339,7 +383,7 @@ def build_cards(
             metric_left -= 1
             card = Card(
                 id="", type="number", key=f"metric:{resume_id}:{node_id}", node_id=node_id,
-                question=f'Can you put a number on this: "{_snippet(text)}"?',
+                question=METRIC_QUESTION, context=context, hint=METRIC_HINT,
                 why="Adds a result to this bullet.",
             )  # fmt: skip
             add(card, weight, rel, 0)
