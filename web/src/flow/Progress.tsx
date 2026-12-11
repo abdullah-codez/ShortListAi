@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { api, type RunInfo } from "../api/http";
 import { usePoll } from "../state/usePoll";
 import type { Route } from "../state/route";
+import { AtsMeter } from "./AtsMeter";
 import { Cards } from "./Cards";
 import { ErrorNote, Page } from "./ui";
 
@@ -41,7 +42,16 @@ export function Progress({ id, go }: { id: string; go: (route: Route) => void })
     );
   }
   if (run.status === "awaiting_cards") {
-    return <Cards runId={id} />;
+    return (
+      <>
+        {run.ats != null && (
+          <div className="mx-auto max-w-3xl px-6 pt-6">
+            <AtsMeter match={run.ats} compact />
+          </div>
+        )}
+        <Cards runId={id} />
+      </>
+    );
   }
   if (run.status === "done" && run.document_id !== null) return null;
   if (run.status === "failed") {
@@ -77,6 +87,14 @@ export function Progress({ id, go }: { id: string; go: (route: Route) => void })
           </li>
         ))}
       </ol>
+      {run.ats != null && (
+        <div className="mt-4">
+          <AtsMeter match={run.ats} compact />
+          <p className="mt-1 text-xs text-slate-500">
+            Your resume as it is now. Tailoring is next.
+          </p>
+        </div>
+      )}
     </Page>
   );
 }

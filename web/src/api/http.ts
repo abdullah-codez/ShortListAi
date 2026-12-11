@@ -81,12 +81,46 @@ export interface GapNote {
   skipped: GapLine[];
 }
 
+/** One JD requirement checked against the resume text (backend tailor/ats.py, D-85). */
+export interface KeywordHit {
+  requirement_id: string;
+  requirement: string;
+  priority: "must" | "nice";
+  /** The posting's own wording. */
+  terms: string[];
+  found: "exact" | "equivalent" | "missing";
+  /** The terms that appear verbatim in the resume (what the preview highlights). */
+  matched: string[];
+}
+
+/** The ATS match score: 80% keyword match, 20% parseability. */
+export interface AtsScore {
+  score: number;
+  keyword_score: number | null;
+  parse_score: number;
+  must_found: number;
+  must_total: number;
+  nice_found: number;
+  nice_total: number;
+  unscored: number;
+  keywords: KeywordHit[];
+  sections: Record<string, boolean>;
+  contact: Record<string, boolean>;
+}
+
+export interface AtsMatch {
+  before: AtsScore;
+  after?: AtsScore;
+}
+
 export interface RunInfo {
   run_id: string;
   status: RunStatus;
   stage: string | null;
   document_id: string | null;
   coverage: Coverage | null;
+  /** `before` once the job description is read; `after` too when the run is done. */
+  ats?: AtsMatch | null;
   gap_note: GapNote | null;
   error: { code: string; message: string } | null;
   cost_usd: number;
