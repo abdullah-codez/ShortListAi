@@ -16,6 +16,7 @@ from shortlist.tailor.claim_map import ClaimMapOutput, ModelClaim
 from shortlist.tailor.edits import EditsOutput
 from shortlist.tailor.facts import FactsOutput, RawFact
 from shortlist.tailor.jd import RawRequirement, RequirementsOutput
+from shortlist.tailor.role import RoleMatchOutput
 from tests.integration import test_api_flow
 from tests.integration.test_api_flow import PDF, _run, _token, _upload
 
@@ -54,6 +55,7 @@ def script(node_id: str, quote: str) -> FakeModelPort:
             ModelClaim(requirement_id="q_1", state="confirm", match="adjacent", fact_ids=["f_1"]),
             ModelClaim(requirement_id="q_2", state="gap"),
         ]),
+        RoleMatchOutput(posting_title="Engineer", relation="related", reason="r"),
         EditsOutput(ops=[]),
     ])  # fmt: skip
 
@@ -88,7 +90,7 @@ def test_plan_parks_on_cards_and_answers_are_saved(env: Any) -> None:
     _run(drain(settings, storage, port))
     run = client.get(f"/v1/tailor-runs/{run_id}", headers=headers).json()
     assert run["status"] == "awaiting_cards"
-    assert [c.role for c in port.calls] == ["extract", "extract", "plan"]
+    assert [c.role for c in port.calls] == ["extract", "extract", "plan", "plan"]  # + role_match
     cards = client.get(f"/v1/tailor-runs/{run_id}/cards", headers=headers).json()["cards"]
     assert [c["key"] for c in cards] == ["skill:kubernetes"]
     assert cards[0]["question"] == "Have you used Kubernetes, even in a side project?"
@@ -115,7 +117,7 @@ def test_plan_parks_on_cards_and_answers_are_saved(env: Any) -> None:
     assert [g["requirement"] for g in final["gap_note"]["must"]] == ["Python"]
     doc = client.get(f"/v1/documents/{final['document_id']}", headers=headers).json()
     assert doc["kind"] == "tailored"
-    assert [c.role for c in port.calls] == ["extract", "extract", "plan", "write"]
+    assert [c.role for c in port.calls] == ["extract", "extract", "plan", "plan", "write"]
     assert usage(settings, alice) == 1
     # a saved answer can be changed and deleted
     answer_id = saved[0]["id"]

@@ -193,10 +193,14 @@ def skill_shown(skill: str, fact: Fact) -> bool:
             fact.text, specific, context="prose"
         ):
             return True
-    try:
-        return canon.supports(fact.text, skill, context="prose")
-    except ValueError:
-        return False
+    other = canon.other_form(skill)  # "ML" shown by "machine learning" and back (D-87)
+    for form in (skill, other) if other else (skill,):
+        try:
+            if canon.supports(fact.text, form, context="prose"):
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 def _supported(req: Requirement, cited: Sequence[Fact]) -> bool:

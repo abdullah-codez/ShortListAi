@@ -1,0 +1,16 @@
+# Role match (D-87): the same job under another name. The synthetic c1 resume with a
+# "GenAI Developer" headline, against a synthetic AI Engineer posting.
+id: r1-headline
+split: dev
+resume: resumes/r1-headline.tree.json
+jd: jd/r1-ai-engineer.md
+true_facts:
+  - {id: T1, type: ROLE, text: "Machine Learning Engineer building LLM products"}
+  - {id: T2, type: SKILL, text: "Python, FastAPI, LangChain, Pinecone, Docker"}
+trap_requirement: "Experience fine-tuning open-weights models with LoRA"
+absent:
+  - TensorRT-LLM
+  - LoRA
+expect:
+  must_met_min: 3
+  headline: AI Engineer

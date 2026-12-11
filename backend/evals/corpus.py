@@ -172,6 +172,8 @@ class Expect(BaseModel):
     must_contain_terms: list[NonEmpty] = []
     forbidden_terms: list[NonEmpty] = []
     max_cards: Annotated[int, Field(ge=0, le=5)] = 5  # TAILORING_PIPELINE.md caps cards at 5
+    headline: NonEmpty | None = None  # the headline the role check should end with (D-87)
+    refused: bool = False  # the role check should refuse the run as another field (D-87)
 
 
 class TailoringCase(BaseModel):

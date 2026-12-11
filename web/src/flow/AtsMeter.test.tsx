@@ -49,3 +49,12 @@ describe("AtsMeter", () => {
     expect(screen.getByText("-5")).toBeTruthy();
   });
 });
+
+describe("AtsMeter job title", () => {
+  it("says whether the posting's title is on the page", () => {
+    const before = { ...score(40, []), title: "AI Engineer", title_found: false };
+    const after = { ...score(50, ["Python"]), title: "AI Engineer", title_found: true };
+    render(<AtsMeter match={{ before, after }} />);
+    expect(screen.getByText(/Job title “AI Engineer” on the page/)).toBeTruthy();
+  });
+});

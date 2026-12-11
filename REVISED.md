@@ -11,7 +11,7 @@ Why: after 20 of 49 tasks, all of the work has gone into making the replica pixe
 These are cheap to enforce and they are what the product promises. Everything else in this file is a relaxation.
 
 1. **No fabrication.** Every AI-written claim cites a fact (resume, context text, or confirmed card). A skipped card means "don't claim". Check this with the deterministic tests: `absent` terms and the trap requirement never reach the page.
-2. **Locked identity fields.** Tailoring never changes names, titles, companies, dates, degrees, institutions or contacts.
+2. **Locked identity fields.** Tailoring never changes names, titles, companies, dates, degrees, institutions or contacts. One exception, approved by the user on 2026-12-11 (D-87): the **headline** under the name (the title the person presents, e.g. "GenAI Developer") may be set to the posting's exact title when the role is the same, as a pending change the user can reject. Job titles inside experience entries stay locked.
 3. **The LLM never writes LaTeX.** Only adapters do.
 4. **Tailoring never deletes.** It hides; the user can unhide.
 5. **No *silent* text loss.** If extraction can't place some text, the resume goes to `needs_review` with the missing lines listed. That isn't a failure to fix; it's an acceptable outcome. Decorative icons may be dropped with a one-line note.

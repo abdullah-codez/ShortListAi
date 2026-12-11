@@ -18,7 +18,7 @@ from shortlist.docmodel.models import ContentTree, EditOp, Node
 from shortlist.docmodel.text import tree_text
 from shortlist.docmodel.tree import walk
 from shortlist.rules import canon
-from shortlist.tailor.ats import KEYWORD_SHARE, AtsScore, ats_score, keyword_hits
+from shortlist.tailor.ats import AtsScore, ats_score, combine, keyword_hits
 from shortlist.tailor.claim_map import PROFESSIONAL, skill_shown
 from shortlist.tailor.jd import in_text
 from shortlist.tailor.types import Card, ClaimItem, Fact, Requirement
@@ -38,7 +38,11 @@ def _is_skill_term(term: str, req: Requirement) -> bool:
     if len(term) > MAX_TERM_CHARS or len(term.split()) > MAX_TERM_WORDS:
         return False
     names = {s.lower() for s in canon.canonical_skills(term)}
-    return bool(names & {s.lower() for s in req.skills}) or term.lower() in _generals()
+    return (
+        bool(names & {s.lower() for s in req.skills})
+        or term.lower() in _generals()
+        or canon.other_form(term) is not None
+    )
 
 
 def _visible_rows(tree: ContentTree) -> list[Node]:
@@ -166,11 +170,13 @@ def card_term(req: Requirement) -> str | None:
     return None
 
 
-def with_gains(cards: Sequence[Card], reqs: Sequence[Requirement], tree: ContentTree) -> list[Card]:
+def with_gains(
+    cards: Sequence[Card], reqs: Sequence[Requirement], tree: ContentTree, title: str | None = None
+) -> list[Card]:
     """Skill cards whose yes would add the posting's term say so, with the ATS match points it adds
     (the same score as the meter, D-85). The others are unchanged."""
     by_id = {r.id: r for r in reqs}
-    now = ats_score(tree, reqs)
+    now = ats_score(tree, reqs, title)
     out: list[Card] = []
     for card in cards:
         req = by_id.get(card.requirement_id or "")
@@ -191,4 +197,4 @@ def _gain(tree: ContentTree, reqs: Sequence[Requirement], term: str, now: AtsSco
     _, keyword = keyword_hits(tree_text(tree, include_hidden=False) + "\n" + term, reqs)
     if keyword is None:
         return 0
-    return round(KEYWORD_SHARE * keyword + (1 - KEYWORD_SHARE) * now.parse_score) - now.score
+    return round(combine(keyword, now.parse_score, now.title_found)) - now.score

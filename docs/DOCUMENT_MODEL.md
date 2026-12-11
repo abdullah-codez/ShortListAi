@@ -163,7 +163,9 @@ class RenderedTex(BaseModel):
     line_map: dict[str, tuple[int, int]]   # node id -> (first_line, last_line), 1-based
 ```
 
-The **generic adapter** (`adapters/generic/`, D-63) is the Tier B target: single-column layouts that match no known template. It renders through `shortlist-generic.cls` and every StyleSpec field except `bullets.bold_keywords` changes its output. Its body grammar is Jake's, so one parser reads both. One addition: an entry with an empty heading row (a project with no org) prints only the rows that have text, as `esumeEntryHead{a|b|c}{left}{right}` then `esumeEntryRow{..}{..}{..}`, where the letter names the row whose cell styles apply, instead of a blank line (D-83).
+The **generic adapter** (`adapters/generic/`, D-63) is the Tier B target: single-column layouts that match no known template. It renders through `shortlist-generic.cls` and every StyleSpec field except `bullets.bold_keywords` changes its output. Its body grammar is Jake's, so one parser reads both. One addition: an entry with an empty heading row (a project with no org) prints only the rows that have text, as `
+esumeEntryHead{a|b|c}{left}{right}` then `
+esumeEntryRow{..}{..}{..}`, where the letter names the row whose cell styles apply, instead of a blank line (D-83).
 
 ### Rendering contract
 
@@ -193,11 +195,12 @@ The tailoring writer returns a list of these. `docmodel/validate.py` rejects any
 class EditOp(BaseModel):
     op_id: str
     op: Literal["rewrite_bullet", "add_bullet", "move", "hide",
-                "rewrite_skills_row", "rewrite_tech", "rewrite_summary", "suggest"]
+                "rewrite_skills_row", "rewrite_tech", "rewrite_summary", "suggest",
+                "rewrite_headline"]
     node_id: str | None = None
     parent_id: str | None = None   # add_bullet, move
     after_id: str | None = None    # add_bullet, move (None = first)
-    text: str | None = None        # rewrite_bullet, add_bullet, rewrite_summary
+    text: str | None = None        # rewrite_bullet, add_bullet, rewrite_summary, rewrite_headline
     items: list[str] | None = None # rewrite_skills_row, rewrite_tech
     cites: dict[str, list[str]] = {}   # "text" or item -> fact ids
     reason: str                    # <= 140 chars, shown in the change list
@@ -213,6 +216,7 @@ class EditOp(BaseModel):
 | `rewrite_skills_row` | `skills_row` | Every **added** item cites a fact. Removed items are allowed and shown in the diff |
 | `rewrite_tech` | `entry.items` (an existing tech list) | Same as skills; added items cite facts from that entry or from no entry (D-50) |
 | `rewrite_summary` | `paragraph` in a section of type `summary` | Only if the user's resume has a summary; never creates one |
+| `rewrite_headline` | the header's `contact` of type `text` (the title line under the name) | D-87, the only edit to a header field: set to the posting's exact title by the role check (`tailor/role.py`), ≤ 80 characters, cites the met must-haves' facts. Never an entry's job title; never creates a headline |
 | `suggest` | — | Never applied. Shown to the user as a one-click suggestion |
 
 Across every op: a pinned node and everything inside it is untouched, and each (node, aspect) changes at most once per batch (D-50). Inline formatting: writers return plain text. `**term**` marks are converted to bold runs only when `style.bullets.bold_keywords` is true. Otherwise they are stripped.

@@ -1,0 +1,233 @@
+{
+  "root": {
+    "id": "doc",
+    "kind": "document",
+    "children": [
+      {
+        "id": "header",
+        "kind": "header",
+        "fields": {
+          "name": "Sam Okafor"
+        },
+        "children": [
+          {
+            "id": "c1",
+            "kind": "contact",
+            "fields": {
+              "type": "email",
+              "text": "sam.okafor@example.com"
+            }
+          },
+          {
+            "id": "c2",
+            "kind": "contact",
+            "fields": {
+              "type": "phone",
+              "text": "555-0144"
+            }
+          },
+          {
+            "id": "c3",
+            "kind": "contact",
+            "fields": {
+              "type": "location",
+              "text": "Denver, CO"
+            }
+          },
+          {
+            "id": "c4",
+            "kind": "contact",
+            "fields": {
+              "type": "link",
+              "text": "github.com/samokafor"
+            }
+          }
+        ]
+      },
+      {
+        "id": "s1",
+        "kind": "section",
+        "fields": {
+          "type": "education",
+          "title": "Education"
+        },
+        "children": [
+          {
+            "id": "s1.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Full-Stack Web Development Certificate",
+              "org": "Rocky Mountain Code School",
+              "dates": "2024"
+            },
+            "children": []
+          },
+          {
+            "id": "s1.e2",
+            "kind": "entry",
+            "fields": {
+              "title": "B.A. in Economics",
+              "org": "Colorado State College",
+              "dates": "2019"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "kind": "section",
+        "fields": {
+          "type": "projects",
+          "title": "Projects"
+        },
+        "children": [
+          {
+            "id": "s2.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Trailhead",
+              "dates": "2024"
+            },
+            "children": [
+              {
+                "id": "s2.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built a trail-sharing web app with React and a Node.js and Express API used by 60 beta testers"
+                  }
+                ]
+              },
+              {
+                "id": "s2.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Added JWT login and a MongoDB store for saved routes"
+                  }
+                ]
+              }
+            ],
+            "items": [
+              "React",
+              "Node.js",
+              "Express",
+              "MongoDB"
+            ]
+          },
+          {
+            "id": "s2.e2",
+            "kind": "entry",
+            "fields": {
+              "title": "Budget Buddy",
+              "dates": "2024"
+            },
+            "children": [
+              {
+                "id": "s2.e2.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Built an expense tracker in JavaScript with charts, deployed to Heroku"
+                  }
+                ]
+              }
+            ],
+            "items": [
+              "JavaScript",
+              "HTML",
+              "CSS"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "kind": "section",
+        "fields": {
+          "type": "experience",
+          "title": "Experience"
+        },
+        "children": [
+          {
+            "id": "s3.e1",
+            "kind": "entry",
+            "fields": {
+              "title": "Operations Associate",
+              "org": "Mile High Logistics",
+              "location": "Denver, CO",
+              "dates": "Jan. 2020 – Mar. 2024"
+            },
+            "children": [
+              {
+                "id": "s3.e1.b1",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Coordinated 30 daily deliveries and reduced late arrivals by 18%"
+                  }
+                ]
+              },
+              {
+                "id": "s3.e1.b2",
+                "kind": "bullet",
+                "runs": [
+                  {
+                    "text": "Wrote spreadsheet macros that saved the team 5 hours per week"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "s4",
+        "kind": "section",
+        "fields": {
+          "type": "skills",
+          "title": "Skills"
+        },
+        "children": [
+          {
+            "id": "s4.r1",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Languages"
+            },
+            "items": [
+              "JavaScript",
+              "HTML",
+              "CSS",
+              "SQL"
+            ]
+          },
+          {
+            "id": "s4.r2",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Frameworks"
+            },
+            "items": [
+              "React",
+              "Node.js",
+              "Express"
+            ]
+          },
+          {
+            "id": "s4.r3",
+            "kind": "skills_row",
+            "fields": {
+              "label": "Tools"
+            },
+            "items": [
+              "Git",
+              "MongoDB"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

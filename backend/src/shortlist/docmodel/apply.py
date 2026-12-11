@@ -180,6 +180,12 @@ def _apply_edit(
         upd = {"items": items, "origin": origin, "evidence": evidence}
         tree = replace(tree, node.id, lambda n: n.model_copy(update=upd))
         after = cast(JsonValue, {"items": items, "origin": origin, "evidence": evidence})
+    elif op.op == "rewrite_headline":  # D-87: the header's text line, nothing else
+        node = ix.nodes[_arg(op.node_id, "node_id")]
+        text = " ".join(_arg(op.text, "text").split())
+        before, after = {"text": node.fields.get("text", "")}, {"text": text}
+        fields = {**node.fields, "text": text}
+        tree = replace(tree, node.id, lambda n: n.model_copy(update={"fields": fields}))
     else:  # suggest: recorded, never applied
         before, after = None, op.suggestion
     return tree, Change.model_validate({**change, "before": before, "after": after})
@@ -356,6 +362,9 @@ def _reject(tree: ContentTree, change: Change) -> ContentTree:
     update: dict[str, object] = {}
     if change.op == "hide":
         update["hidden"] = before["hidden"]
+    elif change.op == "rewrite_headline":
+        node = index(tree).nodes[node_id]
+        update["fields"] = {**node.fields, "text": str(before.get("text", ""))}
     elif change.op in ("rewrite_bullet", "rewrite_summary"):
         runs = before["runs"]
         update["runs"] = [Run.model_validate(r) for r in runs] if isinstance(runs, list) else []
