@@ -20,6 +20,7 @@ computed: it says so with the not-run sentinel the CI wrapper looks for.
 
 import argparse
 import asyncio
+import shutil
 import statistics
 import time
 import uuid
@@ -27,8 +28,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from evals.ats_independent import cosine
 from evals.corpus import CorpusError, TailoringCase, load_cases
+from shortlist import rendering
 from shortlist.adapters.generic.presets import presets
+from shortlist.compile.pages import page_text
+from shortlist.compile.support import SUPPORT_ASSETS
+from shortlist.compile.tectonic import compile_tex
 from shortlist.config import get_settings
 from shortlist.docmodel.models import ContentTree, DocumentVersion
 from shortlist.docmodel.text import node_text, tree_text
@@ -37,6 +43,7 @@ from shortlist.llm.budget import Budget
 from shortlist.llm.port import ModelPort, RunCtx
 from shortlist.rules import canon
 from shortlist.rules.linter import lint_bullet
+from shortlist.tailor.ats import ats_score, keyword_hits
 from shortlist.tailor.card_wording import word_cards
 from shortlist.tailor.claim_map import (
     SavedAnswer,
@@ -50,7 +57,7 @@ from shortlist.tailor.facts import answer_fact, extract_context_facts, extract_r
 from shortlist.tailor.fit import PageCounter, fit
 from shortlist.tailor.jd import analyze_jd
 from shortlist.tailor.summary import coverage
-from shortlist.tailor.types import Fact
+from shortlist.tailor.types import Fact, Requirement
 
 PAGE_UNCHANGED_MIN = 0.80  # REVISED.md §9
 P50_MAX_S = 90.0
@@ -74,6 +81,16 @@ class CaseResult:
     cards: int = 0
     applied: int = 0
     hidden: int = 0
+    ats_before: int = 0  # our ATS match score (shortlist.tailor.ats), visible tree text
+    ats_after: int = 0
+    kw_pdf_before: int | None = None  # its keyword part on the text pulled from the compiled PDF
+    kw_pdf_after: int | None = None
+    cos_before: float = 0.0  # independent: JD vs resume word-count cosine (evals/ats_independent)
+    cos_after: float = 0.0
+    new_terms: list[str] = field(default_factory=list)  # JD terms the tailored text added
+    # requirements the person meets (cited facts) whose JD wording still isn't on the page:
+    # the honest keyword wins tailoring left behind
+    met_unshown: list[str] = field(default_factory=list)
     pages_before: int | None = None
     pages_after: int | None = None
     error: str | None = None  # the exception type, never its message
@@ -182,10 +199,46 @@ async def _run(
     res.applied, res.hidden = len(fitted.applied), fitted.hidden
     res.cost = plan.cost_usd + write.cost_usd
     _score(case, tree, fitted.version.tree, res)
+    _ats(jd, reqs, base, fitted.version, res)
+    met_ids = {i.requirement_id for i in items if i.state == "met"}
+    res.met_unshown = [
+        f"{h.requirement} [{'/'.join(h.terms)}; {h.found}]"
+        for h in ats_score(fitted.version.tree, reqs).keywords
+        if h.requirement_id in met_ids and h.found != "exact"
+    ]
     res.changes = _changes(tree, fitted.version.tree)
     res.gaps = [
         r.text for r in reqs if r.id not in {i.requirement_id for i in items if i.state == "met"}
     ]
+
+
+def _pdf_text(version: DocumentVersion) -> str | None:
+    """The text an ATS would extract from the compiled PDF, or None without Tectonic."""
+    settings = get_settings()
+    if shutil.which(settings.tectonic_bin) is None:
+        return None
+    adapter = rendering.adapter_for(version)
+    out = compile_tex(
+        adapter.render(version.tree, version.style).tex, tectonic=settings.tectonic_bin,
+        timeout_s=120, assets={**adapter.assets(version.style), **SUPPORT_ASSETS},
+    )  # fmt: skip
+    return "\n".join(page_text(out.pdf))
+
+
+def _ats(
+    jd: str, reqs: Sequence[Requirement], base: DocumentVersion, after: DocumentVersion,
+    res: CaseResult,
+) -> None:  # fmt: skip
+    before_score, after_score = ats_score(base.tree, reqs), ats_score(after.tree, reqs)
+    res.ats_before, res.ats_after = before_score.score, after_score.score
+    old = {t for h in before_score.keywords for t in h.matched}
+    res.new_terms = sorted({t for h in after_score.keywords for t in h.matched} - old)
+    res.cos_before = cosine(jd, tree_text(base.tree, include_hidden=False))
+    res.cos_after = cosine(jd, tree_text(after.tree, include_hidden=False))
+    pdf_before, pdf_after = _pdf_text(base), _pdf_text(after)
+    if pdf_before is not None and pdf_after is not None:
+        res.kw_pdf_before = keyword_hits(pdf_before, reqs)[1]
+        res.kw_pdf_after = keyword_hits(pdf_after, reqs)[1]
 
 
 def _changes(before: ContentTree, after: ContentTree) -> list[tuple[str, str]]:
@@ -203,11 +256,16 @@ def write_report(results: Sequence[CaseResult], path: Path) -> None:
     for r in results:
         lines += [f"## {r.id} ({r.split})"]
         lines += [f"coverage must {r.must_met}/{r.must_total}, cost ${r.cost:.3f}", ""]
+        lines += [f"ATS {r.ats_before} -> {r.ats_after}; PDF keywords {r.kw_pdf_before} ->"
+                  f" {r.kw_pdf_after}; cosine {r.cos_before:.1f} -> {r.cos_after:.1f};"
+                  f" JD terms added: {', '.join(r.new_terms) or 'none'}", ""]  # fmt: skip
         for before, after in r.changes:
             lines += [f"- before: {before}", f"  after:  {after}", ""]
         if not r.changes:
             lines += ["(no edits stood)", ""]
         lines += ["Gaps (never on the page): " + "; ".join(r.gaps), ""]
+        lines += ["Met but the JD's wording isn't on the page: " + ("; ".join(r.met_unshown)
+                                                                   or "none"), ""]  # fmt: skip
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(chr(10).join(lines), encoding="utf-8")
 
@@ -246,6 +304,11 @@ def summarise(results: Sequence[CaseResult]) -> bool:
               f" drift={r.locked_drift} rules={r.rule_errors} expect_fail={r.expect_failures}"
               f" must={r.must_met}/{r.must_total} cards={r.cards} edits={r.applied}"
               f" hidden={r.hidden} pages={pages} {r.seconds:5.1f}s ${r.cost:.3f}"
+              + f" ats={r.ats_before}->{r.ats_after}"
+              + (f" pdfkw={r.kw_pdf_before}->{r.kw_pdf_after}"
+                 if r.kw_pdf_after is not None else "")
+              + f" cos={r.cos_before:.1f}->{r.cos_after:.1f} new_terms={len(r.new_terms)}"
+              + f" met_unshown={len(r.met_unshown)}"
               + (f"  ERROR {r.error}" if r.error else "")
               + (f"  [{', '.join(r.notes)}]" if r.notes else ""))  # fmt: skip
     ok = [r for r in results if not r.error]
@@ -279,6 +342,17 @@ def summarise(results: Sequence[CaseResult]) -> bool:
         f"  {verdict[gates['cost']]}"
     )
     print("  reads             you read 3 outputs and judge them")
+    if ok:
+        gain = statistics.fmean(r.ats_after - r.ats_before for r in ok)
+        cos_gain = statistics.fmean(r.cos_after - r.cos_before for r in ok)
+        up = sum(r.ats_after > r.ats_before for r in ok)
+        down = sum(r.ats_after < r.ats_before for r in ok)
+        print("ATS match (D-85, informational):")
+        print(f"  our score         mean {statistics.fmean(r.ats_before for r in ok):.1f} ->"
+              f" {statistics.fmean(r.ats_after for r in ok):.1f} ({gain:+.1f});"
+              f" up {up}, down {down}, same {len(ok) - up - down}")  # fmt: skip
+        print(f"  independent cos   mean {cos_gain:+.1f} points;"
+              f" up {sum(r.cos_after > r.cos_before for r in ok)} of {len(ok)}")  # fmt: skip
     return all(gates.values())
 
 

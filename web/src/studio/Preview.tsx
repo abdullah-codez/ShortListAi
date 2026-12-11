@@ -2,6 +2,8 @@ import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useEffect, useRef, useState } from "react";
 import { nodeAt } from "./hit";
+import type { AtsMatch } from "../api/http";
+import { keywordSpots, keywordsOf, type KeywordSpot } from "./keywords";
 import { linkSpots, type LinkSpot } from "./links";
 import type { Preview as PreviewState } from "./stale";
 
@@ -14,6 +16,8 @@ interface PageImage {
   w: number;
   h: number;
   links: LinkSpot[];
+  /** pdf.js text runs, kept so keyword highlights can be placed without re-reading the PDF. */
+  text: unknown[];
 }
 
 /**
@@ -25,11 +29,14 @@ export function PreviewPane({
   updating,
   selected,
   onSelect,
+  keywords = null,
 }: {
   preview: PreviewState | null;
   updating: boolean;
   selected: string | null;
   onSelect: (id: string) => void;
+  /** Highlight the job's keywords the tailored version shows (the ATS match, D-85). */
+  keywords?: AtsMatch | null;
 }) {
   const [pages, setPages] = useState<PageImage[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -54,11 +61,13 @@ export function PreviewPane({
           if (context === null) throw new Error("no canvas");
           await page.render({ canvasContext: context, viewport }).promise;
           const links = linkSpots(await page.getAnnotations(), base.height);
+          const text = (await page.getTextContent()).items as unknown[];
           out.push({
             canvasUrl: canvas.toDataURL("image/png"),
             w: base.width,
             h: base.height,
             links,
+            text,
           });
         }
         if (!state.cancelled) {
@@ -79,6 +88,7 @@ export function PreviewPane({
     return <p className="p-6 text-sm text-slate-500">Preparing the preview…</p>;
   }
   const nodes = preview.layout?.nodes ?? {};
+  const terms = keywords === null ? [] : keywordsOf(keywords);
   return (
     <div ref={ref} className={`relative space-y-4 ${updating ? "opacity-60" : ""}`}>
       {updating && (
@@ -114,6 +124,21 @@ export function PreviewPane({
               alt={`Page ${String(index + 1)}`}
               className="absolute inset-0 h-full w-full"
             />
+            {!updating &&
+              keywordSpots(page.text, page.h, terms).map((spot: KeywordSpot, i) => (
+                <div
+                  key={`kw-${String(i)}`}
+                  data-testid="keyword-highlight"
+                  title={`${spot.added ? "Added by tailoring" : "Already on your resume"}: matches "${spot.requirement}"`}
+                  className={`absolute rounded-sm mix-blend-multiply ${spot.added ? "bg-emerald-300/70" : "bg-yellow-200/70"}`}
+                  style={{
+                    left: spot.x0 * scale,
+                    top: spot.y0 * scale,
+                    width: (spot.x1 - spot.x0) * scale,
+                    height: (spot.y1 - spot.y0) * scale,
+                  }}
+                />
+              ))}
             {!updating &&
               selected !== null &&
               (nodes[selected] ?? [])

@@ -20,7 +20,7 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 
-from shortlist.docmodel.models import DocumentVersion
+from shortlist.docmodel.models import ContentTree, DocumentVersion
 from shortlist.llm.budget import Budget
 from shortlist.llm.errors import LLMError
 from shortlist.llm.port import ModelPort, RunCtx
@@ -30,6 +30,7 @@ from shortlist.store import jobs
 from shortlist.store.events import add_event
 from shortlist.store.repos import documents, resumes
 from shortlist.store.repos import tailor as repo
+from shortlist.tailor.ats import ats_score
 from shortlist.tailor.card_wording import word_cards
 from shortlist.tailor.claim_map import (
     Guarded,
@@ -137,6 +138,11 @@ def answers_to_facts(
     return out
 
 
+def ats_json(tree: ContentTree, reqs: list[Requirement]) -> dict[str, JsonValue]:
+    out: dict[str, JsonValue] = ats_score(tree, reqs).model_dump(mode="json")
+    return out
+
+
 async def run_plan(conn: AsyncConnection, port: ModelPort, *, user_id: UUID, run_id: UUID) -> None:
     run = await repo.get_run(conn, user_id, run_id)
     if run is None or run.status not in ("queued", "running"):
@@ -190,6 +196,9 @@ async def _plan(conn: AsyncConnection, port: ModelPort, run: repo.Run) -> None:
     all_facts = [*facts, *run_facts]
     await _stage(conn, run, "requirements")
     reqs = await analyze_jd(port, run.jd_text, run=ctx)
+    # The resume's ATS match before tailoring, shown while the run goes on (D-85).
+    await repo.update_run(conn, run.user_id, run.id,
+                          coverage={"ats": {"before": ats_json(base.tree, reqs)}})  # fmt: skip
     await _stage(conn, run, "claims")
     guarded = await claim_map(port, reqs, all_facts, saved, run=ctx)
     cards = build_cards(reqs, all_facts, guarded, saved, resume_id=str(run.resume_id),
@@ -312,7 +321,10 @@ async def _write(
         await queue_compile(conn, run.user_id, fitted.version)
         finished = await repo.update_run(
             conn, run.user_id, run.id, from_status=("running",), status="done", stage="done",
-            document_id=edited.start.document_id, coverage=coverage(reqs, items, fitted),
+            document_id=edited.start.document_id,
+            coverage=coverage(reqs, items, fitted) | {"ats": {
+                "before": ats_json(base.tree, reqs), "after": ats_json(fitted.version.tree, reqs),
+            }},
             gap_note=note,
             cost_usd=run.cost_usd + budget.cost_usd, finished_at=datetime.now(UTC),
         )  # fmt: skip

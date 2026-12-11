@@ -91,6 +91,14 @@ def test_the_full_journey(env: Any, case_id: str) -> None:
         run = client.get(f"/v1/tailor-runs/{run_id}", headers=headers).json()
     assert run["status"] == "done", run
     assert run["coverage"]["must_met"] == 1
+    # the ATS match (D-85): before and after, code-computed, and not mixed into coverage
+    assert "ats" not in run["coverage"]
+    before, after = run["ats"]["before"], run["ats"]["after"]
+    assert 0 <= before["score"] <= 100
+    assert 0 <= after["score"] <= 100
+    assert [k["requirement_id"] for k in after["keywords"]] == [
+        k["requirement_id"] for k in before["keywords"]
+    ]
     # 3. the tailored document: one pending change, compiled preview
     doc_id = run["document_id"]
     doc = client.get(f"/v1/documents/{doc_id}", headers=headers).json()

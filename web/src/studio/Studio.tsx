@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import { api, download, type DocumentView, type RunInfo, type StudioOp } from "../api/http";
+import { AtsMeter } from "../flow/AtsMeter";
 import { Button, ErrorNote } from "../flow/ui";
 import type { Route } from "../state/route";
 import { EMPTY_HISTORY, afterEdit, redo, undo, type History } from "./history";
@@ -22,6 +23,7 @@ export function Studio({ id, go }: { id: string; go: (route: Route) => void }) {
   const [run, setRun] = useState<RunInfo | null>(null);
   const [tab, setTab] = useState<Tab>("changes");
   const [busy, setBusy] = useState(false);
+  const [highlight, setHighlight] = useState(true);
 
   const show = useCallback((incoming: DocumentView) => {
     setDoc((current) => acceptVersion(current, incoming));
@@ -134,6 +136,18 @@ export function Studio({ id, go }: { id: string; go: (route: Route) => void }) {
           ← Your resumes
         </button>
         <span className="flex-1" />
+        {run?.ats?.after !== undefined && (
+          <label className="flex items-center gap-1 text-xs">
+            <input
+              type="checkbox"
+              checked={highlight}
+              onChange={(e) => {
+                setHighlight(e.target.checked);
+              }}
+            />
+            Highlight the job&apos;s keywords
+          </label>
+        )}
         <Button
           tone="plain"
           disabled={busy || history.past.length === 0}
@@ -186,6 +200,7 @@ export function Studio({ id, go }: { id: string; go: (route: Route) => void }) {
             updating={updating}
             selected={selected}
             onSelect={setSelected}
+            keywords={highlight && run?.ats?.after !== undefined ? run.ats : null}
           />
         </section>
         <aside className="overflow-auto border-l border-slate-200 p-2">
@@ -204,6 +219,7 @@ export function Studio({ id, go }: { id: string; go: (route: Route) => void }) {
           </nav>
           {tab === "changes" && (
             <div className="space-y-4">
+              {run?.ats != null && <AtsMeter match={run.ats} />}
               <ChangesPanel changes={doc.changes ?? []} send={send} />
               <GapPanel coverage={run?.coverage ?? null} note={run?.gap_note ?? null} />
             </div>

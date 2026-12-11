@@ -40,10 +40,14 @@ class AnswersRequest(BaseModel):
 
 
 def _run_json(run: repo.Run) -> dict[str, Any]:
+    # The ATS match (D-85) rides in the coverage column: `before` once the JD is read, `after`
+    # when the run is done. The API shows it as its own field.
+    stored = dict(run.coverage or {})
+    ats = stored.pop("ats", None)
     return {
         "run_id": str(run.id), "status": run.status, "stage": run.stage,
         "document_id": str(run.document_id) if run.document_id else None,
-        "coverage": run.coverage, "gap_note": run.gap_note, "error": run.error,
+        "coverage": stored or None, "ats": ats, "gap_note": run.gap_note, "error": run.error,
         "cost_usd": run.cost_usd,
     }  # fmt: skip
 
