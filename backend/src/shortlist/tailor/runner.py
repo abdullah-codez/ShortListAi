@@ -52,6 +52,13 @@ from shortlist.tailor.facts import (
 from shortlist.tailor.fit import PageCounter, fit
 from shortlist.tailor.jd import JdTooLong, analyze_jd
 from shortlist.tailor.mirror import with_gains
+from shortlist.tailor.role import (
+    MISMATCH_MESSAGE,
+    RoleDecision,
+    decide,
+    headline_op,
+    role_match,
+)
 from shortlist.tailor.summary import coverage, gap_note
 from shortlist.tailor.types import Card, CardType, ClaimItem, Fact, Requirement
 
@@ -139,8 +146,10 @@ def answers_to_facts(
     return out
 
 
-def ats_json(tree: ContentTree, reqs: list[Requirement]) -> dict[str, JsonValue]:
-    out: dict[str, JsonValue] = ats_score(tree, reqs).model_dump(mode="json")
+def ats_json(
+    tree: ContentTree, reqs: list[Requirement], title: str | None = None
+) -> dict[str, JsonValue]:
+    out: dict[str, JsonValue] = ats_score(tree, reqs, title).model_dump(mode="json")
     return out
 
 
@@ -202,17 +211,27 @@ async def _plan(conn: AsyncConnection, port: ModelPort, run: repo.Run) -> None:
                           coverage={"ats": {"before": ats_json(base.tree, reqs)}})  # fmt: skip
     await _stage(conn, run, "claims")
     guarded = await claim_map(port, reqs, all_facts, saved, run=ctx)
+    # Is this resume for the posting's job, and may its headline take the posting's title (D-87)
+    matched = await role_match(port, run.jd_text, base.tree, run=ctx)
+    role = decide(matched, run.jd_text, base.tree, reqs, guarded.items)
+    log.info("tailor.role", run_id=str(run.id), relation=role.relation, action=role.action,
+             must_met=role.must_met, must_total=role.must_total)  # fmt: skip
+    if role.action == "mismatch":
+        await fail_run(conn, run, "role_mismatch", MISMATCH_MESSAGE)
+        return
+    await repo.update_run(conn, run.user_id, run.id, coverage={"ats": {
+        "before": ats_json(base.tree, reqs, role.posting_title)}})  # fmt: skip
     cards = build_cards(reqs, all_facts, guarded, saved, resume_id=str(run.resume_id),
                         bullets=card_nodes(base.tree))  # fmt: skip
     cards = await word_cards(port, cards, run=ctx)
-    cards = with_gains(cards, reqs, base.tree)  # what a yes adds to the ATS match (D-86)
+    cards = with_gains(cards, reqs, base.tree, role.posting_title)  # what a yes adds (D-86)
     payload: dict[str, JsonValue] = {"user_id": str(run.user_id), "run_id": str(run.id)}
     async with conn.transaction():
         await repo.update_run(
             conn, run.user_id, run.id,
             requirements=[r.model_dump(mode="json") for r in reqs],
             claim_map={"items": [i.model_dump(mode="json") for i in guarded.items],
-                       "relevance": guarded.relevance},
+                       "relevance": guarded.relevance, "role": role.model_dump(mode="json")},
             cards=[c.model_dump(mode="json") for c in cards], cost_usd=budget.cost_usd,
         )  # fmt: skip
         if cards:
@@ -289,7 +308,8 @@ async def apply_card_answers(
     await repo.update_run(
         conn, run.user_id, run.id,
         claim_map={"items": [i.model_dump(mode="json") for i in settled],
-                   "relevance": (run.claim_map or {}).get("relevance", {})},
+                   "relevance": (run.claim_map or {}).get("relevance", {}),
+                   "role": (run.claim_map or {}).get("role")},
     )  # fmt: skip
     return settled
 
@@ -306,7 +326,13 @@ async def _write(
     rows = await repo.list_facts(conn, run.user_id, run.resume_id, None)
     rows += await repo.list_facts(conn, run.user_id, run.resume_id, run.id)
     facts = [_fact(r) for r in rows]
-    edited = await tailor_edits(port, base, reqs, items, facts, run_id=run.id, run=ctx)
+    raw_role = (run.claim_map or {}).get("role")
+    role = RoleDecision.model_validate(raw_role) if raw_role else None
+    title = role.posting_title if role else None
+    by_id = {f.id: f for f in facts}
+    headline = headline_op(role, items, reqs, by_id) if role else None
+    edited = await tailor_edits(port, base, reqs, items, facts, run_id=run.id, run=ctx,
+                                headline=headline)  # fmt: skip
     resume = await resumes.get(conn, run.user_id, run.resume_id)
     fitted = await fit(
         port, edited.start, edited.kept, reqs, items, facts,
@@ -325,7 +351,8 @@ async def _write(
             conn, run.user_id, run.id, from_status=("running",), status="done", stage="done",
             document_id=edited.start.document_id,
             coverage=coverage(reqs, items, fitted) | {"ats": {
-                "before": ats_json(base.tree, reqs), "after": ats_json(fitted.version.tree, reqs),
+                "before": ats_json(base.tree, reqs, title),
+                "after": ats_json(fitted.version.tree, reqs, title),
             }},
             gap_note=note,
             cost_usd=run.cost_usd + budget.cost_usd, finished_at=datetime.now(UTC),

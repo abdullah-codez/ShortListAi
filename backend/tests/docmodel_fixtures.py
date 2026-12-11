@@ -30,6 +30,11 @@ def tree_data() -> dict[str, Any]:
                             "kind": "contact",
                             "fields": {"type": "email", "text": "alex@example.com"},
                         },
+                        {
+                            "id": "c2",
+                            "kind": "contact",
+                            "fields": {"type": "text", "text": "Data Analyst"},
+                        },
                     ],
                 },
                 {

@@ -20,6 +20,7 @@ from shortlist.tailor.claim_map import OWNERSHIP_VERBS, ClaimMapOutput, ModelCla
 from shortlist.tailor.edits import EditsOutput, SupportOutput, SupportResult
 from shortlist.tailor.facts import FactsOutput, RawFact, numbers_in
 from shortlist.tailor.jd import RawRequirement, RequirementsOutput
+from shortlist.tailor.role import RoleMatchOutput
 from tests.integration import test_api_flow
 from tests.integration.test_api_flow import PDF, _run, _token, _upload
 from tests.integration.test_tailor_plan import drain, first_bullet
@@ -78,6 +79,7 @@ def tailored(client: Any, settings: Any, storage: Any, user: UUID) -> dict[str, 
                                                         priority="must", kind="experience")]),
         ClaimMapOutput(items=[ModelClaim(requirement_id="q_1", state="met", match="direct",
                                          fact_ids=["f_1"])]),
+        RoleMatchOutput(posting_title="Engineer", relation="related", reason="r"),
         *([CardWordingOutput(items=[])] if asked else []),
         EditsOutput(ops=[{"op_id": "e1", "op": "rewrite_bullet", "node_id": node_id,
                           "text": text.rstrip(".") + " for the team", "cites": {"text": ["f_1"]},

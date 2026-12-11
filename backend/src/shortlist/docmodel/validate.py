@@ -6,7 +6,8 @@ batch is checked against its own earlier ops. The API maps `InvalidOp` to `400 i
 the op index and reason.
 
 There is deliberately no edit op that writes a locked field (invariant 2), and none that deletes
-(invariant 4). D-49 and D-50 record the rules beyond the spec's table.
+(invariant 4). The one exception is `rewrite_headline`: the header's own text line (the title
+the person presents, never an entry's job title), D-87. D-49 and D-50 record the rules beyond the spec's table.
 """
 
 import re
@@ -46,12 +47,14 @@ TAILOR_ITEM_MAX = 60  # D-50: one skills/tech item written by tailoring
 TAILOR_ITEMS_MAX = 40  # D-50: items in one row or tech list
 SUGGEST_NOTE_MAX = 140  # D-50
 SUGGEST_TITLE_MAX = 60  # D-50
+HEADLINE_TEXT_MAX = 80  # D-87: a job title, not a sentence
 BOLD_MARK = re.compile(r"\*\*(.+?)\*\*")
 
 # The part of a node each edit op changes. One op per (node, aspect) per batch (D-50).
 OP_ASPECT = {
     "rewrite_bullet": "text",
     "rewrite_summary": "text",
+    "rewrite_headline": "text",
     "rewrite_skills_row": "items",
     "rewrite_tech": "items",
     "move": "position",
@@ -72,6 +75,7 @@ class Rule(StrEnum):
     CITES_OTHER_ENTRY = "cites_other_entry"  # no claim built from another job's facts
     TEXT_LENGTH = "text_length"
     REWRITE_TARGET = "rewrite_target"  # rewrite_bullet targets a bullet
+    HEADLINE_TARGET = "headline_target"  # rewrite_headline targets the header's text line
     ADD_PARENT = "add_parent"  # add_bullet goes into an entry
     ADD_DUPLICATE_BASIS = "add_duplicate_basis"  # facts already behind a visible bullet there
     AFTER_NOT_SIBLING = "after_not_sibling"
@@ -154,6 +158,7 @@ _EDIT_ARGS: dict[str, frozenset[str]] = {
     "rewrite_skills_row": frozenset({"node_id", "items"}),
     "rewrite_tech": frozenset({"node_id", "items"}),
     "rewrite_summary": frozenset({"node_id", "text"}),
+    "rewrite_headline": frozenset({"node_id", "text"}),
     "suggest": frozenset({"suggestion"}),
 }
 _EDIT_REQUIRED: dict[str, frozenset[str]] = {
@@ -176,7 +181,7 @@ def _check_args(op: EditOp) -> None:
     )
     if op.op == "suggest":
         _require(not op.cites, Rule.WRONG_ARGS, "suggest carries no cites")
-    elif op.op in ("rewrite_bullet", "add_bullet", "rewrite_summary"):
+    elif op.op in ("rewrite_bullet", "add_bullet", "rewrite_summary", "rewrite_headline"):
         _require(set(op.cites) <= {"text"}, Rule.WRONG_ARGS, f"{op.op} cites only under 'text'")
     elif op.op in ("move", "hide"):
         _require(not op.cites, Rule.WRONG_ARGS, f"{op.op} carries no cites")
@@ -406,6 +411,16 @@ def check_edit_op(
         )
         _pinned(ix, node)
         _check_text(op, SUMMARY_TEXT_MAX)
+    elif op.op == "rewrite_headline":
+        node = _node(ix, op.node_id)
+        _require(
+            node.kind == "contact" and node.fields.get("type") == "text"
+            and ix.nodes[ix.parent[node.id] or ""].kind == "header",
+            Rule.HEADLINE_TARGET,
+            f"{node.id} isn't the header's text line",
+        )  # fmt: skip
+        _pinned(ix, node)
+        _check_text(op, HEADLINE_TEXT_MAX)
     else:  # suggest
         _check_suggestion(tree, op.suggestion)
 

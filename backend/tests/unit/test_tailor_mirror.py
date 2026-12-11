@@ -127,3 +127,14 @@ def test_a_new_op_never_takes_a_writer_ops_id() -> None:
     theirs = EditOp(op_id="kw1", op="move", node_id="s2.e1.b2", parent_id="s2.e1", reason="x")
     out = merge([theirs], mirror_ops(tree, [RELATIONAL], [met()], FACTS), tree)
     assert [o.op_id for o in out] == ["kw1", "kw2"]
+
+
+def test_the_jobs_abbreviation_is_added_when_the_page_spells_it_out() -> None:
+    nlp = Fact(id="f_9", kind="achievement", source="resume", node_id="s2.e1.b1",
+               text="Built natural language processing pipelines for course feedback")  # fmt: skip
+    adds = mirror_ops(base().tree, [req(["NLP"], ["NLP"])], [met(facts=("f_9",))],
+                      {**FACTS, "f_9": nlp})  # fmt: skip
+    assert [t for terms in adds.values() for t, _, _ in terms] == ["NLP"]
+    # never an unrelated pair: "ML" is not shown by natural language processing
+    assert mirror_ops(base().tree, [req(["ML"], ["ML"])], [met(facts=("f_9",))],
+                      {**FACTS, "f_9": nlp}) == {}  # fmt: skip

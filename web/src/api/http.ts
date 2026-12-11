@@ -106,6 +106,8 @@ export interface AtsScore {
   keywords: KeywordHit[];
   sections: Record<string, boolean>;
   contact: Record<string, boolean>;
+  title?: string | null; // the posting's job title (D-87), when known
+  title_found?: boolean | null;
 }
 
 export interface AtsMatch {

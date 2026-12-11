@@ -20,6 +20,10 @@ const FAILURES: Record<string, string> = {
     "The writing service is unavailable right now. Nothing was used from today's quota.",
   budget_exceeded: "This job description was too much for one run. Try a shorter one.",
   text_too_long: "That job description is too long.",
+  role_mismatch:
+    "This resume is for a different kind of role than this job, so tailoring it wouldn't help. " +
+    "Upload a resume for this field, or tailor this one to a job closer to it. " +
+    "Today's quota was not used.",
 };
 
 const finished = (run: RunInfo) => run.status === "done" || run.status === "failed";

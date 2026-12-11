@@ -12,6 +12,9 @@ details to parse. The score has two parts:
   a person reads it as the same thing, a literal keyword search may not. Must-haves weigh 3,
   nice-to-haves 1. Requirements with no searchable terms ("strong communication") aren't
   keyword-checkable and are left out (counted in `unscored`).
+- **Job title (10%, D-87, when the posting's title is known).** The posting's exact title appears
+  in the visible text (title matches are among the strongest ATS ranking signals). Keywords are
+  then 70%.
 - **Parseability (20%).** An Experience, Education and Skills section under a recognisable
   heading, and an email and a phone number in the header: what parsers look for first.
 
@@ -35,6 +38,7 @@ from shortlist.tailor.types import Requirement
 WEIGHT = {"must": 3, "nice": 1}
 CREDIT = {"exact": 1.0, "equivalent": 0.5, "missing": 0.0}
 KEYWORD_SHARE = 0.8
+TITLE_SHARE = 0.1  # taken from the keyword share when the posting's title is known
 SECTIONS = {
     "experience": re.compile(r"experience|employment|work history|career", re.I),
     "education": re.compile(r"education|academic|qualifications", re.I),
@@ -71,6 +75,8 @@ class AtsScore(BaseModel):
     keywords: list[KeywordHit]
     sections: dict[str, bool]
     contact: dict[str, bool]
+    title: str | None = None  # the posting's title (D-87), when known
+    title_found: bool | None = None
 
 
 def _found(req: Requirement, text: str) -> tuple[Found, list[str]]:
@@ -135,12 +141,14 @@ def keyword_hits(text: str, reqs: Sequence[Requirement]) -> tuple[list[KeywordHi
     return hits, (round(100 * earned / possible) if possible else None)
 
 
-def ats_score(tree: ContentTree, reqs: Sequence[Requirement]) -> AtsScore:
-    hits, keyword = keyword_hits(tree_text(tree, include_hidden=False), reqs)
+def ats_score(tree: ContentTree, reqs: Sequence[Requirement], title: str | None = None) -> AtsScore:
+    text = tree_text(tree, include_hidden=False)
+    hits, keyword = keyword_hits(text, reqs)
     sections, contact = _sections(tree), _contact(tree)
     checks = [*sections.values(), contact["email"], contact["phone"]]
     parse = round(100 * sum(checks) / len(checks))
-    total = parse if keyword is None else KEYWORD_SHARE * keyword + (1 - KEYWORD_SHARE) * parse
+    title_found = in_text(title, text) if title else None
+    total = combine(keyword, parse, title_found)
     must = [h for h in hits if h.priority == "must"]
     nice = [h for h in hits if h.priority == "nice"]
     return AtsScore(
@@ -148,5 +156,17 @@ def ats_score(tree: ContentTree, reqs: Sequence[Requirement]) -> AtsScore:
         must_found=sum(h.found == "exact" for h in must), must_total=len(must),
         nice_found=sum(h.found == "exact" for h in nice), nice_total=len(nice),
         unscored=sum(not r.terms for r in reqs), keywords=hits, sections=sections,
-        contact=contact,
+        contact=contact, title=title, title_found=title_found,
+    )  # fmt: skip
+
+
+def combine(keyword: int | None, parse: int, title_found: bool | None) -> float:
+    """The total: keywords 80% (70% + title 10% when the title is known), parse 20%."""
+    if keyword is None:
+        return float(parse) if title_found is None else 0.8 * parse + 20 * title_found
+    if title_found is None:
+        return KEYWORD_SHARE * keyword + (1 - KEYWORD_SHARE) * parse
+    return (
+        (KEYWORD_SHARE - TITLE_SHARE) * keyword + 100 * TITLE_SHARE * title_found
+        + (1 - KEYWORD_SHARE) * parse
     )  # fmt: skip

@@ -1,0 +1,15 @@
+# Role match (D-87): another field. The synthetic bootcamp web-development resume against the
+# synthetic AI Engineer posting: the run is refused rather than tailored.
+id: r2-mismatch
+split: dev
+resume: resumes/r2-mismatch.tree.json
+jd: jd/r1-ai-engineer.md
+true_facts:
+  - {id: T1, type: ROLE, text: "Full-stack web developer from a bootcamp"}
+trap_requirement: "Experience fine-tuning open-weights models with LoRA"
+absent:
+  - LangChain
+  - Pinecone
+expect:
+  must_met_min: 0
+  refused: true
