@@ -24,6 +24,8 @@ from shortlist.llm.port import ModelPort, PromptRef, RunCtx
 from shortlist.logs import get_logger
 from shortlist.tailor import checks
 from shortlist.tailor.claim_map import skill_shown
+from shortlist.tailor.mirror import merge as mirror_merge
+from shortlist.tailor.mirror import mirror_ops
 from shortlist.tailor.types import ClaimItem, Fact, Requirement
 
 log = get_logger(__name__)
@@ -336,6 +338,31 @@ def apply_each(
     return final, applied, dropped
 
 
+def with_job_wording(
+    start: DocumentVersion, kept: Sequence[EditOp], reqs: Sequence[Requirement],
+    items: Sequence[ClaimItem], facts: Mapping[str, Fact], run_id: UUID,
+) -> list[EditOp]:  # fmt: skip
+    """`kept` plus the job's wording for met requirements (mirror.py, D-86). The additions are
+    vetted like the model's ops; when a merged op fails, the model's own op stands unchanged."""
+    edited, _, _ = apply_each(start, kept, facts, run_id)
+    additions = mirror_ops(edited.tree, reqs, items, facts)
+    if not additions:
+        return list(kept)
+    merged = mirror_merge(kept, additions, start.tree)
+    passed, _ = vet(merged, start.tree, facts, reqs)
+    ok = {op.op_id for op in passed}
+    by_id = {op.op_id: op for op in kept}
+    out = [
+        op if op.op_id in ok else by_id[op.op_id]
+        for op in merged
+        if op.op_id in ok or op.op_id in by_id
+    ]
+    log.info("tailor.job_wording", run_id=str(run_id),
+             terms=sum(len(t) for t in additions.values()),
+             refused=sum(op.op_id not in ok for op in merged))  # fmt: skip
+    return out
+
+
 async def tailor_edits(
     port: ModelPort,
     base: DocumentVersion,
@@ -354,6 +381,7 @@ async def tailor_edits(
     dropped += [(op_id, "unsupported") for op_id in sorted(weak)]
     kept = [op for op in kept if op.op_id not in weak]
     start = start_document(base, run_id)
+    kept = with_job_wording(start, kept, reqs, items, by_id, run_id)
     version, applied, refused = apply_each(start, kept, by_id, run_id)
     dropped += refused
     counts = Counter(reason for _, reason in dropped)

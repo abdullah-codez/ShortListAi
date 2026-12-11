@@ -51,6 +51,7 @@ from shortlist.tailor.facts import (
 )
 from shortlist.tailor.fit import PageCounter, fit
 from shortlist.tailor.jd import JdTooLong, analyze_jd
+from shortlist.tailor.mirror import with_gains
 from shortlist.tailor.summary import coverage, gap_note
 from shortlist.tailor.types import Card, CardType, ClaimItem, Fact, Requirement
 
@@ -204,6 +205,7 @@ async def _plan(conn: AsyncConnection, port: ModelPort, run: repo.Run) -> None:
     cards = build_cards(reqs, all_facts, guarded, saved, resume_id=str(run.resume_id),
                         bullets=card_nodes(base.tree))  # fmt: skip
     cards = await word_cards(port, cards, run=ctx)
+    cards = with_gains(cards, reqs, base.tree)  # what a yes adds to the ATS match (D-86)
     payload: dict[str, JsonValue] = {"user_id": str(run.user_id), "run_id": str(run.id)}
     async with conn.transaction():
         await repo.update_run(

@@ -113,6 +113,7 @@ flowchart TD
 | `write_edits` | `write` / `tailor_edits` | Visible tree + facts + `met` items + style hints + writing rules → `EditOp[]` | Schema |
 | `verify` | code + `verify` / `verify_support` | Checks every op (below) | — |
 | `fix_once` | `write` / `tailor_fix` | Failing ops plus their reasons → corrected ops. One round | Ops that still fail are dropped, so the original text stays |
+| `job_wording` | code (`tailor/mirror.py`, D-86) | For each `met` requirement whose JD terms aren't on the page, adds the posting's own term to the best-fitting skills row when a cited fact shows it (same skill, or a listed specific → general equivalent). Short skill names only (≤ 4 words), one term per requirement, never a new row or section. Folded into the writer's op on that row, else a new `rewrite_skills_row` op | Re-vetted by `vet`; a failing addition is dropped and the writer's op stands |
 | `apply` | code | Applies ops → new document version with `Change` records | `docmodel/validate.py` |
 | `compile` | compile worker | PDF + layout map | — |
 | `fit` | code (+ `write` / `tailor_tighten`) | See "Fit" | — |
@@ -133,6 +134,7 @@ General → specific is never equivalent: "vector database" does not imply Pinec
   - Metric and ownership cards are asked only about visible **bullets** with at least 4 words that are not skill terms. Never about skills rows, entry lines, paragraphs or tech lists.
 - `value = priority_weight (must 3, nice 1) × relevance (0–1 from claim_map) × novelty (0 if the key is already answered)`.
 - Ask at most **5**. Ties go to must-haves, then metrics.
+- **What a yes is worth** (D-86): a yes/no skill card whose yes would put the posting's term on the page (through `job_wording`) says so in its `why`, with the ATS match points it adds: "A yes adds “Kubernetes” to your resume: ATS match +8." Computed by the same code as the meter. No promise when a yes can't land the term (the requirement wants years or professional use, or its term isn't a short skill name the card's skill stands for).
 - Questions are plain-language and second person, with no leading wording. Write "Have you used Kubernetes, even in a side project?", not "You have Kubernetes experience, right?".
 - A metric card says what kind of number helps (how many, how much, how fast), shows the bullet as `context`, and gives a generic `hint`.
 - **Wording** (`card_wording`, role `plan`, one call when a metric or ownership card is asked): the model words those questions; code keeps its own wording when the model's has a digit, names a technology the bullet doesn't, or gives a unit outside the allow-list, and on a model failure (D-78). The wording is display text only.
