@@ -622,6 +622,8 @@ def _merge(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 RIGHT_GAP_EM = 3.0  # a gap this wide before the last spans makes them the right-aligned part
 RIGHT_EDGE_SLACK = 12.0  # pt: the right part ends this close to the text's right edge
+LINK_GAP_EM = 1.5  # a link or handle at the right edge needs only this gap (an icon sits in it)
+_RIGHT_LINK = re.compile(r"^(?:/\S|@\w|https?://|www\.)|^[\w\-]+\.(?:com|org|net|io|dev)/", re.I)
 _DATE = re.compile(r"(?:19|20)\d\d|\bPresent\b|\bCurrent\b", re.I)
 
 
@@ -630,8 +632,12 @@ def _split_row(line: Line, right_edge: float) -> tuple[list[Span], list[Span]]:
     a wide gap."""
     spans = line.spans
     for k in range(len(spans) - 1, 0, -1):
-        wide = spans[k].x0 - spans[k - 1].x1 > RIGHT_GAP_EM * spans[k].size
-        if spans[-1].x1 >= right_edge - RIGHT_EDGE_SLACK and wide:
+        gap = spans[k].x0 - spans[k - 1].x1
+        wide = gap > RIGHT_GAP_EM * spans[k].size
+        # a link after a smaller gap: a profile icon (dropped as decoration) sat in the gap
+        link = k == len(spans) - 1 and gap > LINK_GAP_EM * spans[k].size
+        link = link and bool(_RIGHT_LINK.match(spans[k].text.strip()))
+        if spans[-1].x1 >= right_edge - RIGHT_EDGE_SLACK and (wide or link):
             return spans[:k], spans[k:]
     return spans, []
 

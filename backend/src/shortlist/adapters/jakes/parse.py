@@ -31,6 +31,7 @@ from shortlist.docmodel.models import (
     EntryRow,
     FieldStyle,
     Node,
+    Slot,
     StyleSpec,
 )
 from shortlist.docmodel.palette import PALETTE
@@ -595,8 +596,18 @@ class _Parser:
         fields = {k: v for k, v in base.fields.items()}
         items = list(base.items)
         styles = _restyled(base, "", {})
+        one_row = layout == "project" or len(rows) == 1
+        rest = self.renderer.leftover(base, rows[:1] if one_row else rows[:3])
+        if (
+            rest
+            and len(heads) > 1
+            and heads[-1][1].strip() == f"\\resumeSubSubheading{{{rest}}}{{}}"
+        ):
+            heads = heads[:-1]  # the unchanged line of text no row shows: its fields stay
         first = heads[0][1].strip()
-        if first.startswith("\\resumeProjectHeading"):
+        if first.startswith("\\resumeEntryHead"):  # the generic class's rows with no empty one
+            cells = self.entry_head_cells(heads, rows)
+        elif first.startswith("\\resumeProjectHeading"):
             left, i = _group(first, len("\\resumeProjectHeading"))
             right, j = _group(first, i)
             if j != len(first):
@@ -619,7 +630,11 @@ class _Parser:
                 a, k = _group(extra, len("\\resumeSubSubheading"))
                 b, k = _group(extra, k)
                 cells += [(rows[2].left, a, False), (rows[2].right, b, False)]
-        if len(heads) > (2 if len(rows) == 3 and not first.startswith("\\resumeProject") else 1):
+        if first.startswith("\\resumeEntryHead"):
+            limit = len(cells) // 2
+        else:
+            limit = 2 if len(rows) == 3 and not first.startswith("\\resumeProject") else 1
+        if len(heads) > limit:
             raise _NoMatch("leftover row changed")  # can't tell which field it was
         for slot, tex, project in cells:
             if slot is None:
@@ -647,6 +662,28 @@ class _Parser:
                 else:
                     fields["url"] = values["url"]
         return fields, items, styles
+
+    def entry_head_cells(
+        self, heads: list[tuple[int, str]], rows: list[EntryRow]
+    ) -> list[tuple[Slot | None, str, bool]]:
+        """Cells of `\\resumeEntryHead{a}{..}{..}` and the `\\resumeEntryRow`s after it: each names
+        the row its cells belong to; rows it leaves out were empty."""
+        cells: list[tuple[Slot | None, str, bool]] = []
+        seen: set[int] = set()
+        for k, (_, line) in enumerate(heads):
+            head = line.strip()
+            macro = "\\resumeEntryHead" if k == 0 else "\\resumeEntryRow"
+            if not head.startswith(macro):
+                break  # a leftover row: the caller's count check refuses it
+            letter, i = _group(head, len(macro))
+            left, i = _group(head, i)
+            right, i = _group(head, i)
+            index = ("a", "b", "c").index(letter) if letter in ("a", "b", "c") else -1
+            if i != len(head) or not 0 <= index < min(len(rows), 3) or index in seen:
+                raise _NoMatch("entry row")
+            seen.add(index)
+            cells += [(rows[index].left, left, False), (rows[index].right, right, False)]
+        return cells
 
     def slot(self, slot: Any, tex: str, project: bool) -> dict[str, Any]:
         sep = _sep(slot.separator)
@@ -681,7 +718,10 @@ class _Parser:
         return out
 
 
-_HEADING_ROWS = ("\\resumeSubheading", "\\resumeProjectHeading", "\\resumeSubSubheading")
+_HEADING_ROWS = (
+    "\\resumeSubheading", "\\resumeProjectHeading", "\\resumeSubSubheading",
+    "\\resumeEntryHead", "\\resumeEntryRow",
+)  # fmt: skip
 
 
 def _is_heading_row(line: str) -> bool:

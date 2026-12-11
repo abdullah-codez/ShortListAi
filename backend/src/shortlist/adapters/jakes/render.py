@@ -375,11 +375,7 @@ class _Renderer:
             lines.append(f"    \\resumeProjectHeading{{{left}}}{{{right}}}")
             used = rows[:1]
         else:
-            cells = [self.slot(node, s, project=False) for r in rows[:2] for s in (r.left, r.right)]
-            lines.append("    \\resumeSubheading" + "".join(f"{{{c}}}" for c in cells))
-            if len(rows) == 3:
-                extra = [self.slot(node, s, project=False) for s in (rows[2].left, rows[2].right)]
-                lines.append("    \\resumeSubSubheading" + "".join(f"{{{c}}}" for c in extra))
+            lines += self.subheading(node, rows)
             used = rows[:3]
         if rest := self.leftover(node, used):  # never drop text the rows don't place (D-53)
             lines.append(f"    \\resumeSubSubheading{{{rest}}}{{}}")
@@ -401,6 +397,16 @@ class _Renderer:
             for child in children:
                 lines += self.raw(child)
         lines.append(f"%@end:{node.id}")
+        return lines
+
+    def subheading(self, node: Node, rows: list[EntryRow]) -> list[str]:
+        """An entry's heading rows: two in `\\resumeSubheading`, a third in
+        `\\resumeSubSubheading`."""
+        cells = [self.slot(node, s, project=False) for r in rows[:2] for s in (r.left, r.right)]
+        lines = ["    \\resumeSubheading" + "".join(f"{{{c}}}" for c in cells)]
+        if len(rows) == 3:
+            extra = [self.slot(node, s, project=False) for s in (rows[2].left, rows[2].right)]
+            lines.append("    \\resumeSubSubheading" + "".join(f"{{{c}}}" for c in extra))
         return lines
 
     def list_macros(self, owner: Node) -> tuple[str, str]:

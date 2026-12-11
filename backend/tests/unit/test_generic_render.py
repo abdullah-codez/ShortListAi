@@ -289,3 +289,32 @@ def test_header_lines_must_be_small_positive_numbers() -> None:
     style["adapter_params"] = {"header_lines": [0, 2]}
     with pytest.raises(ValueError, match="header_lines"):
         render(style=style)
+
+
+# --------------------------------------------------------------------------- empty entry rows
+
+DATES = "June 2020 \u2013 Present"
+HEAD = r"\resumeEntryHead{b}{Gitlytics}{" + DATES + "}"
+
+
+def test_an_empty_entry_row_is_left_out() -> None:
+    tex = render()  # the sample's projects have no org or location: row a is empty
+    assert HEAD in tex
+    assert r"\resumeSubheading{}{}{Gitlytics}" not in tex
+
+
+def test_an_entry_head_row_edited_in_code_is_read_back() -> None:
+    v = version()
+    tex = ADAPTER.render(v.tree, v.style).tex
+    result = ADAPTER.parse(tex.replace(HEAD, HEAD.replace("Gitlytics", "Gitlytics Pro"), 1), v)
+    entry = next(n for n in walk(result.tree.root) if n.fields.get("title") == "Gitlytics Pro")
+    assert entry.kind == "entry"
+    assert entry.fields["dates"] == DATES
+
+
+def test_an_entry_head_naming_a_row_twice_is_refused() -> None:
+    v = version()
+    tex = ADAPTER.render(v.tree, v.style).tex
+    bad = HEAD + "\n    " + r"\resumeEntryRow{b}{Again}{}"
+    with pytest.raises(TexParseError):
+        ADAPTER.parse(tex.replace(HEAD, bad, 1), v)
