@@ -40,6 +40,7 @@ from shortlist.compile.layout import (
     instrument,
 )
 from shortlist.compile.pages import glyph_boxes, page_count, page_sizes, png_bytes, render_pages
+from shortlist.compile.sandbox import harden
 from shortlist.compile.scan import scan
 from shortlist.compile.support import SUPPORT_ASSETS
 from shortlist.compile.tectonic import CompileFailed, CompileOutput, FailureKind, compile_tex
@@ -113,27 +114,38 @@ def _check_and_store(out: CompileOutput, payload: CompilePayload, storage: Stora
     return Compiled(prefix=prefix, pages=len(images), layout=layout)
 
 
-async def compile_payload(
-    payload: CompilePayload, *, storage: Storage, settings: Settings
-) -> Compiled:
-    """Scan, compile, check and store one document version. Raises CompileFailed or StorageError."""
-    violations = await asyncio.to_thread(scan, payload.tex)
+def compile_document(
+    tex: str, spans: dict[str, tuple[int, int]], fonts: Sequence[str], settings: Settings
+) -> CompileOutput:
+    """Blocking: scan `tex`, mark a copy for the layout map and compile it. Raises CompileFailed.
+
+    The one compile path for user documents (the worker) and the image warm-up, so the bundle
+    baked into the compiler image holds exactly what real jobs load (D-84)."""
+    violations = scan(tex)
     if violations:
         first = violations[0]
         raise CompileFailed(
             FailureKind.FORBIDDEN_PRIMITIVE, f"{first.what} isn't allowed", line=first.line
         )
-    marked = instrument(payload.tex, payload.spans)
-    if await asyncio.to_thread(scan, marked):  # ours; a span that cut a command shows here
+    marked = instrument(tex, spans)
+    if scan(marked):  # ours; a span that cut a command shows here
         raise LayoutError("the marked document doesn't pass the scan")
-    assets = {**await asyncio.to_thread(_assets, payload.fonts), **SUPPORT_ASSETS}
-    out = await asyncio.to_thread(
-        compile_tex,
+    return compile_tex(
         marked,
         tectonic=settings.tectonic_bin,
         timeout_s=settings.compile_timeout_s,
-        assets=assets,
+        assets={**_assets(fonts), **SUPPORT_ASSETS},
         env=compile_env(),
+        only_cached=settings.tectonic_only_cached,
+    )
+
+
+async def compile_payload(
+    payload: CompilePayload, *, storage: Storage, settings: Settings
+) -> Compiled:
+    """Scan, compile, check and store one document version. Raises CompileFailed or StorageError."""
+    out = await asyncio.to_thread(
+        compile_document, payload.tex, payload.spans, payload.fonts, settings
     )
     return await asyncio.to_thread(_check_and_store, out, payload, storage)
 
@@ -315,6 +327,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--once", action="store_true", help="drain the queue, then exit")
     args = parser.parse_args(argv)
     configure_logging()
+    # Tectonic runs as this user: keep this process's environment (the secrets) out of its
+    # reach through /proc (compile/sandbox.py, D-84). A no-op off Linux.
+    log.info("compile.hardened", nondumpable=harden())
     try:
         # psycopg's async mode needs a selector event loop (Windows defaults to proactor).
         asyncio.run(serve(get_settings(), once=args.once), loop_factory=asyncio.SelectorEventLoop)

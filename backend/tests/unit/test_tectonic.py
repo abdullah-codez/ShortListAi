@@ -19,6 +19,13 @@ def test_argv_is_untrusted_with_synctex_and_never_shell_escape(tmp_path: Path) -
     assert not any(a.startswith("-Z") or "shell-escape" in a for a in argv)
 
 
+def test_only_cached_adds_the_flag_and_is_off_by_default(tmp_path: Path) -> None:
+    assert "--only-cached" not in tectonic_command("tectonic", tmp_path / "main.tex", tmp_path)
+    argv = tectonic_command("tectonic", tmp_path / "main.tex", tmp_path, only_cached=True)
+    assert "--only-cached" in argv
+    assert argv[-1] == str(tmp_path / "main.tex")
+
+
 def test_r8_reports_tectonics_own_error_with_line() -> None:
     stderr = (
         "note: Running TeX ...\n"

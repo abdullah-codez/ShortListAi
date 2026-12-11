@@ -1,0 +1,11 @@
+# Allow-list: images get only what they need. Secrets (.env), real resumes (corpus/private),
+# local data (.data) and dependency folders never enter a build context (docs/SECURITY.md).
+*
+!README.md
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/src/
+!backend/fonts/
+!corpus/replica/synthetic/*.json
+**/__pycache__
+**/*.pyc

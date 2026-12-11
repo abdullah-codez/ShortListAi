@@ -1,5 +1,6 @@
 # Local development services. Postgres 16 plus the dev-only Supabase Auth shim (D-35).
-# Per-process images (api, worker, compiler) are added with their tasks.
+# The compile worker's sandboxed image is the `compiler` profile (M5-T1, D-84); the API and job
+# worker images come with deployment (M5-T2).
 name: shortlist
 
 services:
@@ -20,6 +21,33 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # The compile worker in its sandbox (docs/SECURITY.md → Compile sandbox). Locally:
+  #   docker compose -f infra/docker-compose.yml --profile compiler up --build compiler
+  # instead of `make compiler`. Secrets come from the shell, never from a file in the image.
+  compiler:
+    profiles: ["compiler"]
+    build:
+      context: ..
+      dockerfile: infra/compiler.Dockerfile
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 2g
+    cpus: 2
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/shortlist
+      STORAGE_BACKEND: local
+    volumes:
+      # Local storage is shared with the API on the host (dev only; production uses Supabase).
+      - ../.data/storage:/data/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:
