@@ -15,12 +15,12 @@ Resumes are personal data. The compiler runs user-editable LaTeX. Those two fact
 
 ## Compile sandbox
 
-The compile worker is the only process that runs Tectonic on user-influenced input. (The one exception is `make setup`'s warm-up, `shortlist.compile.warmup`, which compiles a fixed built-in document with `--untrusted` to pre-fetch the bundle on a developer machine.)
+The compile worker is the only process that runs Tectonic on user-influenced input. (The exceptions run only our own documents: `make setup`'s warm-up, `shortlist.compile.warmup`, and the image build's `shortlist.bake`. The job worker also compiles adapter output to check a replica and count pages; it runs Tectonic the same way and is hardened the same way.)
 
-- Its own container, as a non-root user, with a read-only root filesystem. Writable: only the job's temp directory.
+- Its own container (`infra/compiler.Dockerfile`, the `compiler` service in `infra/docker-compose.yml`, D-84), as a non-root user (uid 10001), with a read-only root filesystem, no capabilities and `no-new-privileges`. Writable: only a small `noexec` tmpfs at `/tmp` for the job's temp directory. No secrets are baked into the image; the worker gets them from its environment and marks itself non-dumpable, so Tectonic (same user) can't read them from `/proc` (`compile/sandbox.py`). CI checks all of this inside the built image (`python -m shortlist.compile.sandbox`).
 - No shell escape. Always invoke Tectonic with `--untrusted`, its documented mode for untrusted input, which keeps shell escape disabled even if requested. Also set `TECTONIC_UNTRUSTED_MODE=1` in the container. Never pass `-Z shell-escape`. User-supplied LaTeX (`raw` nodes and `raw_preamble`) may use only an allow-list of formatting commands, environments and packages, checked when the tree or style is validated (D-55). Before every compile the worker also scans the whole document for `\write18`, `\input`, `\include`, `\openin`/`\openout`, name-building and catcode tricks, forbidden environments and unlisted packages (D-54). `--untrusted` does not confine file access, so the container's confinement below is required in production (M5-T1).
-- Network is limited to the Tectonic bundle host for package fetches, behind a warm cache. Bake the bundle into the image where possible.
-- Limits: `COMPILE_TIMEOUT_S` (20 s) wall time, CPU and memory limits, one compile per process, and at most `COMPILE_MAX_CONCURRENCY` per container.
+- The bundle is baked into the image (`shortlist.bake`) and the worker compiles with `--only-cached`, so a compile never uses the network. The container's network is only for Postgres and Storage.
+- Limits: `COMPILE_TIMEOUT_S` (20 s) wall time, per-process rlimits (D-54), container CPU, memory and pid limits, one compile per process, and `COMPILE_MAX_CONCURRENCY=1` per container (so no job's temp files sit beside another's).
 - Outputs larger than 10 MB, or more than 4 pages, are treated as a failed compile.
 - Generated text is always escaped by adapters (`DOCUMENT_MODEL.md` → Rendering contract).
 

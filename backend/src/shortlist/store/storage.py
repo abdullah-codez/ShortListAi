@@ -153,21 +153,43 @@ class SupabaseStorage:
             raise StorageError("storage signing returned no URL")
         return self.base + signed
 
+    LIST_PAGE = 1000
+
+    def _objects(self, bucket: Bucket, prefix: str) -> list[str]:
+        """Every object under `prefix`, at any depth. The list endpoint returns one level, with
+        folders as entries whose `id` is null, a page at a time."""
+        found: list[str] = []
+        offset = 0
+        while True:
+            listing = self._check(
+                self.client.post(
+                    f"{self.base}/object/list/{bucket}",
+                    json={"prefix": prefix, "limit": self.LIST_PAGE, "offset": offset},
+                    headers=self.headers,
+                ),
+                "listing",
+            ).json()  # fmt: skip
+            items = [i for i in listing if isinstance(i, dict) and isinstance(i.get("name"), str)]
+            for item in items:
+                path = f"{prefix}/{item['name']}"
+                if item.get("id") is None:
+                    found.extend(self._objects(bucket, path))  # a folder
+                else:
+                    found.append(path)
+            if len(listing) < self.LIST_PAGE:
+                return found
+            offset += self.LIST_PAGE
+
     def delete_prefix(self, bucket: Bucket, prefix: str) -> None:
+        """Delete every object under `prefix` (a resume's upload and page images, a document's
+        versions). Nested folders included (SECURITY.md → Delete endpoints)."""
         object_path(*prefix.split("/"))
-        listing = self._check(
-            self.client.post(
-                f"{self.base}/object/list/{bucket}",
-                json={"prefix": prefix, "limit": 1000}, headers=self.headers,
-            ),
-            "listing",
-        ).json()  # fmt: skip
-        names = [f"{prefix}/{item['name']}" for item in listing if isinstance(item, dict)]
-        if names:
+        names = self._objects(bucket, prefix)
+        for start in range(0, len(names), self.LIST_PAGE):
             self._check(
                 self.client.request(
-                    "DELETE", f"{self.base}/object/{bucket}", json={"prefixes": names},
-                    headers=self.headers,
+                    "DELETE", f"{self.base}/object/{bucket}",
+                    json={"prefixes": names[start : start + self.LIST_PAGE]}, headers=self.headers,
                 ),
                 "delete",
             )  # fmt: skip

@@ -28,6 +28,7 @@ from shortlist import rendering
 from shortlist.adapters.base import UnsupportedStyle
 from shortlist.adapters.jakes.extract import NotJakes
 from shortlist.compile.pages import page_count, png_bytes, render_pages
+from shortlist.compile.sandbox import harden
 from shortlist.compile.scan import scan
 from shortlist.compile.support import SUPPORT_ASSETS
 from shortlist.compile.tectonic import CompileFailed, FailureKind, compile_tex
@@ -116,6 +117,7 @@ def _compiles(version: DocumentVersion, settings: Settings) -> bool:
         compile_tex(
             tex, tectonic=settings.tectonic_bin, timeout_s=settings.compile_timeout_s,
             assets={**adapter.assets(version.style), **SUPPORT_ASSETS}, env=compile_env(),
+            only_cached=settings.tectonic_only_cached,
         )  # fmt: skip
     except (CompileFailed, UnsupportedStyle):
         return False
@@ -134,6 +136,7 @@ def _assess_tier_b(model: Any, data: bytes, resume_id: UUID, settings: Settings)
         return compile_tex(
             tex, tectonic=settings.tectonic_bin, timeout_s=settings.compile_timeout_s,
             assets={**adapter.assets(style), **SUPPORT_ASSETS}, env=compile_env(),
+            only_cached=settings.tectonic_only_cached,
         ).pdf  # fmt: skip
 
     try:
@@ -294,7 +297,7 @@ def page_counter(settings: Settings) -> PageCounter | None:
         assets = {**adapter.assets(version.style), **SUPPORT_ASSETS}
         out = await asyncio.to_thread(
             compile_tex, tex, tectonic=settings.tectonic_bin, timeout_s=COUNT_TIMEOUT_S,
-            env=compile_env(), assets=assets,
+            env=compile_env(), assets=assets, only_cached=settings.tectonic_only_cached,
         )  # fmt: skip
         return page_count(out.pdf)
 
@@ -345,6 +348,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--once", action="store_true", help="drain the queue, then exit")
     args = parser.parse_args(argv)
     configure_logging()
+    # Tectonic runs as this user: keep this process's environment (the secrets) out of its
+    # reach through /proc (compile/sandbox.py, D-84). A no-op off Linux.
+    log.info("worker.hardened", nondumpable=harden())
     try:
         asyncio.run(serve(get_settings(), once=args.once), loop_factory=asyncio.SelectorEventLoop)
     except ConfigError as exc:

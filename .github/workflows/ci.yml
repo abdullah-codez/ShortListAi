@@ -161,3 +161,32 @@ jobs:
 
       - run: make db-migrate
       - run: make test
+
+  compiler-image:
+    name: compiler image + sandbox check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Builds Tectonic's bundle into the image and checks it offline (infra/compiler.Dockerfile).
+      - name: Build the compiler image
+        run: |
+          docker build -f infra/compiler.Dockerfile \
+            --build-arg UV_VERSION="${UV_VERSION}" \
+            --build-arg TECTONIC_VERSION="${TECTONIC_VERSION}" \
+            --build-arg TECTONIC_SHA256="${TECTONIC_SHA256}" \
+            -t shortlist-compiler .
+
+      # The same confinement as the `compiler` service in infra/docker-compose.yml, with the
+      # network off. A fake secret in the environment makes the /proc check meaningful.
+      - name: Sandbox check inside the image
+        run: |
+          docker run --rm --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --pids-limit 128 --memory 2g --network none \
+            -e DATABASE_URL=postgresql://user:not-a-real-secret@db/x \
+            shortlist-compiler python -m shortlist.compile.sandbox

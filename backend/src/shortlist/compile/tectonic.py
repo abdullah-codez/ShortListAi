@@ -94,13 +94,17 @@ class CompileOutput:
     aux: str = ""  # main.aux: the layout marks' positions (compile/layout.py, D-56)
 
 
-def tectonic_command(tectonic: str, tex_path: Path, outdir: Path) -> list[str]:
+def tectonic_command(
+    tectonic: str, tex_path: Path, outdir: Path, *, only_cached: bool = False
+) -> list[str]:
     """The only Tectonic argv in the codebase (the compile worker and `make setup`'s warm-up).
 
     `--keep-intermediates` keeps `main.aux`, where the layout marks land; the job directory is
-    deleted afterwards anyway."""
+    deleted afterwards anyway. `only_cached` (`--only-cached`) uses the baked-in bundle and never
+    the network (the compiler container, D-84)."""
     return [
         tectonic, "--untrusted", "--synctex", "--keep-intermediates",
+        *(["--only-cached"] if only_cached else []),
         "--outdir", str(outdir), str(tex_path),
     ]  # fmt: skip
 
@@ -137,6 +141,7 @@ def compile_tex(
     assets: Mapping[str, Path] | None = None,
     env: Mapping[str, str] | None = None,
     limits: ProcessLimits | None = None,
+    only_cached: bool = False,
 ) -> CompileOutput:
     """Compile `tex` and return the PDF and SyncTeX data, or raise `CompileFailed`.
 
@@ -156,7 +161,7 @@ def compile_tex(
         tex_path.write_text(tex, encoding="utf-8", newline="\n")
         try:
             proc = subprocess.Popen(  # noqa: S603 - fixed argv; the document is a file, not argv
-                tectonic_command(tectonic, tex_path, workdir),
+                tectonic_command(tectonic, tex_path, workdir, only_cached=only_cached),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,

@@ -119,7 +119,7 @@ Line tolerance and SSIM may be printed in the report but are **not** gates.
 
 ## M5: Beta
 
-- [ ] **M5-T1** Hardening: the Tectonic container sandbox, upload rate limit and the delete-everything test.
+- [x] **M5-T1** Hardening: the Tectonic container sandbox, upload rate limit and the delete-everything test. (D-84: `infra/compiler.Dockerfile` with a baked bundle and CI's sandbox check; `DELETE /resumes/{id}`; the rate limit was D-61.)
 - [ ] **M5-T2** Deploy.
 - [ ] **M5-T3** Beta.
 

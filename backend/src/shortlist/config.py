@@ -29,6 +29,9 @@ class Settings(BaseSettings):
 
     database_url: str | None = None
     tectonic_bin: str = "tectonic"
+    # The compiler container (infra/compiler.Dockerfile) bakes the bundle in and sets this, so a
+    # compile never reaches the network (SECURITY.md → Compile sandbox, D-84).
+    tectonic_only_cached: bool = False
     compile_timeout_s: float = 20  # SECURITY.md
     # SECURITY.md. Each worker process runs one compile at a time; the deployment (M5-T3) runs
     # at most this many worker processes per container.

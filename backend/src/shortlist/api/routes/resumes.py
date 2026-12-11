@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, Response, UploadFile
 from pydantic import BaseModel, ConfigDict
 
 from shortlist.adapters.generic.params import layout_of
@@ -80,6 +80,24 @@ async def get_resume(resume_id: UUID, user: CurrentUser, conn: Db) -> dict[str, 
             "base_document_id": str(r.base_document_id) if r.base_document_id else None,
             "score": r.score, "fonts_substituted": r.fonts_substituted or [],
             "error": r.error}  # fmt: skip
+
+
+@router.delete("/{resume_id}", status_code=204)
+async def delete_resume(
+    resume_id: UUID, user: CurrentUser, conn: Db, storage: StorageDep
+) -> Response:
+    """Delete the resume and everything made from it (SECURITY.md → Delete endpoints): storage
+    first (the upload, page images and every document's outputs), then the rows. If storage
+    fails the rows stay, so the user can retry; nothing is left that a row no longer points at."""
+    owns = await resumes.owned(conn, user, resume_id)
+    if owns is None:
+        raise ApiError(404, "not_found", "no such resume")
+    await asyncio.to_thread(storage.delete_prefix, "uploads", f"{user}/{resume_id}")
+    for document_id in owns.document_ids:
+        await asyncio.to_thread(storage.delete_prefix, "outputs", f"{user}/{document_id}")
+    async with conn.transaction():
+        await resumes.delete(conn, user, resume_id, owns)
+    return Response(status_code=204)
 
 
 # ---------------------------------------------------------------- review (API.md → Resumes)

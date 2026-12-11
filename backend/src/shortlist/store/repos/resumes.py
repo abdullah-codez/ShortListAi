@@ -109,3 +109,49 @@ async def set_status(
         )
     ).fetchone()
     return row is not None
+
+
+@dataclass(frozen=True)
+class Owned:
+    """What a resume owns beyond its row: the ids whose storage and events must go with it."""
+
+    document_ids: list[UUID]
+    run_ids: list[UUID]  # tailor runs; the ingest run's id is the resume id (D-61)
+
+
+async def owned(conn: AsyncConnection, user_id: UUID, resume_id: UUID) -> Owned | None:
+    """The resume's documents and tailor runs, or None when the user has no such resume."""
+    if await get(conn, user_id, resume_id) is None:
+        return None
+    docs = await (
+        await conn.execute(
+            "select id from documents where resume_id = %s and user_id = %s order by id",
+            (resume_id, user_id),
+        )
+    ).fetchall()
+    runs = await (
+        await conn.execute(
+            "select id from tailor_runs where resume_id = %s and user_id = %s order by id",
+            (resume_id, user_id),
+        )
+    ).fetchall()
+    return Owned([r[0] for r in docs], [r[0] for r in runs])
+
+
+async def delete(conn: AsyncConnection, user_id: UUID, resume_id: UUID, owns: Owned) -> None:
+    """Delete the resume's rows (SECURITY.md → Delete endpoints). The cascade takes documents,
+    versions, facts and tailor runs (with the JD and context text). Jobs and run events have no
+    foreign keys, so their rows go here: a queued job or a failure event can carry resume text.
+    Run in one transaction, after the storage objects are gone (DATA_MODEL.md → Retention)."""
+    runs = [resume_id, *owns.run_ids]
+    docs = [str(d) for d in owns.document_ids]
+    await conn.execute(
+        "delete from jobs where payload->>'resume_id' = %s or payload->>'run_id' = any(%s)"
+        " or payload->>'document_id' = any(%s)",
+        (str(resume_id), [str(r) for r in runs], docs),
+    )
+    await conn.execute(
+        "delete from run_events where user_id = %s and (run_id = any(%s) or document_id = any(%s))",
+        (user_id, runs, owns.document_ids),
+    )
+    await conn.execute("delete from resumes where id = %s and user_id = %s", (resume_id, user_id))
