@@ -55,7 +55,8 @@ from shortlist.tailor.claim_map import (
 from shortlist.tailor.edits import tailor_edits
 from shortlist.tailor.facts import answer_fact, extract_context_facts, extract_resume_facts
 from shortlist.tailor.fit import PageCounter, fit
-from shortlist.tailor.jd import analyze_jd
+from shortlist.tailor.jd import analyze_jd, in_text
+from shortlist.tailor.mirror import card_term, with_gains
 from shortlist.tailor.summary import coverage
 from shortlist.tailor.types import Fact, Requirement
 
@@ -91,6 +92,9 @@ class CaseResult:
     # requirements the person meets (cited facts) whose JD wording still isn't on the page:
     # the honest keyword wins tailoring left behind
     met_unshown: list[str] = field(default_factory=list)
+    # cards that promised "a yes adds <term>" and were answered yes; and those whose term landed
+    promised: int = 0
+    promises_kept: int = 0
     pages_before: int | None = None
     pages_after: int | None = None
     error: str | None = None  # the exception type, never its message
@@ -174,6 +178,7 @@ async def _run(
     cards = build_cards(reqs, facts, guarded, [], resume_id=str(resume_id),
                         bullets=card_nodes(tree))  # fmt: skip
     cards = await word_cards(port, cards, run=ctx)
+    cards = with_gains(cards, reqs, tree)
     res.cards = len(cards)
     answers: dict[str, SavedAnswer] = {}
     answer_facts: dict[str, str] = {}
@@ -206,6 +211,14 @@ async def _run(
         for h in ats_score(fitted.version.tree, reqs).keywords
         if h.requirement_id in met_ids and h.found != "exact"
     ]
+    after_text = tree_text(fitted.version.tree, include_hidden=False)
+    by_req = {r.id: r for r in reqs}
+    for card in cards:
+        req = by_req.get(card.requirement_id or "")
+        term = card_term(req) if req is not None and card.why.startswith("A yes adds") else None
+        if term and card.key in answer_facts:
+            res.promised += 1
+            res.promises_kept += in_text(term, after_text)
     res.changes = _changes(tree, fitted.version.tree)
     res.gaps = [
         r.text for r in reqs if r.id not in {i.requirement_id for i in items if i.state == "met"}
@@ -309,6 +322,7 @@ def summarise(results: Sequence[CaseResult]) -> bool:
                  if r.kw_pdf_after is not None else "")
               + f" cos={r.cos_before:.1f}->{r.cos_after:.1f} new_terms={len(r.new_terms)}"
               + f" met_unshown={len(r.met_unshown)}"
+              + f" promises={r.promises_kept}/{r.promised}"
               + (f"  ERROR {r.error}" if r.error else "")
               + (f"  [{', '.join(r.notes)}]" if r.notes else ""))  # fmt: skip
     ok = [r for r in results if not r.error]
