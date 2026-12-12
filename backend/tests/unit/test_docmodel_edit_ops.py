@@ -47,7 +47,16 @@ def move(node: str, parent: str, after: str | None = None, **kw: Any) -> EditOp:
 
 
 # (rule, allowed ops, rejected ops). Each row is one allow and one reject case for that rule.
+def headline(node_id: str = "c2", **kw: Any) -> EditOp:
+    base: dict[str, Any] = {"op": "rewrite_headline", "node_id": node_id,
+                            "text": "Data Scientist", "cites": {"text": ["F1"]}}  # fmt: skip
+    return op(**{**base, **kw})
+
+
 CASES: list[tuple[Rule, list[EditOp], list[EditOp]]] = [
+    # D-87: only the header's own text line, never an email or an entry
+    (Rule.HEADLINE_TARGET, [headline()], [headline("c1")]),
+    (Rule.HEADLINE_TARGET, [headline()], [headline("s2.e1")]),  # never an entry's job title
     (
         Rule.DUPLICATE_OP_ID,
         [rewrite(), rewrite("s2.e1.b3", op_id="o2", cites={"text": ["F4"]})],
@@ -405,3 +414,20 @@ def test_custom_paragraphs_and_skills_rows_are_not_job_evidence_where_they_shoul
     with pytest.raises(InvalidOp) as excinfo:  # but "I know SQL" isn't "used SQL in this job"
         apply_edit_ops(base, [tech], facts=facts, run_id=RUN)
     assert excinfo.value.rule is Rule.CITES_OTHER_ENTRY
+
+
+def test_a_headline_rewrite_is_pending_and_rejecting_it_restores_the_title() -> None:
+    from pydantic import TypeAdapter
+
+    from shortlist.docmodel.apply import apply_studio_ops
+    from shortlist.docmodel.models import StudioOp
+
+    tailored = run(headline())
+    node = index(tailored.tree).nodes["c2"]
+    assert node.fields == {"type": "text", "text": "Data Scientist"}
+    [change] = tailored.changes
+    assert (change.op, change.before, change.status) == (
+        "rewrite_headline", {"text": "Data Analyst"}, "pending")  # fmt: skip
+    reject = TypeAdapter(StudioOp).validate_python({"op": "reject_change", "op_id": "o1"})
+    back = apply_studio_ops(tailored, [reject])
+    assert index(back.tree).nodes["c2"].fields["text"] == "Data Analyst"

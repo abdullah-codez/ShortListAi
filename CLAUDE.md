@@ -38,7 +38,7 @@ The specs in `docs/` are the source of truth. Read the one(s) for the area you t
 ## Product invariants (never violate)
 
 1. **No fabrication.** Every claim written by the AI cites fact ids. A fact comes from the uploaded resume, the user's context text, or a confirmed card answer. A skipped card means "do not claim".
-2. **Locked identity fields.** Names, job titles, companies, dates, degrees, institutions and contact details are never edited by tailoring. The edit-op schema has no operation that can write them.
+2. **Locked identity fields.** Names, job titles, companies, dates, degrees, institutions and contact details are never edited by tailoring. The edit-op schema has no operation that can write them. The one exception is the header headline line (`rewrite_headline`, D-87; REVISED.md §1).
 3. **The LLM never writes LaTeX.** LaTeX is generated only by template adapters from the content tree + style spec.
 4. **Tailoring never deletes.** It can `hide` nodes, and the user can unhide them. Only the user deletes.
 5. **Format belongs to the user.** Tailoring edits text and order within sections. Section-order changes are suggestions only. Style is changed only by the replica engine or the user.

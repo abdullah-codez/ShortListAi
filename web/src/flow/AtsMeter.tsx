@@ -42,6 +42,13 @@ function Counts({ score }: { score: AtsScore }) {
       {score.nice_total > 0 &&
         `, nice-to-have ${String(score.nice_found)} of ${String(score.nice_total)}`}
       . Sections and contact details {score.parse_score}%.
+      {score.title !== undefined && score.title !== null && (
+        <>
+          {" "}
+          Job title “{score.title}”{" "}
+          {score.title_found === true ? "on the page ✓" : "not on the page ✗"}.
+        </>
+      )}
     </p>
   );
 }

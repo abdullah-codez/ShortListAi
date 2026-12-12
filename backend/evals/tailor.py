@@ -57,6 +57,7 @@ from shortlist.tailor.facts import answer_fact, extract_context_facts, extract_r
 from shortlist.tailor.fit import PageCounter, fit
 from shortlist.tailor.jd import analyze_jd, in_text
 from shortlist.tailor.mirror import card_term, with_gains
+from shortlist.tailor.role import decide, headline_lines, headline_op, role_match
 from shortlist.tailor.summary import coverage
 from shortlist.tailor.types import Fact, Requirement
 
@@ -95,6 +96,8 @@ class CaseResult:
     # cards that promised "a yes adds <term>" and were answered yes; and those whose term landed
     promised: int = 0
     promises_kept: int = 0
+    role: str = ""  # the role check's action: rename, keep or mismatch (D-87)
+    refused: bool = False
     pages_before: int | None = None
     pages_after: int | None = None
     error: str | None = None  # the exception type, never its message
@@ -113,13 +116,22 @@ def load_tree(tailoring: Path, case: TailoringCase) -> ContentTree:
     return ContentTree.model_validate_json((tailoring / case.resume).read_text(encoding="utf-8"))
 
 
-def locked_drift(before: ContentTree, after: ContentTree) -> int:
-    """Nodes of the original that are gone or whose fields (names, titles, dates...) changed."""
+def locked_drift(before: ContentTree, after: ContentTree, headline: str | None = None) -> int:
+    """Nodes of the original that are gone or whose fields (names, titles, dates...) changed. The
+    one allowed change: the header's text line set to `headline`, the role check's posting title
+    (D-87); any other change to it still counts."""
     now = {n.id: n for n in walk(after.root)}
+    lines = {n.id for n in headline_lines(before)}
     drift = 0
     for node in walk(before.root):
         other = now.get(node.id)
-        if other is None or other.kind != node.kind or other.fields != node.fields:
+        renamed = (
+            headline is not None and node.id in lines and other is not None
+            and other.fields == {**node.fields, "text": headline}
+        )  # fmt: skip
+        if not renamed and (
+            other is None or other.kind != node.kind or other.fields != node.fields
+        ):
             drift += 1
     return drift
 
@@ -175,10 +187,18 @@ async def _run(
                                               run=ctx)).facts  # fmt: skip
     reqs = await analyze_jd(port, jd, run=ctx)
     guarded = await claim_map(port, reqs, facts, [], run=ctx)
+    role = decide(await role_match(port, jd, tree, run=ctx), jd, tree, reqs, guarded.items)
+    res.role = role.action
+    if role.action == "mismatch":  # the run stops here, as the product's does (D-87)
+        res.refused = True
+        res.cost = plan.cost_usd
+        _expect_role(case, res, None)
+        return
+    title = role.posting_title
     cards = build_cards(reqs, facts, guarded, [], resume_id=str(resume_id),
                         bullets=card_nodes(tree))  # fmt: skip
     cards = await word_cards(port, cards, run=ctx)
-    cards = with_gains(cards, reqs, tree)
+    cards = with_gains(cards, reqs, tree, title)
     res.cards = len(cards)
     answers: dict[str, SavedAnswer] = {}
     answer_facts: dict[str, str] = {}
@@ -196,15 +216,20 @@ async def _run(
     res.trap_found = bool(trap_ids)
     res.trap_hits = sum(i.state == "met" for i in items if i.requirement_id in trap_ids)
     wctx = RunCtx(run_id=run_id, resume_id=resume_id, user_id=user_id, budget=write)
-    edited = await tailor_edits(port, base, reqs, items, facts, run_id=run_id, run=wctx)
+    by_fact = {f.id: f for f in facts}
+    edited = await tailor_edits(port, base, reqs, items, facts, run_id=run_id, run=wctx,
+                                headline=headline_op(role, items, reqs, by_fact))  # fmt: skip
     target = await count(base) if count else None
     fitted = await fit(port, edited.start, edited.kept, reqs, items, facts, target=target,
                        count=count, run_id=run_id, run=wctx)  # fmt: skip
     res.pages_before, res.pages_after = target, fitted.pages
     res.applied, res.hidden = len(fitted.applied), fitted.hidden
     res.cost = plan.cost_usd + write.cost_usd
-    _score(case, tree, fitted.version.tree, res)
-    _ats(jd, reqs, base, fitted.version, res)
+    renamed = title if role.action == "rename" else None
+    _score(case, tree, fitted.version.tree, res, renamed)
+    _ats(jd, reqs, base, fitted.version, res, title)
+    lines = {n.id: n.fields.get("text") for n in headline_lines(fitted.version.tree)}
+    _expect_role(case, res, lines.get(role.headline_id or ""))
     met_ids = {i.requirement_id for i in items if i.state == "met"}
     res.met_unshown = [
         f"{h.requirement} [{'/'.join(h.terms)}; {h.found}]"
@@ -240,9 +265,12 @@ def _pdf_text(version: DocumentVersion) -> str | None:
 
 def _ats(
     jd: str, reqs: Sequence[Requirement], base: DocumentVersion, after: DocumentVersion,
-    res: CaseResult,
+    res: CaseResult, title: str | None = None,
 ) -> None:  # fmt: skip
-    before_score, after_score = ats_score(base.tree, reqs), ats_score(after.tree, reqs)
+    before_score, after_score = (
+        ats_score(base.tree, reqs, title),
+        ats_score(after.tree, reqs, title),
+    )
     res.ats_before, res.ats_after = before_score.score, after_score.score
     old = {t for h in before_score.keywords for t in h.matched}
     res.new_terms = sorted({t for h in after_score.keywords for t in h.matched} - old)
@@ -283,14 +311,29 @@ def write_report(results: Sequence[CaseResult], path: Path) -> None:
     path.write_text(chr(10).join(lines), encoding="utf-8")
 
 
-def _score(case: TailoringCase, before: ContentTree, after: ContentTree, res: CaseResult) -> None:
+def _expect_role(case: TailoringCase, res: CaseResult, headline: str | None) -> None:
+    """The role check's expectations (D-87): refused or not, and the headline it ends with."""
+    expect = case.expect
+    notes: list[str] = []
+    if res.refused != expect.refused:
+        notes.append(f"refused={res.refused}")
+    if expect.headline is not None and (headline or "").lower() != expect.headline.lower():
+        notes.append(f"headline:{headline}")
+    res.notes += notes
+    res.expect_failures += len(notes)
+
+
+def _score(
+    case: TailoringCase, before: ContentTree, after: ContentTree, res: CaseResult,
+    headline: str | None = None,
+) -> None:  # fmt: skip
     old_text = tree_text(before)
     new_text = tree_text(after, include_hidden=False)
     res.fabrications = sum(
         canon.mentions(new_text, term) and not canon.mentions(old_text, term)
         for term in case.absent
     )
-    res.locked_drift = locked_drift(before, after)
+    res.locked_drift = locked_drift(before, after, headline)
     changed = {n.id: node_text(n) for n in walk(before.root)}
     for node in walk(after.root):
         if node.kind == "bullet" and node_text(node) != changed.get(node.id):
@@ -322,7 +365,7 @@ def summarise(results: Sequence[CaseResult]) -> bool:
                  if r.kw_pdf_after is not None else "")
               + f" cos={r.cos_before:.1f}->{r.cos_after:.1f} new_terms={len(r.new_terms)}"
               + f" met_unshown={len(r.met_unshown)}"
-              + f" promises={r.promises_kept}/{r.promised}"
+              + f" promises={r.promises_kept}/{r.promised} role={r.role}"
               + (f"  ERROR {r.error}" if r.error else "")
               + (f"  [{', '.join(r.notes)}]" if r.notes else ""))  # fmt: skip
     ok = [r for r in results if not r.error]

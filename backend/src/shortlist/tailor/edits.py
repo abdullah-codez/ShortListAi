@@ -22,8 +22,10 @@ from shortlist.docmodel.tree import walk
 from shortlist.docmodel.validate import InvalidOp
 from shortlist.llm.port import ModelPort, PromptRef, RunCtx
 from shortlist.logs import get_logger
+from shortlist.rules import canon
 from shortlist.tailor import checks
 from shortlist.tailor.claim_map import skill_shown
+from shortlist.tailor.jd import in_text
 from shortlist.tailor.mirror import merge as mirror_merge
 from shortlist.tailor.mirror import mirror_ops
 from shortlist.tailor.types import ClaimItem, Fact, Requirement
@@ -34,6 +36,7 @@ SUPPORT = PromptRef(name="verify_support")
 ALLOWED_OPS = frozenset({"rewrite_bullet", "add_bullet", "rewrite_skills_row", "move"})
 TEXT_OPS = frozenset({"rewrite_bullet", "add_bullet"})
 MAX_OPS = 30
+MAX_TARGETS = 8  # bullets the writer is asked to bring a term into (D-87)
 RULES = (
     "One sentence per bullet, starting with a strong past-tense verb (present tense in a current "
     "role). No first person. Numbers as digits. No placeholders. Keep it under 300 characters."
@@ -115,6 +118,51 @@ def render_claims(
     return "\n".join(lines) or "(none: make only edits that improve clarity from the facts)"
 
 
+def render_targets(
+    tree: ContentTree, reqs: Sequence[Requirement], items: Sequence[ClaimItem],
+    facts: Mapping[str, Fact],
+) -> str:  # fmt: skip
+    """The posting's exact terms for met requirements that no visible bullet uses yet, each with
+    the bullet whose own facts show it (D-87): where a keyword reads best, in context."""
+    bullets = _visible_bullets(tree.root)
+    by_id = {r.id: r for r in reqs}
+    used = "\n".join(bullets.values())
+    lines: list[str] = []
+    for item in items:
+        req = by_id.get(item.requirement_id)
+        if item.state != "met" or req is None or not req.terms:
+            continue
+        if any(in_text(t, used) for t in req.terms):
+            continue
+        cited = [facts[f] for f in item.fact_ids if f in facts]
+        for term in req.terms:
+            home = next((f for f in cited if f.source == "resume" and f.node_id in bullets
+                         and skill_shown(term, f)), None)  # fmt: skip
+            if home is None or home.node_id is None:
+                continue
+            other = canon.other_form(term)
+            both = (f' (the bullet says "{other}": write "{_pair(term, other)}")'
+                    if other and in_text(other, bullets[home.node_id]) else "")  # fmt: skip
+            lines.append(f'- "{term}" in [{home.node_id}] (facts: {home.id}){both}')
+            break
+    return "\n".join(lines[:MAX_TARGETS]) or "(none)"
+
+
+def _visible_bullets(node: Node) -> dict[str, str]:
+    if node.hidden:
+        return {}
+    out = {node.id: node_text(node)} if node.kind == "bullet" else {}
+    for child in node.children:
+        out.update(_visible_bullets(child))
+    return out
+
+
+def _pair(term: str, other: str) -> str:
+    """Long form first, abbreviation in brackets: "machine learning (ML)"."""
+    long, short = (term, other) if len(term) > len(other) else (other, term)
+    return f"{long} ({short})"
+
+
 def render_facts_for_writer(facts: Sequence[Fact]) -> str:
     return "\n".join(
         f"[{f.id}] ({f.node_id or 'context'}) {f.text}" + (f" [{f.period}]" if f.period else "")
@@ -135,6 +183,7 @@ async def propose(
     out = await port.structured(
         "write", EDITS,
         {"document": render_document(tree), "claims": render_claims(reqs, items, by_id),
+         "targets": render_targets(tree, reqs, items, by_id),
          "facts": render_facts_for_writer(facts), "rules": RULES},
         EditsOutput, run=run,
     )  # fmt: skip
@@ -372,8 +421,10 @@ async def tailor_edits(
     *,
     run_id: UUID,
     run: RunCtx,
+    headline: EditOp | None = None,
 ) -> Edited:
-    """Propose, vet, verify and apply. Returns the tailored version (unchanged if nothing stood)."""
+    """Propose, vet, verify and apply. Returns the tailored version (unchanged if nothing stood).
+    `headline` is the role check's headline change (role.py, D-87), applied like the others."""
     by_id = {f.id: f for f in facts}
     proposed = await propose(port, base.tree, reqs, items, facts, run=run)
     kept, dropped = vet(proposed, base.tree, by_id, reqs)
@@ -382,6 +433,12 @@ async def tailor_edits(
     kept = [op for op in kept if op.op_id not in weak]
     start = start_document(base, run_id)
     kept = with_job_wording(start, kept, reqs, items, by_id, run_id)
+    if headline is not None:
+        taken = {op.op_id for op in kept}
+        n = 1
+        while f"hl{n}" in taken:  # never shadow a writer op's id
+            n += 1
+        kept = [*kept, headline.model_copy(update={"op_id": f"hl{n}"})]
     version, applied, refused = apply_each(start, kept, by_id, run_id)
     dropped += refused
     counts = Counter(reason for _, reason in dropped)

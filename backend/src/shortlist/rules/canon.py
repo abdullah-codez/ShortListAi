@@ -279,8 +279,52 @@ EQUIVALENTS: dict[str, tuple[str, ...]] = {
 }
 
 
+# A term and its abbreviation are the same skill, both ways (D-87). Listed only where the
+# abbreviation means one thing in a resume ("CV" is out: curriculum vitae or computer vision).
+ABBREVIATIONS: dict[str, str] = {
+    "machine learning": "ML",
+    "artificial intelligence": "AI",
+    "natural language processing": "NLP",
+    "large language models": "LLMs",
+    "large language model": "LLM",
+    "retrieval-augmented generation": "RAG",
+    "generative ai": "GenAI",
+    "amazon web services": "AWS",
+    "google cloud platform": "GCP",
+    "continuous integration/continuous deployment": "CI/CD",
+    "infrastructure as code": "IaC",
+    "object-oriented programming": "OOP",
+    "test-driven development": "TDD",
+    "search engine optimization": "SEO",
+    "user experience": "UX",
+    "extract, transform, load": "ETL",
+    "business intelligence": "BI",
+    "key performance indicators": "KPIs",
+}
+_ABBR_PAIRS = {(full, abbr.lower()) for full, abbr in ABBREVIATIONS.items()}
+
+
+def abbreviation_of(a: str, b: str) -> bool:
+    """Whether one of `a` and `b` is the listed abbreviation of the other (either way round)."""
+    x, y = " ".join(a.lower().split()), " ".join(b.lower().split())
+    return (x, y) in _ABBR_PAIRS or (y, x) in _ABBR_PAIRS
+
+
+def other_form(term: str) -> str | None:
+    """The listed long form of an abbreviation, or the abbreviation of a long form."""
+    key = " ".join(term.lower().split())
+    for full, abbr in ABBREVIATIONS.items():
+        if key == full:
+            return abbr
+        if key == abbr.lower():
+            return full
+    return None
+
+
 def equivalent(requirement_skill: str, fact_skill: str) -> bool:
     """Whether a fact showing `fact_skill` may satisfy a requirement for `requirement_skill`: the
     same skill, or a listed specific -> general pair (never the other way round)."""
     want, have = requirement_skill.strip().lower(), fact_skill.strip().lower()
-    return bool(want) and (want == have or want in EQUIVALENTS.get(have, ()))
+    return bool(want) and (
+        want == have or want in EQUIVALENTS.get(have, ()) or abbreviation_of(want, have)
+    )

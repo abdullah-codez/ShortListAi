@@ -29,7 +29,8 @@ export type Op =
   | "rewrite_skills_row"
   | "rewrite_tech"
   | "rewrite_summary"
-  | "suggest";
+  | "suggest"
+  | "rewrite_headline";
 export type OpId = string;
 export type Reason = string;
 export type Status = "pending" | "accepted" | "rejected";
@@ -187,7 +188,8 @@ export type Op11 =
   | "rewrite_skills_row"
   | "rewrite_tech"
   | "rewrite_summary"
-  | "suggest";
+  | "suggest"
+  | "rewrite_headline";
 export type OpId2 = string;
 export type ParentId2 = string | null;
 export type Reason1 = string;

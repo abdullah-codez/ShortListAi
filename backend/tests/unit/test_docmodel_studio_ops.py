@@ -482,7 +482,7 @@ def test_studio_moves_of_contacts_paragraphs_and_raw_nodes() -> None:
     )
     ix = index(v.tree)
     assert ix.parent["n_u1"] == "s3"
-    assert [c.id for c in ix.nodes["header"].children] == ["n_u2", "c1"]
+    assert [c.id for c in ix.nodes["header"].children] == ["n_u2", "c1", "c2"]
 
 
 def test_move_within_the_same_parent_keeps_order_exact() -> None:

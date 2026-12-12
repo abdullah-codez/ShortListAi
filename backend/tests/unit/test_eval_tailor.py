@@ -22,7 +22,7 @@ def tree_of(c: TailoringCase) -> ContentTree:
 def test_every_case_loads_and_the_held_out_ones_are_five() -> None:
     cases = load_cases(TAILORING)
     assert sum(c.split == "heldout" for c in cases) == 5
-    assert sum(c.split == "dev" for c in cases) == 3
+    assert sum(c.split == "dev" for c in cases) == 5  # 3 seed cases + 2 role-match cases (D-87)
 
 
 def test_an_untouched_document_scores_clean() -> None:
@@ -81,3 +81,16 @@ def _nodes(node: dict):  # type: ignore[no-untyped-def]
     yield node
     for child in node.get("children", []):
         yield from _nodes(child)
+
+
+def test_only_the_posting_title_on_the_headline_line_is_not_drift() -> None:
+    def with_headline(text: str) -> ContentTree:
+        return ContentTree.model_validate({"root": {"id": "doc", "kind": "document", "children": [
+            {"id": "header", "kind": "header", "fields": {"name": "Sam Example"}, "children": [
+                {"id": "c0", "kind": "contact", "fields": {"type": "text", "text": text}}]},
+        ]}})  # fmt: skip
+
+    before = with_headline("GenAI Developer")
+    assert locked_drift(before, with_headline("AI Engineer"), "AI Engineer") == 0
+    assert locked_drift(before, with_headline("Chief AI Officer"), "AI Engineer") == 1
+    assert locked_drift(before, with_headline("AI Engineer")) == 1

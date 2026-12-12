@@ -396,7 +396,7 @@ class StyleSpec(BaseModel):
 
 OpName = Literal[
     "rewrite_bullet", "add_bullet", "move", "hide", "rewrite_skills_row", "rewrite_tech",
-    "rewrite_summary", "suggest",
+    "rewrite_summary", "suggest", "rewrite_headline",
 ]  # fmt: skip
 
 
@@ -454,7 +454,7 @@ class EditOp(BaseModel):
     node_id: str | None = None
     parent_id: str | None = None  # add_bullet, move
     after_id: str | None = None  # add_bullet, move (None = first)
-    text: str | None = None  # rewrite_bullet, add_bullet, rewrite_summary
+    text: str | None = None  # rewrite_bullet, add_bullet, rewrite_summary, rewrite_headline
     items: list[str] | None = None  # rewrite_skills_row, rewrite_tech
     cites: dict[str, list[str]] = {}  # "text" or item -> fact ids
     reason: Annotated[str, StringConstraints(max_length=140)]

@@ -106,6 +106,8 @@ export interface AtsScore {
   keywords: KeywordHit[];
   sections: Record<string, boolean>;
   contact: Record<string, boolean>;
+  title?: string | null; // the posting's job title (D-87), when known
+  title_found?: boolean | null;
 }
 
 export interface AtsMatch {
@@ -121,6 +123,12 @@ export interface RunInfo {
   coverage: Coverage | null;
   /** `before` once the job description is read; `after` too when the run is done. */
   ats?: AtsMatch | null;
+  // The role check (D-87): `different` means the resume is for another field than the job.
+  role?: {
+    relation: "same" | "related" | "different";
+    posting_title: string | null;
+    action: string;
+  } | null;
   gap_note: GapNote | null;
   error: { code: string; message: string } | null;
   cost_usd: number;
