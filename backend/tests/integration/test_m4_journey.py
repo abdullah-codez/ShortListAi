@@ -94,7 +94,8 @@ def test_the_full_journey(env: Any, case_id: str) -> None:
     assert run["status"] == "done", run
     assert run["coverage"]["must_met"] == 1
     # the ATS match (D-85): before and after, code-computed, and not mixed into coverage
-    assert "ats" not in run["coverage"]
+    assert "ats" not in run["coverage"] and "role" not in run["coverage"]
+    assert run["role"]["relation"] == "related"  # the scripted role check (D-87)
     before, after = run["ats"]["before"], run["ats"]["after"]
     assert 0 <= before["score"] <= 100
     assert 0 <= after["score"] <= 100

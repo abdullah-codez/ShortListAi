@@ -44,10 +44,11 @@ def _run_json(run: repo.Run) -> dict[str, Any]:
     # when the run is done. The API shows it as its own field.
     stored = dict(run.coverage or {})
     ats = stored.pop("ats", None)
+    role = stored.pop("role", None)
     return {
         "run_id": str(run.id), "status": run.status, "stage": run.stage,
         "document_id": str(run.document_id) if run.document_id else None,
-        "coverage": stored or None, "ats": ats, "gap_note": run.gap_note, "error": run.error,
+        "coverage": stored or None, "ats": ats, "role": role, "gap_note": run.gap_note, "error": run.error,
         "cost_usd": run.cost_usd,
     }  # fmt: skip
 

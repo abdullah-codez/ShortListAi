@@ -59,10 +59,11 @@ def test_the_same_job_under_another_name_takes_the_postings_title() -> None:
         "rewrite_headline", "c0", "AI Engineer", {"text": ["f_1"]})  # fmt: skip
 
 
-def test_another_field_with_little_overlap_is_refused() -> None:
+def test_only_another_field_with_nothing_met_is_refused() -> None:
     assert decide(model("different"), JD, tree(), REQS, items(0)).action == "mismatch"
-    # the model alone can't refuse a resume that meets most must-haves
-    assert decide(model("different"), JD, tree(), REQS, items(2)).action == "keep"
+    # a weak match (one must-have met) is tailored, with the studio's warning (D-87)
+    weak = decide(model("different"), JD, tree(), REQS, items(1))
+    assert (weak.action, weak.relation) == ("keep", "different")
 
 
 def test_no_rename_without_enough_evidence_or_a_real_title_line() -> None:

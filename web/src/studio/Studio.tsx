@@ -184,6 +184,18 @@ export function Studio({ id, go }: { id: string; go: (route: Route) => void }) {
           Download .tex
         </Button>
       </header>
+      {run?.role?.relation === "different" && (
+        <p
+          role="alert"
+          data-testid="role-warning"
+          className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+        >
+          This resume is for a different kind of role than this job
+          {run.role.posting_title !== null ? ` (${run.role.posting_title})` : ""}. We tailored what
+          your resume backs up, but many requirements are missing: see the gap note. A resume
+          written for this field will do better.
+        </p>
+      )}
       <ErrorNote error={error} />
       {failed && (
         <p role="alert" className="m-2 rounded bg-red-50 p-2 text-sm text-red-800">

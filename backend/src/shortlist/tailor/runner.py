@@ -146,6 +146,13 @@ def answers_to_facts(
     return out
 
 
+def role_json(role: RoleDecision | None) -> dict[str, JsonValue] | None:
+    """What the studio shows about the role check: a warning when the job is another field."""
+    if role is None:
+        return None
+    return {"relation": role.relation, "posting_title": role.posting_title, "action": role.action}
+
+
 def ats_json(
     tree: ContentTree, reqs: list[Requirement], title: str | None = None
 ) -> dict[str, JsonValue]:
@@ -353,7 +360,7 @@ async def _write(
             coverage=coverage(reqs, items, fitted) | {"ats": {
                 "before": ats_json(base.tree, reqs, title),
                 "after": ats_json(fitted.version.tree, reqs, title),
-            }},
+            }, "role": role_json(role)},
             gap_note=note,
             cost_usd=run.cost_usd + budget.cost_usd, finished_at=datetime.now(UTC),
         )  # fmt: skip

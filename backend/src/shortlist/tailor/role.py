@@ -10,7 +10,8 @@ pretending a tailored resume will help.
 A model judges the relation; code decides what happens, and only on agreement with the claim map:
 - rename: relation `same`, the posting's title occurs in the posting verbatim, the headline is a
   short title line, and at least half the must-haves are met by cited facts;
-- mismatch: relation `different` AND fewer than a third of the must-haves met;
+- mismatch: relation `different` AND none of the must-haves met (the user's choice, D-87: a
+  weak match is tailored with a warning instead);
 - otherwise nothing changes.
 """
 
@@ -32,7 +33,6 @@ Relation = Literal["same", "related", "different"]
 Action = Literal["rename", "keep", "mismatch"]
 MAX_TITLE_WORDS = 6
 RENAME_AT = 0.5  # share of must-haves met before the headline may take the posting's title
-MISMATCH_BELOW = 1 / 3  # share of must-haves met under which a `different` role stops the run
 NOT_A_TITLE = re.compile(r"[|,;•·/@]|https?:|\d{3}")  # a tagline, list, link or number
 # A level or a qualifier in the posting's title is a claim of its own: the headline takes the
 # title only when the person's own titles already carry that level (never "Senior" from nowhere).
@@ -119,7 +119,7 @@ def decide(
     met, total = _must(reqs, items)
     share = met / total if total else 0.0
     action: Action = "keep"
-    if out.relation == "different" and share < MISMATCH_BELOW:
+    if out.relation == "different" and met == 0:
         action = "mismatch"
     elif (
         out.relation == "same" and ok_title and short and share >= RENAME_AT
