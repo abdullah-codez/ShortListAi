@@ -7,7 +7,8 @@ the op index and reason.
 
 There is deliberately no edit op that writes a locked field (invariant 2), and none that deletes
 (invariant 4). The one exception is `rewrite_headline`: the header's own text line (the title
-the person presents, never an entry's job title), D-87. D-49 and D-50 record the rules beyond the spec's table.
+the person presents, never an entry's job title), D-87. D-49 and D-50 record the rules beyond
+the spec's table.
 """
 
 import re

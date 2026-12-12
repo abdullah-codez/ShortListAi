@@ -41,7 +41,7 @@ SENIORITY = re.compile(
     r"vice president|architect|distinguished|intern|ii|iii|iv)\b",
     re.IGNORECASE,
 )
-QUALIFIER = re.compile(r"[()\-–—,/|:]")
+QUALIFIER = re.compile("[()\\-\u2013\u2014,/|:]")  # brackets, dashes, commas, slashes
 OP_ID = "hl1"
 
 
