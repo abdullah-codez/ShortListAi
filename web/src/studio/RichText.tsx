@@ -10,6 +10,7 @@ import { Placeholder } from "@tiptap/extensions";
 import Underline from "@tiptap/extension-underline";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { buttonClass, toggleClass } from "../flow/styles";
 import type { Run } from "../api/types.gen";
 import {
   PALETTE,
@@ -42,7 +43,7 @@ export function RunsView({ runs, muted = false }: { runs: readonly Run[]; muted?
             key={i}
             style={style}
             title={hasUrl ? (run.url ?? undefined) : undefined}
-            className={hasUrl ? "border-b border-dotted border-indigo-400" : undefined}
+            className={hasUrl ? "border-b border-dotted border-sea" : undefined}
           >
             {run.text}
           </span>
@@ -92,14 +93,14 @@ export function RichText({
     const empty = runs.every((r) => r.text === "");
     return (
       <button
-        className={`block w-full text-left ${muted ? "text-slate-400" : ""}`}
+        className={`block w-full rounded-md text-left hover:bg-sun-soft ${muted ? "text-muted" : ""}`}
         aria-label={`Edit ${label}`}
         onClick={() => {
           setEditing(true);
         }}
       >
         {empty ? (
-          <span className="text-slate-400">({label})</span>
+          <span className="text-muted">({label})</span>
         ) : (
           <RunsView runs={runs} muted={muted} />
         )}
@@ -170,7 +171,10 @@ export function RunEditor({
     },
   });
   return (
-    <div ref={box} className="rounded border border-indigo-400 p-1">
+    <div
+      ref={box}
+      className="rounded-lg border-2 border-ink bg-paper p-1.5 focus-within:border-sea"
+    >
       <Toolbar
         editor={editor}
         inside={(n) => n instanceof globalThis.Node && box.current?.contains(n) === true}
@@ -226,7 +230,7 @@ function Toolbar({
       aria-pressed={active}
       disabled={disabled}
       title={disabled ? "Select some text first" : undefined}
-      className={`h-6 min-w-6 disabled:opacity-40 rounded px-1 text-xs ${cls} ${active ? "bg-indigo-100 text-indigo-800" : "text-slate-600 hover:bg-slate-100"}`}
+      className={`${toggleClass(active)} ${cls}`}
       onMouseDown={keep}
       onClick={run}
     >
@@ -235,7 +239,7 @@ function Toolbar({
   );
   return (
     <div
-      className="mb-1 flex flex-wrap items-center gap-1 border-b border-slate-100 pb-1"
+      className="mb-1 flex flex-wrap items-center gap-1 border-b-2 border-line pb-1"
       role="toolbar"
       aria-label="Formatting"
     >
@@ -275,7 +279,7 @@ function Toolbar({
         aria-label="Subtitle"
         aria-pressed={state.color === "subtitle"}
         title="Subtitle: light gray"
-        className={`h-6 rounded px-1 text-xs ${state.color === "subtitle" ? "bg-indigo-100 text-indigo-800" : "text-[#666666] hover:bg-slate-100"}`}
+        className={toggleClass(state.color === "subtitle")}
         onMouseDown={keep}
         onClick={() =>
           state.color === "subtitle"
@@ -285,13 +289,13 @@ function Toolbar({
       >
         Subtitle
       </button>
-      <span className="mx-1 h-4 w-px bg-slate-200" />
+      <span className="mx-1 h-4 w-0.5 bg-line" />
       <button
         type="button"
         aria-label="Default colour"
         aria-pressed={state.color === null}
         title="Default colour"
-        className={`h-4 w-4 rounded-full border border-slate-400 bg-white ${state.color === null ? "ring-2 ring-indigo-400" : ""}`}
+        className={`h-5 w-5 rounded-full border-2 border-ink bg-white ${state.color === null ? "ring-2 ring-sea ring-offset-1" : ""}`}
         onMouseDown={keep}
         onClick={() => editor.chain().focus().unsetColor().run()}
       />
@@ -302,7 +306,7 @@ function Toolbar({
           aria-label={`Colour ${name}`}
           aria-pressed={state.color === name}
           title={name}
-          className={`h-4 w-4 rounded-full ${state.color === name ? "ring-2 ring-indigo-400" : ""}`}
+          className={`h-5 w-5 rounded-full ${state.color === name ? "ring-2 ring-sea ring-offset-1" : ""}`}
           style={{ backgroundColor: PALETTE[name] }}
           onMouseDown={keep}
           onClick={() => editor.chain().focus().setColor(PALETTE[name]).run()}
@@ -314,7 +318,7 @@ function Toolbar({
             autoFocus
             aria-label="Link address"
             placeholder="https://… or name@example.com"
-            className="min-w-0 flex-1 rounded border border-slate-300 px-1 text-xs"
+            className="field min-w-0 flex-1 !px-1.5 !py-0.5 text-xs"
             value={linkDraft}
             onChange={(e) => {
               setLinkDraft(e.target.value);
@@ -342,7 +346,7 @@ function Toolbar({
           />
           <button
             type="button"
-            className="rounded bg-indigo-600 px-2 text-xs text-white disabled:opacity-40"
+            className={buttonClass("primary", "sm")}
             disabled={problem !== null}
             onMouseDown={keep}
             onClick={() => {
@@ -360,7 +364,7 @@ function Toolbar({
           {state.link && (
             <button
               type="button"
-              className="rounded px-2 text-xs text-slate-600 hover:bg-slate-100"
+              className={buttonClass("ghost", "sm")}
               onMouseDown={keep}
               onClick={() => {
                 editor.chain().focus().extendMarkRange("link").unsetLink().run();
@@ -371,7 +375,7 @@ function Toolbar({
             </button>
           )}
           {problem !== null && linkDraft.trim() !== "" && (
-            <span className="text-xs text-rose-600">{problem}</span>
+            <span className="text-xs font-semibold text-danger">{problem}</span>
           )}
         </div>
       )}

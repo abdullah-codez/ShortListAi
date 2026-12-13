@@ -1,6 +1,8 @@
+import { ArrowUpRight, RefreshCw } from "lucide-react";
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useEffect, useRef, useState } from "react";
+import { Notice, Skeleton } from "../flow/ui";
 import { nodeAt } from "./hit";
 import type { AtsMatch } from "../api/http";
 import { keywordSpots, keywordsOf, type KeywordSpot } from "./keywords";
@@ -85,7 +87,12 @@ export function PreviewPane({
 
   const ref = useRef<HTMLDivElement>(null);
   if (preview === null) {
-    return <p className="p-6 text-sm text-slate-500">Preparing the preview…</p>;
+    return (
+      <div className="max-w-md p-6">
+        <p className="mb-3 text-sm text-muted">Preparing the preview…</p>
+        <Skeleton lines={6} />
+      </div>
+    );
   }
   const nodes = preview.layout?.nodes ?? {};
   const terms = keywords === null ? [] : keywordsOf(keywords);
@@ -94,18 +101,19 @@ export function PreviewPane({
       {updating && (
         <p
           role="status"
-          className="sticky top-0 z-10 rounded bg-amber-100 p-1 text-center text-xs text-amber-900"
+          className="sticky top-0 z-10 flex items-center justify-center gap-1.5 rounded-lg border-2 border-ink bg-sun-soft p-1 text-xs font-semibold"
         >
+          <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
           Updating the preview…
         </p>
       )}
-      {error !== null && <p className="text-sm text-red-700">{error}</p>}
+      {error !== null && <Notice tone="danger">{error}</Notice>}
       {pages.map((page, index) => {
         const scale = WIDTH_PX / page.w;
         return (
           <div
             key={index}
-            className="relative border border-slate-300 bg-white shadow-sm"
+            className="relative bg-white shadow-sheet"
             style={{ width: WIDTH_PX, height: page.h * scale }}
             onClick={(e) => {
               if (updating) return;
@@ -130,7 +138,7 @@ export function PreviewPane({
                   key={`kw-${String(i)}`}
                   data-testid="keyword-highlight"
                   title={`${spot.added ? "Added by tailoring" : "Already on your resume"}: matches "${spot.requirement}"`}
-                  className={`absolute rounded-sm mix-blend-multiply ${spot.added ? "bg-emerald-300/70" : "bg-yellow-200/70"}`}
+                  className={`absolute rounded-sm mix-blend-multiply ${spot.added ? "border-b-2 border-dashed border-leaf bg-leaf/30" : "bg-sun/60"}`}
                   style={{
                     left: spot.x0 * scale,
                     top: spot.y0 * scale,
@@ -146,7 +154,7 @@ export function PreviewPane({
                 .map((b, i) => (
                   <div
                     key={i}
-                    className="pointer-events-none absolute border-2 border-indigo-500 bg-indigo-500/10"
+                    className="pointer-events-none absolute border-2 border-sea bg-sea/10"
                     style={{
                       left: b.x0 * scale,
                       top: b.y0 * scale,
@@ -164,13 +172,13 @@ export function PreviewPane({
                 rel="noopener noreferrer"
                 title={link.url}
                 aria-label={`Open ${link.url}`}
-                className="absolute flex h-3 w-3 -translate-y-2/3 items-center justify-center rounded-full bg-indigo-600 text-[8px] leading-none text-white opacity-70 hover:opacity-100"
+                className="absolute flex h-3 w-3 -translate-y-2/3 items-center justify-center rounded-full bg-sea text-white opacity-80 hover:opacity-100"
                 style={{ left: link.x1 * scale + 1, top: link.y0 * scale }}
                 onClick={(e) => {
                   e.stopPropagation();
                 }}
               >
-                ↗
+                <ArrowUpRight aria-hidden="true" className="h-2.5 w-2.5" />
               </a>
             ))}
           </div>

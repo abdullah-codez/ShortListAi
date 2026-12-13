@@ -1,33 +1,53 @@
+import { ArrowRight, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { setToken } from "../api/http";
-import { Button, Page } from "./ui";
+import { Badge, Button, Card, Marker, Page } from "./ui";
 
 /** Until Supabase sign-in lands (M5) the app takes a pasted token (`make dev-token`). */
 export function TokenGate({ onSignedIn }: { onSignedIn: () => void }) {
   const [value, setValue] = useState("");
   return (
-    <Page title="Sign in">
-      <p className="mb-3 text-sm text-slate-700">
-        Paste your sign-in token. On a development machine, run <code>make dev-token</code> to get
-        one.
-      </p>
-      <textarea
-        aria-label="Sign-in token"
-        className="mb-3 h-24 w-full rounded-md border border-slate-300 p-2 font-mono text-xs"
-        value={value}
-        onChange={(e) => {
-          setValue(e.target.value);
-        }}
-      />
-      <Button
-        disabled={value.trim() === ""}
-        onClick={() => {
-          setToken(value.trim());
-          onSignedIn();
-        }}
-      >
-        Continue
-      </Button>
+    <Page
+      title="Sign in"
+      lead={
+        <>
+          ShortListAI rewrites your resume for <Marker>one job at a time</Marker> and keeps the look
+          of your PDF.
+        </>
+      }
+    >
+      <Card>
+        <Badge tone="accent" icon={<KeyRound aria-hidden="true" className="h-3.5 w-3.5" />}>
+          Development sign-in
+        </Badge>
+        <label className="mt-4 mb-1 block text-sm font-semibold" htmlFor="token">
+          Sign-in token
+        </label>
+        <textarea
+          id="token"
+          spellCheck={false}
+          aria-describedby="token-help"
+          className="field h-28 w-full font-mono text-xs"
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+          }}
+        />
+        <p id="token-help" className="mb-4 text-sm text-muted">
+          On a development machine, run <code className="font-mono text-ink">make dev-token</code>{" "}
+          and paste the line it prints.
+        </p>
+        <Button
+          disabled={value.trim() === ""}
+          onClick={() => {
+            setToken(value.trim());
+            onSignedIn();
+          }}
+        >
+          Continue
+          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </Button>
+      </Card>
     </Page>
   );
 }

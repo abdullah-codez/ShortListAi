@@ -1,9 +1,10 @@
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../api/client";
 import { api, type Review } from "../api/http";
 import { usePoll } from "../state/usePoll";
 import type { Route } from "../state/route";
-import { Button, ErrorNote, Page } from "./ui";
+import { Button, ErrorNote, Notice, Page, Skeleton } from "./ui";
 
 const PRESETS: { id: string; label: string }[] = [
   { id: "classic_serif", label: "Classic serif" },
@@ -58,32 +59,51 @@ export function ReviewScreen({ id, go }: { id: string; go: (route: Route) => voi
 
   if (review === null) {
     return (
-      <Page title="Reading your resume">
+      <Page step={1} title="Reading your resume" lead="This takes about half a minute.">
         <ErrorNote error={error} />
-        <p className="text-sm text-slate-600">This takes about half a minute.</p>
+        <Skeleton lines={5} />
       </Page>
     );
   }
   const unsupported = review.status === "unsupported" || review.status === "failed";
+  const pictures = (title: string, pages: string[], alt: string) => (
+    <figure>
+      <figcaption className="mb-2 text-sm font-bold">{title}</figcaption>
+      {pages.map((src) => (
+        <img key={src} src={src} alt={alt} className="mb-4 w-full bg-paper shadow-sheet" />
+      ))}
+      {pages.length === 0 && <p className="text-sm text-muted">No picture yet.</p>}
+    </figure>
+  );
   return (
-    <Page title="Does this look like your resume?">
+    <Page
+      step={1}
+      wide
+      title="Does this look like your resume?"
+      lead="Compare the two. Tailored versions keep the look of the one marked Our version."
+    >
       <ErrorNote error={actionError ?? error} />
       {!review.replica_ready && review.status !== "ready" && (
-        <p role="status" className="mb-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-          We couldn't build a copy of this resume that keeps all your text, so there is no preview.
-          Pick a clean template below to rebuild it from the text we read, or try another PDF.
-        </p>
+        <Notice role="status" tone="warning" className="mb-4">
+          We couldn&apos;t build a copy of this resume that keeps all your text, so there is no
+          preview. Pick a clean template below to rebuild it from the text we read, or try another
+          PDF.
+        </Notice>
       )}
       {review.reasons.length > 0 && (
-        <ul className="mb-3 list-disc rounded-md bg-amber-50 p-3 pl-6 text-sm text-amber-900">
-          {review.reasons.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
+        <Notice tone="warning" className="mb-4">
+          <ul className="list-disc pl-4">
+            {review.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </Notice>
       )}
       {review.missing_lines.length > 0 && (
-        <details className="mb-3 text-sm" open>
-          <summary>These lines could not be placed ({review.missing_lines.length})</summary>
+        <details className="mb-4 rounded-lg border-2 border-ink bg-paper p-3 text-sm" open>
+          <summary className="font-semibold">
+            These lines could not be placed ({review.missing_lines.length})
+          </summary>
           <ul className="list-disc pl-6">
             {review.missing_lines.map((l) => (
               <li key={l}>{l}</li>
@@ -92,40 +112,22 @@ export function ReviewScreen({ id, go }: { id: string; go: (route: Route) => voi
         </details>
       )}
       {review.fonts_substituted.length > 0 && (
-        <p className="mb-3 text-sm text-slate-600">
+        <p className="mb-4 text-sm text-muted">
           Fonts we swapped for close ones: {review.fonts_substituted.join(", ")}.
         </p>
       )}
-      <div className="mb-4 grid grid-cols-2 gap-3">
-        <figure>
-          <figcaption className="mb-1 text-xs font-medium text-slate-500">Your PDF</figcaption>
-          {review.original_pages.map((src) => (
-            <img
-              key={src}
-              src={src}
-              alt="Original page"
-              className="mb-2 w-full border border-slate-200"
-            />
-          ))}
-        </figure>
-        <figure>
-          <figcaption className="mb-1 text-xs font-medium text-slate-500">Our version</figcaption>
-          {review.replica_pages.map((src) => (
-            <img
-              key={src}
-              src={src}
-              alt="Replica page"
-              className="mb-2 w-full border border-slate-200"
-            />
-          ))}
-        </figure>
+      <div className="mb-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+        {pictures("Your PDF", review.original_pages, "Original page")}
+        {pictures("Our version", review.replica_pages, "Replica page")}
       </div>
       {unsupported ? (
-        <p className="text-sm text-slate-700">
-          We can't reproduce this layout yet. Try a PDF exported from Word, Google Docs or LaTeX.
-        </p>
+        <Notice tone="danger">
+          We can&apos;t reproduce this layout yet. Try a PDF exported from Word, Google Docs or
+          LaTeX.
+        </Notice>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        // Pinned to the bottom: page pictures are tall, and the choice must stay in view.
+        <div className="sticky bottom-3 flex flex-wrap items-center gap-2 rounded-lg border-2 border-ink bg-paper p-3 shadow-hard">
           <Button
             disabled={busy || !review.can_accept}
             onClick={() =>
@@ -136,8 +138,9 @@ export function ReviewScreen({ id, go }: { id: string; go: (route: Route) => voi
             }
           >
             Looks right
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
           </Button>
-          <span className="text-sm text-slate-500">or use a clean template:</span>
+          <span className="text-sm text-muted">or use a clean template:</span>
           {PRESETS.map((p) => (
             <Button
               key={p.id}

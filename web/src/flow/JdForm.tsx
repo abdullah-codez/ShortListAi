@@ -1,7 +1,8 @@
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { api } from "../api/http";
 import type { Route } from "../state/route";
-import { Button, ErrorNote, Page } from "./ui";
+import { Button, Card, ErrorNote, Page } from "./ui";
 
 const JD_MAX = 20000;
 const CONTEXT_MAX = 8000;
@@ -25,40 +26,59 @@ export function JdForm({ id, go }: { id: string; go: (route: Route) => void }) {
   };
 
   return (
-    <Page title="Which job is this for?">
+    <Page
+      step={2}
+      title="Which job is this for?"
+      lead="Paste the whole posting. The closer it is to the real text, the better the match."
+    >
       <ErrorNote error={error} />
-      <label className="mb-1 block text-sm font-medium" htmlFor="jd">
-        Paste the job description
-      </label>
-      <textarea
-        id="jd"
-        className="mb-1 h-56 w-full rounded-md border border-slate-300 p-2 text-sm"
-        value={jd}
-        onChange={(e) => {
-          setJd(e.target.value);
-        }}
-      />
-      <p className="mb-4 text-xs text-slate-500">
-        {jd.length.toLocaleString()} / {JD_MAX.toLocaleString()} characters
-      </p>
-      <label className="mb-1 block text-sm font-medium" htmlFor="context">
-        Anything the resume doesn't show? (optional)
-      </label>
-      <textarea
-        id="context"
-        placeholder="e.g. I built a small LangGraph agent last month. I've used Docker for two years at a side job."
-        className="mb-1 h-28 w-full rounded-md border border-slate-300 p-2 text-sm"
-        value={context}
-        onChange={(e) => {
-          setContext(e.target.value);
-        }}
-      />
-      <p className="mb-4 text-xs text-slate-500">
-        Only what you write here, and your answers, can be added beyond your resume.
-      </p>
-      <Button disabled={!valid || busy} onClick={() => void submit()}>
-        {busy ? "Starting…" : "Tailor my resume"}
-      </Button>
+      <Card>
+        <label className="mb-1 block text-sm font-semibold" htmlFor="jd">
+          Paste the job description
+        </label>
+        <textarea
+          id="jd"
+          aria-describedby="jd-help"
+          className="field h-60 w-full text-sm"
+          value={jd}
+          onChange={(e) => {
+            setJd(e.target.value);
+          }}
+        />
+        <p id="jd-help" className="mb-5 flex flex-wrap justify-between gap-2 text-xs text-muted">
+          <span>At least 20 characters.</span>
+          <span className={jd.length > JD_MAX ? "font-semibold text-danger" : ""}>
+            {jd.length.toLocaleString()} / {JD_MAX.toLocaleString()} characters
+            {jd.length > JD_MAX && " (too long)"}
+          </span>
+        </p>
+        <label className="mb-1 block text-sm font-semibold" htmlFor="context">
+          Anything the resume doesn&apos;t show? (optional)
+        </label>
+        <textarea
+          id="context"
+          aria-describedby="context-help"
+          placeholder="e.g. I built a small LangGraph agent last month. I've used Docker for two years at a side job."
+          className="field h-28 w-full text-sm"
+          value={context}
+          onChange={(e) => {
+            setContext(e.target.value);
+          }}
+        />
+        <p id="context-help" className="mb-5 text-xs text-muted">
+          Only what you write here, and your answers, can be added beyond your resume.
+          {context.length > CONTEXT_MAX && (
+            <span className="font-semibold text-danger">
+              {" "}
+              Too long: keep it under {CONTEXT_MAX.toLocaleString()} characters.
+            </span>
+          )}
+        </p>
+        <Button disabled={!valid || busy} onClick={() => void submit()}>
+          {busy ? "Starting…" : "Tailor my resume"}
+          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </Button>
+      </Card>
     </Page>
   );
 }

@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { toggleClass } from "../flow/styles";
 import type { FieldStyle } from "../api/types.gen";
 import { nextTri, withStyle } from "./fieldStyle";
 import { PALETTE, SWATCH_COLORS } from "./runs";
@@ -31,7 +32,7 @@ export function FieldStyleBar({
         type="button"
         aria-label={triLabel(key === "bold" ? "Bold" : "Italic", value)}
         title={triLabel(key === "bold" ? "Bold" : "Italic", value)}
-        className={`h-6 min-w-6 rounded px-1 text-xs ${cls} ${value === true ? "bg-indigo-100 text-indigo-800" : value === false ? "text-slate-400 line-through" : "text-slate-600 hover:bg-slate-100"}`}
+        className={`${toggleClass(value === true)} ${cls} ${value === false ? "line-through" : ""}`}
         onMouseDown={keep}
         onClick={() => {
           set({ [key]: nextTri(value) });
@@ -54,7 +55,7 @@ export function FieldStyleBar({
         type="button"
         aria-label="Underline"
         aria-pressed={style?.underline === true}
-        className={`h-6 min-w-6 rounded px-1 text-xs underline ${style?.underline === true ? "bg-indigo-100 text-indigo-800" : "text-slate-600 hover:bg-slate-100"}`}
+        className={`${toggleClass(style?.underline === true)} underline`}
         onMouseDown={keep}
         onClick={() => {
           set({ underline: style?.underline !== true });
@@ -67,7 +68,7 @@ export function FieldStyleBar({
         aria-label="Subtitle"
         aria-pressed={subtitle}
         title="Subtitle: light gray"
-        className={`h-6 rounded px-1 text-xs ${subtitle ? "bg-indigo-100 text-indigo-800" : "text-[#666666] hover:bg-slate-100"}`}
+        className={toggleClass(subtitle)}
         onMouseDown={keep}
         onClick={() => {
           set({ color: subtitle ? null : "subtitle" });
@@ -75,13 +76,13 @@ export function FieldStyleBar({
       >
         Subtitle
       </button>
-      <span className="mx-1 h-4 w-px bg-slate-200" />
+      <span className="mx-1 h-4 w-0.5 bg-line" />
       <button
         type="button"
         aria-label="Default colour"
         aria-pressed={style?.color === undefined || style.color === null}
         title="Default colour"
-        className="h-4 w-4 rounded-full border border-slate-400 bg-white"
+        className={`h-5 w-5 rounded-full border-2 border-ink bg-white ${style?.color === undefined || style.color === null ? "ring-2 ring-sea ring-offset-1" : ""}`}
         onMouseDown={keep}
         onClick={() => {
           set({ color: null });
@@ -94,7 +95,7 @@ export function FieldStyleBar({
           aria-label={`Colour ${name}`}
           aria-pressed={style?.color === name}
           title={name}
-          className={`h-4 w-4 rounded-full ${style?.color === name ? "ring-2 ring-indigo-400" : ""}`}
+          className={`h-5 w-5 rounded-full ${style?.color === name ? "ring-2 ring-sea ring-offset-1" : ""}`}
           style={{ backgroundColor: PALETTE[name] }}
           onMouseDown={keep}
           onClick={() => {

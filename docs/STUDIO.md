@@ -27,6 +27,16 @@ For a returning user with a `ready` resume, the app opens on `JdForm`.
  toolbar: undo · redo · template ▾ · export ▾ · "Use as my base resume"
 ```
 
+Every screen shares one header (home, **Your resumes**, sign out) with a five-step indicator: Upload → Check replica → Job description → Questions → Studio. It shows progress and doesn't navigate. The studio's toolbar keeps **Undo** and **Redo** on the left and **Download PDF**, its primary action, on the right; both stay in place, disabled, when they can't be used. The side panels are tabs (Changes, Style, Code), each with a line saying what it holds. Below 768px the studio shows one column at a time (**Edit text** / **Preview** / **Review**).
+
+## Visual style
+
+Toned-down neubrutalism (D-89). Tokens are in `web/src/index.css` (`@theme`); shared primitives are in `web/src/flow/ui.tsx` (Button, Card, Badge, Notice, Tabs, Stepper, AppHeader, Page) with their class names in `flow/styles.ts`.
+
+- Cream background, white surfaces, charcoal text and 2px borders, hard offset shadows, 0.5rem radius, system font. No pure black, gradients, blurs or emojis; icons are `lucide-react`.
+- Yellow is the one accent (headline marker, current step, selected tab). Coral is the primary action. Green, amber, red and blue only carry meaning, and always with a word or an icon.
+- The PDF preview is the user's resume and takes no app styling beyond its frame and the overlays.
+
 ## Preview and layout map
 
 - The preview is the compiled PDF rendered with `pdfjs-dist`, with its text layer on.
@@ -78,6 +88,8 @@ While a compile is running, the current preview stays visible with an "Updating�
 
 - Every drag action has a keyboard path.
 - Card answers can be given with the keyboard alone.
+- Keyboard focus shows a 2px ring everywhere; the panel tabs move with the arrow keys.
+- Yes and No on a card look the same, so the screen never nudges the user into a claim.
 - Contrast follows WCAG AA.
 - The preview overlay exposes node labels to screen readers ("Bullet 3 in Software Engineer, Acme").
 
