@@ -65,3 +65,20 @@ describe("keyword highlights", () => {
     expect(keywordSpots(items, 100, keywordsOf(match))).toHaveLength(2);
   });
 });
+
+describe("keywordSpots widths", () => {
+  it("places a match by measured text width, not an average character", () => {
+    // "ii" is narrow, "MM" wide: with real widths the box for "MM" starts after the narrow part.
+    const widths: Record<string, number> = { i: 1, M: 4 };
+    const measure = (t: string) => Array.from(t).reduce((n, ch) => n + (widths[ch] ?? 2), 0);
+    const item = { str: "iiii MM", transform: [1, 0, 0, 10, 100, 700], width: 14, height: 10 };
+    const [spot] = keywordSpots(
+      [item],
+      800,
+      [{ term: "MM", requirement: "r", added: false }],
+      measure,
+    );
+    expect(spot?.x0).toBeCloseTo(106); // "iiii " = 4 + 2 = 6 of 14
+    expect(spot?.x1).toBeCloseTo(114);
+  });
+});

@@ -32,7 +32,7 @@ def _generals() -> frozenset[str]:
     return frozenset(g for generals in canon.EQUIVALENTS.values() for g in generals)
 
 
-def _is_skill_term(term: str, req: Requirement) -> bool:
+def is_skill_term(term: str, req: Requirement) -> bool:
     """A short skill name, not a phrase: one of the requirement's canonical skills, or a general
     term the equivalence table knows."""
     if len(term) > MAX_TERM_CHARS or len(term.split()) > MAX_TERM_WORDS:
@@ -95,7 +95,7 @@ def mirror_ops(
             continue  # the posting's wording is already on the page
         cited = [facts[i] for i in item.fact_ids if i in facts]
         for term in req.terms:
-            if term.lower() in added or not _is_skill_term(term, req):
+            if term.lower() in added or not is_skill_term(term, req):
                 continue
             backing = [f for f in cited if skill_shown(term, f)]
             if not backing:
@@ -165,7 +165,7 @@ def card_term(req: Requirement) -> str | None:
         return None
     skill = req.skills[0]
     for term in req.terms:
-        if _is_skill_term(term, req) and canon.equivalent(term, skill):
+        if is_skill_term(term, req) and canon.equivalent(term, skill):
             return term
     return None
 

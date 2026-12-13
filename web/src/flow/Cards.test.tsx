@@ -119,3 +119,34 @@ describe("answer checks", () => {
     expect(["", "   ", "-5 users", "x".repeat(301)].some(noteOk)).toBe(false);
   });
 });
+
+describe("KeywordPicker", () => {
+  it("sends only the ticked terms, and nothing is ticked for the user", async () => {
+    const picker = {
+      id: "kw",
+      type: "keywords" as const,
+      question: "Which of these have you used?",
+      why: "Ticked skills go into your skills section.",
+      unit: null,
+      key: "keywords",
+      options: [
+        { term: "Docker", requirement_id: "q_1", priority: "must" as const, gain: 5 },
+        { term: "AWS", requirement_id: "q_2", priority: "nice" as const, gain: 2 },
+      ],
+    };
+    vi.spyOn(api, "getCards").mockResolvedValue({ cards: [picker] });
+    const send = vi.spyOn(api, "answerCards").mockResolvedValue({ status: "running" });
+    const user = userEvent.setup();
+    render(<Cards runId="r1" />);
+    await screen.findByText(picker.question);
+    expect(screen.getByRole("button", { name: "Tick the ones you have" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    await user.click(screen.getByRole("checkbox", { name: /Docker/ }));
+    await user.click(screen.getByRole("button", { name: /Add 1 to my resume \(about \+5\)/ }));
+    await waitFor(() => {
+      expect(send).toHaveBeenCalledWith("r1", [{ card_id: "kw", value: ["Docker"] }]);
+    });
+  });
+});

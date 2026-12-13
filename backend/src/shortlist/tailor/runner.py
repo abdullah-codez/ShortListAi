@@ -52,6 +52,16 @@ from shortlist.tailor.facts import (
 from shortlist.tailor.fit import PageCounter, fit
 from shortlist.tailor.jd import JdTooLong, analyze_jd
 from shortlist.tailor.mirror import with_gains
+from shortlist.tailor.picker import (
+    anchor as tick_anchor,
+)
+from shortlist.tailor.picker import (
+    apply_picks,
+    keyword_card,
+    options,
+    ticked,
+    with_picker,
+)
 from shortlist.tailor.role import (
     MISMATCH_MESSAGE,
     RoleDecision,
@@ -232,6 +242,9 @@ async def _plan(conn: AsyncConnection, port: ModelPort, run: repo.Run) -> None:
                         bullets=card_nodes(base.tree))  # fmt: skip
     cards = await word_cards(port, cards, run=ctx)
     cards = with_gains(cards, reqs, base.tree, role.posting_title)  # what a yes adds (D-86)
+    # The keyword picker (D-88): one card to tick every posting term the page doesn't show.
+    picker = keyword_card(options(reqs, guarded.items, saved, base.tree, role.posting_title))
+    cards = with_picker(cards, picker)
     payload: dict[str, JsonValue] = {"user_id": str(run.user_id), "run_id": str(run.id)}
     async with conn.transaction():
         await repo.update_run(
@@ -294,10 +307,25 @@ async def apply_card_answers(
     answer_facts: dict[str, str] = {}
     prefix = f"{RUN_FACT_PREFIX}{run.id.hex[:6]}_k"
     new_facts: list[Fact] = []
+    picked: dict[str, str] = {}  # ticked picker term -> its fact id (D-88)
     async with conn.transaction():
         for card_id, value in values.items():
             key = by_id[card_id]
             card = cards[key]
+            if card.type == "keywords":
+                for term in ticked(card, value):
+                    saved_id = await repo.upsert_answer(
+                        conn, user_id=run.user_id, key=skill_key(term), question=tick_anchor(term),
+                        value=True, run_id=run.id,
+                    )  # fmt: skip
+                    tick = Fact(
+                        id=f"{prefix}{len(new_facts) + 1}", kind="skill_use",
+                        text=f"{tick_anchor(term)} yes", source="answer", answer_id=str(saved_id),
+                        skills=[term],
+                    )  # fmt: skip
+                    new_facts.append(tick)
+                    picked[term.lower()] = tick.id
+                continue
             anchor = card_anchor(card)  # code-chosen words, never the model's wording
             answers[key] = SavedAnswer(key, value, anchor)
             saved_id = await repo.upsert_answer(
@@ -311,7 +339,8 @@ async def apply_card_answers(
                 answer_facts[key] = fact.id
         await repo.replace_facts(conn, run.user_id, run.resume_id, run.id,
                                  [f.model_dump(mode="json") for f in new_facts])  # fmt: skip
-    settled = apply_answers(requirements, items, answers, answer_facts)
+    settled = apply_picks(requirements, apply_answers(requirements, items, answers, answer_facts),
+                          picked)  # fmt: skip
     await repo.update_run(
         conn, run.user_id, run.id,
         claim_map={"items": [i.model_dump(mode="json") for i in settled],

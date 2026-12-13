@@ -41,8 +41,12 @@ SENIORITY = re.compile(
     r"vice president|architect|distinguished|intern|ii|iii|iv)\b",
     re.IGNORECASE,
 )
-QUALIFIER = re.compile("[()\\-\u2013\u2014,/|:]")  # brackets, dashes, commas, slashes
+# A qualifier: brackets, a spaced or long dash, a comma, a bar or a colon ("AI Engineer (Health)",
+# "AI Engineer - Payments"). A slash or hyphen inside a word ("AI/ML", "Full-Stack") is not one.
+QUALIFIER = re.compile("[()|,:\u2013\u2014]|\\s[-/]\\s")
+TRAILING_NOTE = re.compile(r"\s*\([^()]*\)\s*$")  # "(Undergraduate)" at the end of a headline
 OP_ID = "hl1"
+HEADLINE_MAX = 80  # docmodel HEADLINE_TEXT_MAX
 
 
 class RoleMatchOutput(BaseModel):
@@ -62,6 +66,9 @@ class RoleDecision(BaseModel):
     posting_title: str | None  # None when the model's title isn't in the posting
     headline_id: str | None
     headline: str | None  # the headline's text as it was
+    new_headline: str | None = (
+        None  # what a rename writes: the posting's title + the person's level
+    )
     must_met: int
     must_total: int
 
@@ -127,11 +134,40 @@ def decide(
         and not QUALIFIER.search(title) and _levels_backed(title, text or "", tree)
     ):  # fmt: skip
         action = "rename"
+    new = keep_own_level(title, text or "") if action == "rename" else None
+    if action == "rename" and new is None:
+        action = "keep"
     return RoleDecision(
         action=action, relation=out.relation, posting_title=title if ok_title else None,
         headline_id=node.id if node is not None else None, headline=text, must_met=met,
         must_total=total,
+        new_headline=new,
     )  # fmt: skip
+
+
+# Level adjectives a headline may lead with; carried over to the new title. Any other level or role
+# word in the headline (Intern, Manager, Head, II...) means a rename can't keep it honest: keep.
+LEADING_LEVEL = re.compile(r"^((?:(?:senior|sr\.?|junior|jr\.?|lead|staff|principal)\s+)+)", re.I)
+
+
+def keep_own_level(title: str, headline: str) -> str | None:
+    """The posting's title carrying the person's own leading level and closing note, so a rename
+    never drops "Junior" or "(Undergraduate)": "Junior Machine Learning Engineer (Undergraduate)"
+    + "AI/ML Engineer" -> "Junior AI/ML Engineer (Undergraduate)". None when that can't be done
+    honestly: another level or role word in the headline ("ML Intern", "Head of Data", "Engineer
+    II"), or the title has a level of its own that differs from the person's."""
+    note = TRAILING_NOTE.search(headline)
+    body = TRAILING_NOTE.sub("", headline).strip()
+    lead = LEADING_LEVEL.match(body)
+    levels = lead.group(1).strip() if lead else ""
+    if SENIORITY.search(body[lead.end() if lead else 0 :]):
+        return None  # a level or role word we can't place
+    if levels and SENIORITY.search(title):
+        if levels.lower() != " ".join(m.group(0) for m in SENIORITY.finditer(title)).lower():
+            return None  # "Lead" + "Senior AI Engineer": two levels
+        levels = ""  # the title already says it
+    out = " ".join(p for p in (levels, title) if p) + (f" {note.group(0).strip()}" if note else "")
+    return out if len(out) <= HEADLINE_MAX else None
 
 
 def _as_posted(title: str, jd: str) -> str | None:
@@ -155,7 +191,8 @@ def headline_op(
     facts: Mapping[str, Fact], op_id: str = OP_ID,
 ) -> EditOp | None:  # fmt: skip
     """The headline change for a `rename`, citing the resume facts behind the met must-haves."""
-    if decision.action != "rename" or decision.headline_id is None or not decision.posting_title:
+    text = decision.new_headline
+    if decision.action != "rename" or decision.headline_id is None or not text:
         return None
     must = {r.id for r in reqs if r.priority == "must"}
     cites = [
@@ -167,7 +204,7 @@ def headline_op(
     reason = f"The posting's own title, for the same job ({decision.headline} → it)"
     return EditOp(
         op_id=op_id, op="rewrite_headline", node_id=decision.headline_id,
-        text=decision.posting_title, cites={"text": list(dict.fromkeys(cites))[:3]},
+        text=text, cites={"text": list(dict.fromkeys(cites))[:3]},
         reason=reason[:140],
     )  # fmt: skip
 

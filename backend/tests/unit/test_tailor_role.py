@@ -2,9 +2,17 @@
 
 from typing import Any
 
+import pytest
+
 from shortlist.docmodel.models import ContentTree
 from shortlist.tailor.ats import ats_score
-from shortlist.tailor.role import RoleMatchOutput, decide, headline_op, render_resume
+from shortlist.tailor.role import (
+    RoleMatchOutput,
+    decide,
+    headline_op,
+    keep_own_level,
+    render_resume,
+)
 from shortlist.tailor.types import ClaimItem, Fact, Requirement
 
 JD = "We are hiring an AI Engineer to build LLM products with Python and RAG."
@@ -105,3 +113,43 @@ def test_a_level_the_person_already_holds_may_be_taken() -> None:
     held = tree("Senior GenAI Developer")
     out = decide(model(title="senior ai engineer"), senior, held, REQS, items(3))
     assert (out.action, out.posting_title) == ("rename", "Senior AI Engineer")  # the posting's case
+
+
+def test_a_slashed_title_is_a_title_and_the_persons_level_and_note_are_kept() -> None:
+    jd = "Join us as an AI/ML Engineer building LLM products with Python and RAG."
+    own = tree("Junior Machine Learning Engineer (Undergraduate)")
+    out = decide(model(title="AI/ML Engineer"), jd, own, REQS, items(3))
+    assert (out.action, out.new_headline) == ("rename", "Junior AI/ML Engineer (Undergraduate)")
+    op = headline_op(out, items(3), REQS, {"f_1": FACT})
+    assert op is not None
+    assert op.text == "Junior AI/ML Engineer (Undergraduate)"
+
+
+@pytest.mark.parametrize(
+    ("headline", "title", "want"),
+    [
+        (
+            "Junior ML Engineer (Undergraduate)",
+            "AI/ML Engineer",
+            "Junior AI/ML Engineer (Undergraduate)",
+        ),
+        ("ML Engineer", "AI Engineer", "AI Engineer"),
+        ("Senior ML Engineer", "Senior AI Engineer", "Senior AI Engineer"),
+        ("Solutions Architect", "Cloud Engineer", None),  # a role noun can't be carried
+        ("Product Manager", "Product Owner", None),
+        ("Head of Data", "Data Scientist", None),
+        ("ML Engineer II", "AI Engineer", None),
+        ("ML Intern", "AI Engineer", None),  # dropping "Intern" would inflate
+        ("Lead ML Engineer", "Senior AI Engineer", None),  # two levels
+    ],
+)
+def test_a_rename_keeps_the_persons_level_or_does_not_happen(
+    headline: str, title: str, want: str | None
+) -> None:
+    assert keep_own_level(title, headline) == want
+
+
+def test_a_spaced_slash_is_two_roles_not_one_title() -> None:
+    jd = "We hire a Data Engineer / Analyst to build pipelines with Python and RAG."
+    out = decide(model(title="Data Engineer / Analyst"), jd, tree("Data Engineer"), REQS, items(3))
+    assert out.action == "keep"

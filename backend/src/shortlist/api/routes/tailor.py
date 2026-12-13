@@ -30,7 +30,8 @@ class AnswerIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     card_id: str
-    value: str | float | bool | None  # null: the card was skipped
+    # null: the card was skipped; a list: the terms ticked in the keyword picker (D-88)
+    value: str | float | bool | list[str] | None
 
 
 class AnswersRequest(BaseModel):
@@ -124,11 +125,18 @@ async def answer_cards(
     return {"status": "running"}
 
 
-def _checked(card: dict[str, Any], value: str | float | bool | None) -> JsonValue:
+def _checked(card: dict[str, Any], value: str | float | bool | list[str] | None) -> JsonValue:
     """An answer of the card's type, or null (a skip)."""
     if value is None:
         return None
     kind = card["type"]
+    if kind == "keywords":
+        offered = {o["term"].lower(): o["term"] for o in card.get("options", [])}
+        if not isinstance(value, list) or any(v.lower() not in offered for v in value):
+            raise ApiError(400, "invalid_input", f"card {card['id']} takes terms it offered")
+        return list(dict.fromkeys(offered[v.lower()] for v in value))
+    if isinstance(value, list):
+        raise ApiError(400, "invalid_input", f"card {card['id']} needs a {kind} answer")
     ok = (
         (kind == "yes_no" and (isinstance(value, bool) or note_ok(value)))
         or (kind == "number" and note_ok(value))

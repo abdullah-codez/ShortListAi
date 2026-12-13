@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import { api, download, type DocumentView, type RunInfo, type StudioOp } from "../api/http";
 import { AtsMeter } from "../flow/AtsMeter";
+import { JobTitle } from "./JobTitle";
+import { liveMatch } from "./liveScore";
 import { Button, ErrorNote } from "../flow/ui";
 import type { Route } from "../state/route";
 import { EMPTY_HISTORY, afterEdit, redo, undo, type History } from "./history";
@@ -100,6 +102,8 @@ export function Studio({ id, go }: { id: string; go: (route: Route) => void }) {
     }
   };
 
+  // The meter follows the user's own edits (liveScore.ts): same formula as the backend.
+  const ats = run?.ats == null || doc === null ? run?.ats : liveMatch(run.ats, doc.tree.root);
   const send = (ops: StudioOp[]) => {
     void mutate(async (current) => (await api.patch(id, current.version, ops)).version, true);
   };
@@ -212,7 +216,7 @@ export function Studio({ id, go }: { id: string; go: (route: Route) => void }) {
             updating={updating}
             selected={selected}
             onSelect={setSelected}
-            keywords={highlight && run?.ats?.after !== undefined ? run.ats : null}
+            keywords={highlight && ats?.after !== undefined ? ats : null}
           />
         </section>
         <aside className="overflow-auto border-l border-slate-200 p-2">
@@ -231,7 +235,10 @@ export function Studio({ id, go }: { id: string; go: (route: Route) => void }) {
           </nav>
           {tab === "changes" && (
             <div className="space-y-4">
-              {run?.ats != null && <AtsMeter match={run.ats} />}
+              {ats != null && <AtsMeter match={ats} />}
+              {run?.role?.posting_title != null && (
+                <JobTitle title={run.role.posting_title} root={doc.tree.root} send={send} />
+              )}
               <ChangesPanel changes={doc.changes ?? []} send={send} />
               <GapPanel coverage={run?.coverage ?? null} note={run?.gap_note ?? null} />
             </div>
