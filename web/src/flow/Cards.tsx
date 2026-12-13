@@ -216,6 +216,9 @@ function CardForm({
           {note}
         </div>
       )}
+      {card.type === "keywords" && (
+        <KeywordPicker card={card} disabled={disabled} onAnswer={onAnswer} />
+      )}
       {card.type === "short_text" && (
         <div>
           <textarea
@@ -238,5 +241,64 @@ function CardForm({
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The keyword picker (D-88): tick every term you have really used, in one go. Nothing is ticked
+ * for you: an unticked term is never written.
+ */
+export function KeywordPicker({
+  card,
+  disabled,
+  onAnswer,
+}: {
+  card: CardInfo;
+  disabled: boolean;
+  onAnswer: (value: CardValue) => void;
+}) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const options = card.options ?? [];
+  const gain = options.filter((o) => picked.includes(o.term)).reduce((n, o) => n + o.gain, 0);
+  return (
+    <div>
+      <ul className="mb-3 grid grid-cols-1 gap-1 sm:grid-cols-2">
+        {options.map((o) => (
+          <li key={o.term}>
+            <label className="flex items-center gap-2 rounded border border-slate-200 px-2 py-1 text-sm">
+              <input
+                type="checkbox"
+                checked={picked.includes(o.term)}
+                disabled={disabled}
+                onChange={(e) => {
+                  setPicked(
+                    e.target.checked ? [...picked, o.term] : picked.filter((t) => t !== o.term),
+                  );
+                }}
+              />
+              <span className="flex-1">{o.term}</span>
+              <span className="text-xs text-slate-500">
+                {o.priority === "must" ? "must-have" : "nice"}
+                {o.gain > 0 && ` · +${String(o.gain)}`}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <Button
+        disabled={disabled || picked.length === 0}
+        onClick={() => {
+          onAnswer(picked);
+        }}
+      >
+        {picked.length === 0
+          ? "Tick the ones you have"
+          : `Add ${String(picked.length)} to my resume${gain > 0 ? ` (about +${String(gain)})` : ""}`}
+      </Button>
+      <p className="mt-2 text-xs text-slate-500">
+        None of these? Press Skip. Points are each term on its own; together they can add a little
+        less.
+      </p>
+    </div>
   );
 }

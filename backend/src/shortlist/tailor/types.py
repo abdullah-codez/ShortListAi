@@ -23,7 +23,7 @@ Priority = Literal["must", "nice"]
 RequirementKind = Literal["skill", "experience", "education", "credential", "domain", "other"]
 ClaimState = Literal["met", "confirm", "gap"]
 Match = Literal["direct", "equivalent", "adjacent", "none"]
-CardType = Literal["yes_no", "number", "short_text"]
+CardType = Literal["yes_no", "number", "short_text", "keywords"]  # keywords: the picker (D-88)
 CARD_UNITS = frozenset({"%", "x", "users", "people", "teams", "hours", "days", "$"})
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
@@ -71,6 +71,18 @@ class ClaimItem(BaseModel):
     gap_suggestion: str | None = Field(default=None, max_length=120)
 
 
+class KeywordOption(BaseModel):
+    """One term in the keyword picker (D-88): the posting's own word for a requirement the page
+    doesn't show, and the ATS match points ticking it alone would add."""
+
+    model_config = _MODEL
+
+    term: str = Field(max_length=60)
+    requirement_id: str
+    priority: Priority
+    gain: int = 0
+
+
 class Card(BaseModel):
     model_config = _MODEL
 
@@ -85,3 +97,4 @@ class Card(BaseModel):
     requirement_id: str | None = None
     node_id: str | None = None
     value: float = 0.0  # ranking score
+    options: list[KeywordOption] = Field(default_factory=list)  # keywords cards only

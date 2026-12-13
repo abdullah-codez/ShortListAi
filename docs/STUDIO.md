@@ -12,7 +12,7 @@ The web app has two parts: the **flow** (upload → review → JD → cards → 
 | `ReplicaReview` | Original and replica pages side by side at the same zoom, the score in plain words, any substituted fonts, and the buttons **Looks right** / **Pick a template** / **Report a problem** | Accept or pick a template |
 | `JdForm` | JD text (required), context text (optional, with examples), and which base version to use | Submit → `Progress` (tailor) |
 | `Progress` | Stage list from WebSocket events with real percentages. No fake animation. Once the job description is read, the **ATS match** meter shows the resume's score as it is now (D-85) | Cards pending → `Cards`; done → `Studio`; failed → error with a retry |
-| `Cards` | One card at a time, with **Skip** and **Skip all** always visible. A counter "2 of 4". Each card shows its `why` | All answered or skipped |
+| `Cards` | One card at a time, with **Skip** and **Skip all** always visible. A counter "2 of 4". Each card shows its `why`. The keyword picker card (D-88) lists the job's missing terms as checkboxes, none ticked; only ticked ones are sent | All answered or skipped |
 
 For a returning user with a `ready` resume, the app opens on `JdForm`.
 
@@ -60,7 +60,7 @@ For a returning user with a `ready` resume, the app opens on `JdForm`.
 | **Template** | Picker with thumbnails. Switching keeps the content tree | `set_adapter` |
 | **Change list** | Grouped by section. Each item shows the op, before → after, the `reason`, and its cites (hovering shows the fact quote and source). **Accept** / **Reject** per change, plus **Accept all**. Clicking an item highlights it on the preview | `accept_change` / `reject_change` |
 | **Suggestions** | `suggest` ops, such as moving Projects above Experience, with an **Apply** button | `move` |
-| **ATS match** | The run's before → after score (D-85, computed in code from the visible text and the job's own wording), must/nice keyword counts, and every job keyword marked found ✓, another spelling ≈ or missing ✗, with the ones tailoring added flagged. The score is the run's; later studio edits don't change it | — |
+| **ATS match** | The run's before → after score (D-85, computed in code from the visible text and the job's own wording), must/nice keyword counts, and every job keyword marked found ✓, another spelling ≈ or missing ✗, with the ones tailoring added flagged. The after-score is rescored in the browser on the current document with the same formula (`studio/liveScore.ts`; another-spelling matches keep the server's half credit, sections/contact keep the server's parse score), so the user's edits move it. Below it, **Job title** shows the posting's title and the headline, and lets the user set or add the headline (an `edit_fields`/`insert` studio op; D-88) | — |
 | **Keyword highlights** | A header toggle (on by default) highlights, on the preview, every job keyword the tailored version shows: green where tailoring added it, yellow where the original already had it. Hovering names the requirement. Positions come from the PDF's text runs | — |
 | **Gap note** | Must, nice and skipped lists with suggestions. Downloadable as `.md` | — |
 | **Undo / redo** | Moves between document versions | `POST /documents/{id}/revert` |

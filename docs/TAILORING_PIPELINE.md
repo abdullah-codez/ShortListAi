@@ -52,7 +52,8 @@ class ClaimItem(BaseModel):
 # the number check.
 class Card(BaseModel):
     id: str
-    type: Literal["yes_no", "number", "short_text"]
+    type: Literal["yes_no", "number", "short_text", "keywords"]  # keywords: the picker (D-88)
+    options: list[KeywordOption]  # keywords only: {term, requirement_id, priority, gain}
     question: str                            # <= 120 chars, second person, no jargon
     why: str                                 # <= 100 chars: what it unlocks on the page
     unit: str | None = None                  # number cards: one of an allow-list
@@ -199,3 +200,7 @@ Every prompt file states its inputs, its output schema (the Pydantic model named
 - Never output names, companies, titles, dates or degrees except as they appear in the facts.
 - Never output LaTeX.
 - Output JSON matching the schema, and nothing else.
+
+## Keyword picker (D-88)
+
+After `role_match`, code (`tailor/picker.py`) lists the posting's terms the page doesn't show, for requirements not yet met: must-haves first, at most 16, each with the ATS points it alone adds. Never offered: a requirement with years or professional/production wording (a tick can't show those), a term the user already answered no to, a phrase over 4 words. The list is one `keywords` card (id `kw`), placed first, and yes/no cards about the same requirements are dropped. Each ticked term is saved as `skill:<term>` = yes (reused by later runs) and becomes an answer fact with `skills=[term]`; `apply_picks` marks the requirement `met` citing it. From there the usual guarded paths apply: job wording adds the term to a skills row; the writer may name it elsewhere only where `vet` allows. Unticked terms are never written.

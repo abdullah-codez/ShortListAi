@@ -51,3 +51,19 @@ def test_a_saved_metric_note_is_rebuilt_as_a_metric_answer() -> None:
     assert made.kind == "metric"
     assert made.numbers == ["12"]
     assert made.text == 'About "Built the billing service": about 12 teams'
+
+
+PICKER = {"id": "kw", "type": "keywords", "options": [{"term": "Docker"}, {"term": "AWS"}]}
+
+
+def test_the_keyword_picker_takes_only_terms_it_offered_in_its_own_spelling() -> None:
+    assert _checked(PICKER, ["docker", "AWS", "Docker"]) == ["Docker", "AWS"]
+    assert _checked(PICKER, None) is None
+    for bad in (["Rust"], "Docker", True):
+        with pytest.raises(ApiError):
+            _checked(PICKER, bad)
+
+
+def test_a_list_never_answers_another_card() -> None:
+    with pytest.raises(ApiError):
+        _checked(YES_NO, ["Docker"])

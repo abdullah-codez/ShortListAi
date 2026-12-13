@@ -225,7 +225,7 @@ async def _run(
     res.pages_before, res.pages_after = target, fitted.pages
     res.applied, res.hidden = len(fitted.applied), fitted.hidden
     res.cost = plan.cost_usd + write.cost_usd
-    renamed = title if role.action == "rename" else None
+    renamed = role.new_headline if role.action == "rename" else None
     _score(case, tree, fitted.version.tree, res, renamed)
     _ats(jd, reqs, base, fitted.version, res, title)
     lines = {n.id: n.fields.get("text") for n in headline_lines(fitted.version.tree)}

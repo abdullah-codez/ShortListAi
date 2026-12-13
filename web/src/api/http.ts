@@ -136,7 +136,7 @@ export interface RunInfo {
 
 export interface CardInfo {
   id: string;
-  type: "yes_no" | "number" | "short_text";
+  type: "yes_no" | "number" | "short_text" | "keywords";
   question: string;
   why: string;
   unit: string | null;
@@ -145,9 +145,20 @@ export interface CardInfo {
   /** A generic example of an answer. */
   hint?: string | null;
   key: string;
+  /** The keyword picker (D-88): the posting's terms the resume doesn't show yet. */
+  options?: KeywordOption[];
 }
 
-export type CardValue = string | number | boolean | null;
+export interface KeywordOption {
+  term: string;
+  requirement_id: string;
+  priority: "must" | "nice";
+  /** ATS match points ticking this term alone adds. */
+  gain: number;
+}
+
+/** null: skipped; a list: the terms ticked in the keyword picker. */
+export type CardValue = string | number | boolean | string[] | null;
 
 export interface DocumentRow {
   id: string;
@@ -228,7 +239,7 @@ export const api = {
 
 /** A node the studio inserts: the server gives it and its children ids. */
 export interface NewNode {
-  kind: "section" | "entry" | "bullet" | "paragraph";
+  kind: "section" | "entry" | "bullet" | "paragraph" | "contact"; // contact: a headline (D-87)
   fields?: Record<string, string>;
   runs?: Run[];
   children?: NewNode[];

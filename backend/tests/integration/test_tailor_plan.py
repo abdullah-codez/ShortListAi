@@ -92,8 +92,9 @@ def test_plan_parks_on_cards_and_answers_are_saved(env: Any) -> None:
     assert run["status"] == "awaiting_cards"
     assert [c.role for c in port.calls] == ["extract", "extract", "plan", "plan"]  # + role_match
     cards = client.get(f"/v1/tailor-runs/{run_id}/cards", headers=headers).json()["cards"]
-    assert [c["key"] for c in cards] == ["skill:kubernetes"]
-    assert cards[0]["question"] == "Have you used Kubernetes, even in a side project?"
+    assert [c["key"] for c in cards] == ["keywords", "skill:kubernetes"]  # the picker first (D-88)
+    assert [o["term"] for o in cards[0]["options"]] == ["Python"]  # the gap must-have
+    assert cards[1]["question"] == "Have you used Kubernetes, even in a side project?"
     # answers are validated, then saved; a wrong type is refused
     bad = client.post(f"/v1/tailor-runs/{run_id}/cards", headers=headers,
                       json={"answers": [{"card_id": "c1", "value": 5}]})  # fmt: skip
