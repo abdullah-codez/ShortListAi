@@ -61,7 +61,7 @@ def test_the_keyword_picker_takes_only_terms_it_offered_in_its_own_spelling() ->
     assert _checked(PICKER, None) is None
     for bad in (["Rust"], "Docker", True):
         with pytest.raises(ApiError):
-            _checked(PICKER, bad)  # type: ignore[arg-type]
+            _checked(PICKER, bad)
 
 
 def test_a_list_never_answers_another_card() -> None:
