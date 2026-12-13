@@ -5,6 +5,7 @@ import { JdForm } from "./flow/JdForm";
 import { Progress } from "./flow/Progress";
 import { ReviewScreen } from "./flow/Review";
 import { TokenGate } from "./flow/TokenGate";
+import { AppHeader, Skeleton } from "./flow/ui";
 import { useRoute } from "./state/route";
 
 // The studio (pdf.js, the editor) loads only when a document opens.
@@ -32,8 +33,18 @@ export function App() {
       return <Progress id={route.id} go={go} />;
     case "doc":
       return (
-        <Suspense fallback={<p className="p-6 text-sm text-slate-500">Opening the studio…</p>}>
-          <Studio id={route.id} go={go} />
+        <Suspense
+          fallback={
+            <div className="min-h-[100dvh]">
+              <AppHeader step={4} />
+              <div className="max-w-md p-6">
+                <p className="mb-3 text-sm text-muted">Opening the studio…</p>
+                <Skeleton />
+              </div>
+            </div>
+          }
+        >
+          <Studio id={route.id} />
         </Suspense>
       );
   }

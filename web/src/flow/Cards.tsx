@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type CardInfo, type CardValue } from "../api/http";
 import { UNITS, noteOk, numberOk, withUnit } from "./answers";
-import { Button, ErrorNote, Page } from "./ui";
+import { Badge, Button, Card, ErrorNote, Page, Skeleton } from "./ui";
 
 type Choice = "yes" | "no" | "other";
 
 /** One question at a time. Skip and Skip all are always there: a skipped card means "don't claim". */
-export function Cards({ runId }: { runId: string }) {
+export function Cards({ runId, children }: { runId: string; children?: ReactNode }) {
   const [cards, setCards] = useState<CardInfo[] | null>(null);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<{ card_id: string; value: CardValue }[]>([]);
@@ -36,8 +36,9 @@ export function Cards({ runId }: { runId: string }) {
 
   if (cards === null) {
     return (
-      <Page title="A few questions">
+      <Page step={3} title="A few questions">
         <ErrorNote error={error} />
+        {error === null && <Skeleton />}
       </Page>
     );
   }
@@ -56,29 +57,54 @@ export function Cards({ runId }: { runId: string }) {
   };
 
   return (
-    <Page title="A few questions">
+    <Page
+      step={3}
+      title="A few questions"
+      lead="Answer only what is true. Your answers are what we may add beyond your resume."
+    >
       <ErrorNote error={error} />
-      <p className="mb-2 text-xs text-slate-500">
-        {index + 1} of {cards.length}
-      </p>
-      <CardForm key={card.id} card={card} disabled={sending} onAnswer={answer} />
-      <div className="mt-6 flex gap-4 text-sm">
-        <button
-          className="underline"
-          disabled={sending}
-          onClick={() => {
-            answer(null);
-          }}
-        >
-          Skip
-        </button>
-        <button className="underline" disabled={sending} onClick={skipAll}>
-          Skip all
-        </button>
+      <div className="mb-3 flex items-center gap-3">
+        <p className="text-sm font-semibold">
+          Question {index + 1} of {cards.length}
+        </p>
+        <div aria-hidden="true" className="flex flex-1 gap-1">
+          {cards.map((c, i) => (
+            <span
+              key={c.id}
+              className={`h-2.5 flex-1 rounded-full border-2 border-ink ${i <= index ? "bg-sun" : "bg-paper"}`}
+            />
+          ))}
+        </div>
       </div>
-      <p className="mt-2 text-xs text-slate-500">
-        If you skip, we won't claim it. It shows up in your gap note instead.
-      </p>
+      <Card>
+        <CardForm key={card.id} card={card} disabled={sending} onAnswer={answer} />
+        <div className="mt-6 flex flex-wrap items-center gap-2 border-t-2 border-line pt-3">
+          <Button
+            tone="ghost"
+            size="sm"
+            disabled={sending}
+            title="Skip this question: we won't claim it"
+            onClick={() => {
+              answer(null);
+            }}
+          >
+            Skip
+          </Button>
+          <Button
+            tone="ghost"
+            size="sm"
+            disabled={sending}
+            title="Skip every remaining question"
+            onClick={skipAll}
+          >
+            Skip all
+          </Button>
+          <p className="min-w-48 flex-1 text-xs text-muted">
+            If you skip, we won&apos;t claim it. It shows up in your gap note instead.
+          </p>
+        </div>
+      </Card>
+      {children}
     </Page>
   );
 }
@@ -109,7 +135,7 @@ function CardForm({
   );
   const note = choice === "other" && (
     <div className="mt-3">
-      <label className="mb-1 block text-sm" htmlFor="note">
+      <label className="mb-1 block text-sm font-semibold" htmlFor="note">
         {card.type === "number"
           ? "Tell us in your own words, e.g. 'about 12 teams' or '~40% faster'"
           : "Tell us in your own words (it can only go in your skills list)"}
@@ -117,7 +143,7 @@ function CardForm({
       <textarea
         id="note"
         maxLength={300}
-        className="mb-2 h-20 w-full rounded-md border border-slate-300 p-2 text-sm"
+        className="field mb-2 block h-24 w-full text-sm"
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -135,20 +161,19 @@ function CardForm({
   );
   return (
     <section>
-      <h2 className="mb-1 text-lg font-medium">{card.question}</h2>
+      <h2 className="mb-2 text-xl leading-snug font-bold">{card.question}</h2>
       {card.context != null && card.context !== "" && (
-        <blockquote className="mb-2 border-l-4 border-slate-300 pl-3 text-sm italic text-slate-700">
+        <blockquote className="mb-2 border-l-4 border-sun pl-3 text-sm italic">
           {card.context}
         </blockquote>
       )}
-      <p className="mb-1 text-sm text-slate-600">{card.why}</p>
-      {card.hint != null && card.hint !== "" && (
-        <p className="mb-4 text-xs text-slate-500">{card.hint}</p>
-      )}
+      <p className="mb-1 text-sm text-muted">{card.why}</p>
+      {card.hint != null && card.hint !== "" && <p className="text-xs text-muted">{card.hint}</p>}
       {card.type === "yes_no" && (
-        <div>
-          <div className="flex gap-2">
+        <div className="mt-4">
+          <div className="flex flex-wrap gap-2">
             <Button
+              tone="plain"
               disabled={disabled}
               onClick={() => {
                 onAnswer(true);
@@ -171,15 +196,15 @@ function CardForm({
         </div>
       )}
       {card.type === "number" && (
-        <div>
-          <div className="flex items-center gap-2">
+        <div className="mt-4">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="number"
               inputMode="decimal"
               min="0"
               step="any"
               aria-label="Number"
-              className="w-32 rounded-md border border-slate-300 p-2 text-sm"
+              className="field w-32 text-sm"
               value={number}
               onChange={(e) => {
                 setNumber(e.target.value);
@@ -187,7 +212,7 @@ function CardForm({
             />
             <select
               aria-label="Unit"
-              className="rounded-md border border-slate-300 p-2 text-sm"
+              className="field text-sm"
               value={unit}
               onChange={(e) => {
                 setUnit(e.target.value);
@@ -211,7 +236,7 @@ function CardForm({
             {other}
           </div>
           {number.trim() !== "" && !numberOk(number) && (
-            <p className="mt-1 text-xs text-red-700">Use a number above zero.</p>
+            <p className="mt-1 text-xs font-semibold text-danger">Use a number above zero.</p>
           )}
           {note}
         </div>
@@ -220,11 +245,11 @@ function CardForm({
         <KeywordPicker card={card} disabled={disabled} onAnswer={onAnswer} />
       )}
       {card.type === "short_text" && (
-        <div>
+        <div className="mt-4">
           <textarea
             aria-label="Your answer"
             maxLength={300}
-            className="mb-2 h-20 w-full rounded-md border border-slate-300 p-2 text-sm"
+            className="field mb-2 block h-24 w-full text-sm"
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -261,13 +286,17 @@ export function KeywordPicker({
   const options = card.options ?? [];
   const gain = options.filter((o) => picked.includes(o.term)).reduce((n, o) => n + o.gain, 0);
   return (
-    <div>
-      <ul className="mb-3 grid grid-cols-1 gap-1 sm:grid-cols-2">
+    <div className="mt-4">
+      <p className="mb-2 text-sm font-semibold">
+        Tick only what you have really used. Nothing is ticked for you.
+      </p>
+      <ul className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {options.map((o) => (
           <li key={o.term}>
-            <label className="flex items-center gap-2 rounded border border-slate-200 px-2 py-1 text-sm">
+            <label className="flex h-full cursor-pointer items-center gap-2 rounded-lg border-2 border-line px-2 py-1.5 text-sm hover:border-ink has-checked:border-ink has-checked:bg-sun-soft">
               <input
                 type="checkbox"
+                className="h-4 w-4"
                 checked={picked.includes(o.term)}
                 disabled={disabled}
                 onChange={(e) => {
@@ -276,11 +305,17 @@ export function KeywordPicker({
                   );
                 }}
               />
-              <span className="flex-1">{o.term}</span>
-              <span className="text-xs text-slate-500">
-                {o.priority === "must" ? "must-have" : "nice"}
-                {o.gain > 0 && ` · +${String(o.gain)}`}
-              </span>
+              <span className="flex-1 font-semibold">{o.term}</span>
+              {o.priority === "must" ? (
+                <Badge tone="accent">must-have</Badge>
+              ) : (
+                <span className="text-xs text-muted">nice to have</span>
+              )}
+              {o.gain > 0 && (
+                <span className="text-xs text-muted" title="Points added to the ATS match">
+                  +{o.gain}
+                </span>
+              )}
             </label>
           </li>
         ))}
@@ -295,7 +330,7 @@ export function KeywordPicker({
           ? "Tick the ones you have"
           : `Add ${String(picked.length)} to my resume${gain > 0 ? ` (about +${String(gain)})` : ""}`}
       </Button>
-      <p className="mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-muted">
         None of these? Press Skip. Points are each term on its own; together they can add a little
         less.
       </p>

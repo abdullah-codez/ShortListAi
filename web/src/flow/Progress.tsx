@@ -1,10 +1,11 @@
+import { ArrowLeft, Check, Circle, CircleDot } from "lucide-react";
 import { useEffect } from "react";
 import { api, type RunInfo } from "../api/http";
 import { usePoll } from "../state/usePoll";
 import type { Route } from "../state/route";
 import { AtsMeter } from "./AtsMeter";
 import { Cards } from "./Cards";
-import { ErrorNote, Page } from "./ui";
+import { Button, Card, ErrorNote, Notice, Page, Skeleton } from "./ui";
 
 const STAGES: [string, string][] = [
   ["facts", "Reading what your resume shows"],
@@ -40,63 +41,76 @@ export function Progress({ id, go }: { id: string; go: (route: Route) => void })
   }, [documentId, go, id]);
   if (run === null) {
     return (
-      <Page title="Starting…">
+      <Page step={3} title="Starting…">
         <ErrorNote error={error} />
+        <Skeleton />
       </Page>
     );
   }
   if (run.status === "awaiting_cards") {
     return (
-      <>
+      <Cards runId={id}>
         {run.ats != null && (
-          <div className="mx-auto max-w-3xl px-6 pt-6">
+          <div className="mt-6">
             <AtsMeter match={run.ats} compact />
           </div>
         )}
-        <Cards runId={id} />
-      </>
+      </Cards>
     );
   }
   if (run.status === "done" && run.document_id !== null) return null;
   if (run.status === "failed") {
     const code = run.error?.code ?? "internal";
     return (
-      <Page title="This run didn't finish">
-        <p className="mb-3 text-sm text-slate-800">
+      <Page step={3} title="This run didn't finish">
+        <Notice tone="danger" className="mb-4">
           {FAILURES[code] ?? "Something went wrong on our side. Today's quota was not used."}
-        </p>
-        <button
-          className="text-sm underline"
+        </Notice>
+        <Button
           onClick={() => {
             go({ page: "home" });
           }}
         >
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" />
           Back to your resumes
-        </button>
+        </Button>
       </Page>
     );
   }
   const current = STAGES.findIndex(([stage]) => stage === run.stage);
   return (
-    <Page title="Tailoring your resume">
+    <Page
+      step={3}
+      title="Tailoring your resume"
+      lead="This takes a little while. We may have a few questions for you."
+    >
       <ErrorNote error={error} />
-      <ol className="space-y-1 text-sm">
-        {STAGES.map(([stage, label], i) => (
-          <li
-            key={stage}
-            className={i <= current ? "font-medium text-slate-900" : "text-slate-400"}
-          >
-            {i < current ? "✓ " : i === current ? "• " : "  "}
-            {label}
-          </li>
-        ))}
-      </ol>
+      <Card>
+        <ol className="space-y-2 text-sm">
+          {STAGES.map(([stage, label], i) => {
+            const Icon = i < current ? Check : i === current ? CircleDot : Circle;
+            return (
+              <li
+                key={stage}
+                aria-current={i === current ? "step" : undefined}
+                className={`flex items-center gap-2 ${i <= current ? "font-semibold" : "text-muted"}`}
+              >
+                <Icon
+                  aria-hidden="true"
+                  className={`h-4 w-4 shrink-0 ${i < current ? "text-leaf" : ""}`}
+                />
+                {label}
+                {i < current && <span className="sr-only"> (done)</span>}
+                {i === current && <span className="text-xs font-normal text-muted">(now)</span>}
+              </li>
+            );
+          })}
+        </ol>
+      </Card>
       {run.ats != null && (
-        <div className="mt-4">
+        <div className="mt-6">
           <AtsMeter match={run.ats} compact />
-          <p className="mt-1 text-xs text-slate-500">
-            Your resume as it is now. Tailoring is next.
-          </p>
+          <p className="mt-2 text-xs text-muted">Your resume as it is now. Tailoring is next.</p>
         </div>
       )}
     </Page>

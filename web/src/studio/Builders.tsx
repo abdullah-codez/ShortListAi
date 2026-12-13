@@ -1,4 +1,6 @@
+import { Check, Plus, X } from "lucide-react";
 import { useState } from "react";
+import { buttonClass } from "../flow/styles";
 import type { NewNode } from "../api/http";
 import { ENTRY_FIELDS, filled, type EntryField } from "./entryFields";
 import { linkProblem } from "./runs";
@@ -52,19 +54,19 @@ function useEntryDraft() {
           key={key}
           aria-label={name}
           placeholder={name}
-          className="w-full rounded border border-slate-300 p-1 text-sm"
+          className="field w-full !px-2 !py-1 text-sm"
           value={values[key] ?? ""}
           onChange={(e) => {
             setValues({ ...values, [key]: e.target.value });
           }}
         />
       ))}
-      {link !== null && <p className="text-xs text-rose-600">{link}</p>}
+      {link !== null && <p className="text-xs font-semibold text-danger">{link}</p>}
       {bulletOn && (
         <input
           aria-label="First bullet"
           placeholder="Describe an accomplishment"
-          className="w-full rounded border border-slate-300 p-1 text-sm"
+          className="field w-full !px-2 !py-1 text-sm"
           value={bullet}
           onChange={(e) => {
             setBullet(e.target.value);
@@ -81,10 +83,14 @@ function Toggle({ name, on, onToggle }: { name: string; on: boolean; onToggle: (
     <button
       type="button"
       aria-pressed={on}
-      className={`rounded-full border px-2 text-xs ${on ? "border-indigo-400 bg-indigo-50 text-indigo-800" : "border-slate-300 text-slate-500"}`}
+      className={`inline-flex items-center gap-1 rounded-full border-2 px-2 text-xs ${on ? "border-ink bg-sun font-semibold" : "border-line text-muted hover:border-ink"}`}
       onClick={onToggle}
     >
-      {on ? "✓ " : "+ "}
+      {on ? (
+        <Check aria-hidden="true" className="h-3 w-3" />
+      ) : (
+        <Plus aria-hidden="true" className="h-3 w-3" />
+      )}
       {name}
     </button>
   );
@@ -106,16 +112,14 @@ function Actions({
       <button
         type="button"
         disabled={!ready}
-        className="rounded bg-indigo-600 px-2 py-0.5 text-xs text-white disabled:opacity-40"
+        className={buttonClass("primary", "sm")}
         onClick={onCreate}
       >
+        <Plus aria-hidden="true" className="h-3.5 w-3.5" />
         {label}
       </button>
-      <button
-        type="button"
-        className="rounded px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-100"
-        onClick={onCancel}
-      >
+      <button type="button" className={buttonClass("ghost", "sm")} onClick={onCancel}>
+        <X aria-hidden="true" className="h-3.5 w-3.5" />
         Cancel
       </button>
     </div>
@@ -132,7 +136,7 @@ export function NewEntryForm({
 }) {
   const { node, ready, view } = useEntryDraft();
   return (
-    <div className="ml-6 mt-1 rounded border border-indigo-200 p-2" aria-label="New entry">
+    <div className="mt-1 ml-6 rounded-lg border-2 border-ink bg-paper p-2" aria-label="New entry">
       {view}
       <Actions
         ready={ready}
@@ -174,11 +178,14 @@ export function NewSectionForm({
   }
   ready = ready && title.trim() !== "";
   return (
-    <div className="mt-2 rounded border border-indigo-200 p-2 text-sm" aria-label="New section">
+    <div
+      className="mt-2 rounded-lg border-2 border-ink bg-paper p-2 text-sm"
+      aria-label="New section"
+    >
       <input
         aria-label="Section heading"
         placeholder="Section heading"
-        className="mb-1 w-full rounded border border-slate-300 p-1 font-semibold"
+        className="field mb-1 w-full !px-2 !py-1 font-semibold"
         value={title}
         onChange={(e) => {
           setTitle(e.target.value);
@@ -197,7 +204,7 @@ export function NewSectionForm({
             type="button"
             role="radio"
             aria-checked={content === value}
-            className={`rounded px-2 text-xs ${content === value ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            className={`rounded-lg border-2 px-2 text-xs ${content === value ? "border-ink bg-sun font-semibold" : "border-transparent text-muted hover:bg-sun-soft"}`}
             onClick={() => {
               setContent(value);
             }}
@@ -212,7 +219,7 @@ export function NewSectionForm({
         <input
           aria-label={content === "bullets" ? "First bullet" : "First line"}
           placeholder={content === "bullets" ? "Describe an accomplishment" : "Add a line"}
-          className="w-full rounded border border-slate-300 p-1 text-sm"
+          className="field w-full !px-2 !py-1 text-sm"
           value={line}
           onChange={(e) => {
             setLine(e.target.value);

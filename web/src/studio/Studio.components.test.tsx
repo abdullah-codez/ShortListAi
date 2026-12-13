@@ -188,16 +188,16 @@ describe("Outline", () => {
 
   it("shows the automatic link of a contact that has none", () => {
     setup();
-    expect(screen.getByText("↗ mailto:alex@example.com (automatic)")).toBeTruthy();
+    expect(screen.getByText("Opens mailto:alex@example.com (automatic)")).toBeTruthy();
   });
 
   it("adds a bullet only once it has text, after the last bullet", async () => {
     const { send, user } = setup();
-    await user.click(screen.getByRole("button", { name: "+ Add bullet" }));
+    await user.click(screen.getByRole("button", { name: "Add bullet" }));
     await editorBox("new bullet");
     await user.keyboard("{Enter}"); // empty: nothing is sent
     expect(send).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "+ Add bullet" }));
+    await user.click(screen.getByRole("button", { name: "Add bullet" }));
     await editorBox("new bullet");
     await user.keyboard("Led the launch{Enter}");
     expect(send).toHaveBeenCalledWith([
@@ -228,8 +228,8 @@ describe("Outline", () => {
     const send = vi.fn();
     const user = userEvent.setup();
     render(<Outline root={lines} selected={null} select={() => undefined} send={send} />);
-    expect(screen.queryByRole("button", { name: "+ Add bullet" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "+ Add line" }));
+    expect(screen.queryByRole("button", { name: "Add bullet" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add line" }));
     await editorBox("new line");
     await user.keyboard("Data Basics{Enter}");
     expect(send).toHaveBeenCalledWith([
@@ -280,10 +280,10 @@ describe("Outline", () => {
 
   it("adds an entry with the parts the user turns on", async () => {
     const { send, user } = setup();
-    await user.click(screen.getByRole("button", { name: "+ Add entry" }));
+    await user.click(screen.getByRole("button", { name: "Add entry" }));
     const add = screen.getByRole("button", { name: "Add entry" });
     expect(add).toHaveProperty("disabled", true); // nothing typed: nothing to add
-    await user.click(screen.getByRole("button", { name: "+ Dates" }));
+    await user.click(screen.getByRole("button", { name: "Dates" }));
     await user.type(screen.getByRole("textbox", { name: "Title" }), "Volunteer Tutor");
     await user.type(screen.getByRole("textbox", { name: "Dates" }), "2019");
     await user.type(screen.getByRole("textbox", { name: "First bullet" }), "Taught algebra");
@@ -304,7 +304,7 @@ describe("Outline", () => {
 
   it("adds a section of plain lines after the last section", async () => {
     const { send, user } = setup();
-    await user.click(screen.getByRole("button", { name: "+ Add section" }));
+    await user.click(screen.getByRole("button", { name: "Add section" }));
     await user.type(screen.getByRole("textbox", { name: "Section heading" }), "Interests");
     await user.click(screen.getByRole("radio", { name: "Plain lines" }));
     await user.type(screen.getByRole("textbox", { name: "First line" }), "Chess, hiking");

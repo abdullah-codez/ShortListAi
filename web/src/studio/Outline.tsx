@@ -1,9 +1,21 @@
 import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import {
+  ArrowUpToLine,
+  Eye as EyeOpen,
+  EyeOff,
+  GripVertical,
+  Link2,
+  List,
+  ListOrdered,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { StudioOp } from "../api/http";
 import type { FieldStyle, Node } from "../api/types.gen";
+import { ADD_BUTTON, ICON_BUTTON } from "../flow/styles";
 import { FieldStyleBar } from "./FieldStyleBar";
 import { fieldCss } from "./fieldStyle";
 import { NewEntryForm, NewSectionForm } from "./Builders";
@@ -44,19 +56,20 @@ export function Outline({ root, ...ctx }: { root: Node } & Ctx) {
         />
       ) : (
         <button
-          className="mt-1 text-xs text-indigo-700 hover:underline"
+          className={`${ADD_BUTTON} mt-1`}
           onClick={() => {
             setAdding(true);
           }}
         >
-          + Add section
+          <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+          Add section
         </button>
       )}
     </div>
   );
 }
 
-/** A ✕ that asks before it deletes (Undo brings the node back; hide keeps it). */
+/** A bin button that asks before it deletes (Undo brings the node back; hide keeps it). */
 function DeleteButton({
   node,
   what,
@@ -72,12 +85,12 @@ function DeleteButton({
       <button
         aria-label={`Delete ${what}`}
         title={`Delete this ${what} (Undo brings it back; hide keeps it)`}
-        className="px-1 text-slate-400 hover:text-rose-600"
+        className={`${ICON_BUTTON} hover:!bg-coral-soft hover:!text-danger`}
         onClick={() => {
           setConfirming(true);
         }}
       >
-        ✕
+        <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
       </button>
     );
   }
@@ -85,7 +98,7 @@ function DeleteButton({
     <span className="flex shrink-0 items-center gap-1 text-xs">
       Delete?
       <button
-        className="rounded bg-rose-600 px-1.5 text-white"
+        className="rounded-md border-2 border-ink bg-coral px-1.5 font-semibold"
         onClick={() => {
           setConfirming(false);
           send([{ op: "delete", node_id: node.id }]);
@@ -94,7 +107,7 @@ function DeleteButton({
         Yes
       </button>
       <button
-        className="rounded px-1.5 text-slate-600 hover:bg-slate-100"
+        className="rounded-md border-2 border-transparent px-1.5 hover:bg-sun-soft"
         onClick={() => {
           setConfirming(false);
         }}
@@ -152,11 +165,12 @@ function SortableItem({ id, children }: { id: string; children: ReactNode }) {
       <button
         ref={setActivatorNodeRef}
         aria-label="Drag to reorder"
-        className="cursor-grab select-none px-1 text-slate-400"
+        title="Drag to reorder (keyboard: Space, then arrow keys)"
+        className="h-7 shrink-0 cursor-grab touch-none rounded-md text-muted select-none hover:bg-sun-soft hover:text-ink"
         {...attributes}
         {...listeners}
       >
-        ⋮⋮
+        <GripVertical aria-hidden="true" className="h-4 w-4" />
       </button>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
@@ -179,12 +193,16 @@ function Eye({ node, send }: { node: Node; send: (ops: StudioOp[]) => void }) {
     <button
       aria-label={hidden ? "Show" : "Hide"}
       title={hidden ? "Show on the page" : "Hide from the page"}
-      className="px-1 text-slate-500"
+      className={ICON_BUTTON}
       onClick={() => {
         send([{ op: hidden ? "unhide" : "hide", node_id: node.id }]);
       }}
     >
-      {hidden ? "◌" : "●"}
+      {hidden ? (
+        <EyeOff aria-hidden="true" className="h-3.5 w-3.5" />
+      ) : (
+        <EyeOpen aria-hidden="true" className="h-3.5 w-3.5" />
+      )}
     </button>
   );
 }
@@ -204,11 +222,11 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
   const takesEntries = node.fields?.type !== "skills" && (items.length > 0 || entries.length === 0);
   return (
     <section
-      className={`mb-3 rounded-md border p-2 ${ctx.selected === node.id ? "border-indigo-500" : "border-slate-200"}`}
+      className={`mb-3 rounded-lg border-2 bg-paper p-2 ${ctx.selected === node.id ? "border-sea shadow-[3px_3px_0_var(--color-sea)]" : "border-ink"}`}
     >
       <div className="mb-1 flex items-center justify-between">
         <h3
-          className="min-w-0 flex-1 font-semibold uppercase tracking-wide"
+          className="min-w-0 flex-1 font-bold tracking-wide uppercase"
           onClick={() => {
             ctx.select(node.id);
           }}
@@ -265,12 +283,13 @@ function Section({ node, ...ctx }: { node: Node } & Ctx) {
           />
         ) : (
           <button
-            className="ml-6 mt-0.5 block text-xs text-indigo-700 hover:underline"
+            className={`${ADD_BUTTON} mt-1 ml-6`}
             onClick={() => {
               setAddingEntry(true);
             }}
           >
-            + Add entry
+            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+            Add entry
           </button>
         ))}
     </section>
@@ -290,7 +309,7 @@ function Entry({ node, above, ...ctx }: { node: Node; above: Node | null } & Ctx
   const missing = ENTRY_FIELDS.filter(([key]) => fields[key] === undefined);
   const [adding, setAdding] = useState<string | null>(null);
   return (
-    <div className={`mb-2 rounded p-1 ${ctx.selected === node.id ? "bg-indigo-50" : ""}`}>
+    <div className={`mb-2 rounded-lg p-1 ${ctx.selected === node.id ? "bg-sea-soft" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div
           className="min-w-0 flex-1"
@@ -323,7 +342,7 @@ function Entry({ node, above, ...ctx }: { node: Node; above: Node | null } & Ctx
           {missing.length > 0 && adding === null && (
             <select
               aria-label="Add a field"
-              className="mt-0.5 rounded text-xs text-indigo-700"
+              className="mt-0.5 rounded-lg border-2 border-dashed border-line bg-paper px-1 text-xs font-semibold"
               value=""
               onClick={(e) => {
                 e.stopPropagation();
@@ -332,7 +351,7 @@ function Entry({ node, above, ...ctx }: { node: Node; above: Node | null } & Ctx
                 setAdding(e.target.value);
               }}
             >
-              <option value="">+ field</option>
+              <option value="">Add field…</option>
               {missing.map(([key, name]) => (
                 <option key={key} value={key}>
                   {name}
@@ -347,12 +366,12 @@ function Entry({ node, above, ...ctx }: { node: Node; above: Node | null } & Ctx
             <button
               aria-label="Merge into the entry above"
               title="Merge into the entry above (its bullets move up; its text joins the same fields)"
-              className="px-1 text-xs text-slate-500 hover:text-indigo-700"
+              className={ICON_BUTTON}
               onClick={() => {
                 ctx.send(mergeUp(node, above));
               }}
             >
-              ⤒
+              <ArrowUpToLine aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           )}
           <DeleteButton node={node} what="entry" send={ctx.send} />
@@ -371,10 +390,12 @@ function TextLine({ node, selected, select, send }: { node: Node } & Ctx) {
   const hidden = node.hidden === true;
   return (
     <div
-      className={`flex items-start gap-1 rounded p-0.5 ${selected === node.id ? "bg-indigo-50" : ""}`}
+      // While the editor is open the dot and buttons step aside to give it the width.
+      className={`flex items-start gap-1 rounded-lg p-0.5 has-[.ProseMirror]:[&>:not([data-line])]:hidden ${selected === node.id ? "bg-sea-soft" : ""}`}
     >
-      <span className="w-2 shrink-0 pt-1 text-slate-400">{node.kind === "bullet" ? "•" : ""}</span>
+      <span className="w-2 shrink-0 pt-1 text-muted">{node.kind === "bullet" ? "•" : ""}</span>
       <div
+        data-line
         className="min-w-0 flex-1"
         onClick={() => {
           select(node.id);
@@ -402,17 +423,21 @@ function ListToggle({ node, send }: { node: Node; send: (ops: StudioOp[]) => voi
     <button
       aria-label={numbered ? "Use bullets" : "Number the bullets"}
       title={numbered ? "Use bullets" : "Number the bullets"}
-      className="px-1 text-xs text-slate-500 hover:text-indigo-700"
+      className={ICON_BUTTON}
       onClick={() => {
         send([{ op: "edit_fields", node_id: node.id, fields: { list: numbered ? "" : "number" } }]);
       }}
     >
-      {numbered ? "1." : "•"}
+      {numbered ? (
+        <ListOrdered aria-hidden="true" className="h-3.5 w-3.5" />
+      ) : (
+        <List aria-hidden="true" className="h-3.5 w-3.5" />
+      )}
     </button>
   );
 }
 
-/** "+ Add bullet" (or "+ Add line" for a section of plain lines): the insert goes to the server
+/** "Add bullet" (or "Add line" for a section of plain lines): the insert goes to the server
  * only once the user saves some text. */
 function AddBullet({
   parent,
@@ -430,12 +455,13 @@ function AddBullet({
   if (!open) {
     return (
       <button
-        className="ml-6 mt-0.5 text-xs text-indigo-700 hover:underline"
+        className={`${ADD_BUTTON} mt-1 ml-6`}
         onClick={() => {
           setOpen(true);
         }}
       >
-        + Add {what}
+        <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+        Add {what}
       </button>
     );
   }
@@ -466,7 +492,7 @@ function AddBullet({
 function SkillsRow({ node, selected, select, send }: { node: Node } & Ctx) {
   return (
     <div
-      className={`mb-1 flex items-start gap-2 rounded p-0.5 ${selected === node.id ? "bg-indigo-50" : ""}`}
+      className={`mb-1 flex items-start gap-2 rounded-lg p-0.5 ${selected === node.id ? "bg-sea-soft" : ""}`}
       onClick={() => {
         select(node.id);
       }}
@@ -503,7 +529,7 @@ function SkillsRow({ node, selected, select, send }: { node: Node } & Ctx) {
 
 function HeaderBlock({ node, ...ctx }: { node: Node } & Ctx) {
   return (
-    <div className="mb-3 rounded-md border border-slate-200 p-2">
+    <div className="mb-3 rounded-lg border-2 border-ink bg-paper p-2">
       <FieldEditor
         label="name"
         value={node.fields?.name ?? ""}
@@ -531,7 +557,8 @@ function HeaderBlock({ node, ...ctx }: { node: Node } & Ctx) {
                 value={c.fields?.url ?? ""}
                 small
                 allowEmpty
-                empty={auto === null ? "+ add a link" : `↗ ${auto} (automatic)`}
+                icon={<Link2 aria-hidden="true" className="h-3 w-3 shrink-0" />}
+                empty={auto === null ? "Add a link" : `Opens ${auto} (automatic)`}
                 check={linkProblem}
                 onSave={(url) => {
                   ctx.send([{ op: "edit_fields", node_id: c.id, fields: { url } }]);
@@ -558,6 +585,7 @@ function FieldEditor({
   small = false,
   allowEmpty = false,
   empty,
+  icon,
   check,
   fieldStyle,
   onStyle,
@@ -572,6 +600,7 @@ function FieldEditor({
   small?: boolean;
   allowEmpty?: boolean;
   empty?: string;
+  icon?: ReactNode;
   check?: (value: string) => string | null;
   fieldStyle?: FieldStyle | undefined;
   onStyle?: (style: FieldStyle) => void;
@@ -582,14 +611,15 @@ function FieldEditor({
   if (draft === null) {
     return (
       <button
-        className={`block w-full text-left ${strong ? "font-medium" : ""} ${muted ? "text-slate-400 line-through" : ""} ${small ? "text-xs text-slate-500" : ""}`}
+        className={`w-full rounded-md text-left hover:bg-sun-soft ${icon === undefined ? "block" : "flex items-center gap-1"} ${strong ? "font-semibold" : ""} ${muted ? "text-muted line-through" : ""} ${small ? "text-xs text-muted" : ""}`}
         aria-label={`Edit ${label}`}
         style={fieldCss(fieldStyle)}
         onClick={() => {
           setDraft(value);
         }}
       >
-        {value === "" ? <span className="text-slate-400">{empty ?? `(${label})`}</span> : value}
+        {icon}
+        {value === "" ? <span className="text-muted">{empty ?? `(${label})`}</span> : value}
       </button>
     );
   }
@@ -610,7 +640,7 @@ function FieldEditor({
         autoFocus
         aria-label={label}
         aria-invalid={problem !== null}
-        className={`w-full rounded border p-1 text-sm normal-case tracking-normal ${problem === null ? "border-indigo-400" : "border-rose-500"}`}
+        className="field w-full !p-1 text-sm tracking-normal normal-case"
         style={fieldCss(fieldStyle)}
         value={draft}
         onBlur={() => {
@@ -624,7 +654,7 @@ function FieldEditor({
           if (e.key === "Enter") finish(true);
         }}
       />
-      {problem !== null && <p className="text-xs text-rose-600">{problem}</p>}
+      {problem !== null && <p className="text-xs font-semibold text-danger">{problem}</p>}
     </div>
   );
 }

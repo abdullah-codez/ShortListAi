@@ -1,10 +1,88 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens (docs/STUDIO.md, "Visual style"): toned-down neubrutalism. A cream, white and
+ * charcoal base; yellow is the one accent. Coral marks the primary action, and leaf / amber /
+ * danger / sea only carry meaning. No pure black, no gradients, no blurs.
+ */
+@theme {
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --color-cream: #fbf6ea;
+  --color-paper: #ffffff;
+  --color-ink: #1f1d1a;
+  --color-muted: #57534a;
+  --color-line: #d9d2c3;
+  --color-sun: #edd76c;
+  --color-sun-soft: #fbf1c4;
+  --color-coral: #ee8074;
+  --color-coral-soft: #fbe4e0;
+  --color-danger: #9f2d24;
+  --color-sea: #23629a;
+  --color-sea-soft: #dfecf7;
+  --color-leaf: #23694a;
+  --color-leaf-soft: #dcefe3;
+  --color-amber: #7a5200;
+
+  --shadow-hard: 4px 4px 0 var(--color-ink);
+  --shadow-hard-sm: 2px 2px 0 var(--color-ink);
+  --shadow-sheet: 0 0 0 2px var(--color-ink), 6px 6px 0 2px var(--color-ink);
+}
+
+@layer base {
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    line-height: 1.6;
+  }
+
+  /* One focus ring everywhere. Sea blue, not yellow: yellow on cream is below 3:1. */
+  :focus-visible {
+    outline: 2px solid var(--color-sea);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  input[type="checkbox"],
+  input[type="range"] {
+    cursor: pointer;
+  }
+
+  input[type="checkbox"],
+  input[type="range"],
+  input[type="radio"] {
+    accent-color: var(--color-ink);
+  }
+}
+
+@layer components {
+  /* Text boxes, selects and textareas. */
+  .field {
+    border: 2px solid var(--color-ink);
+    border-radius: 0.5rem;
+    background-color: var(--color-paper);
+    padding: 0.5rem 0.625rem;
+  }
+  .field::placeholder {
+    color: var(--color-muted);
+  }
+  .field:disabled {
+    opacity: 0.5;
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+}
+
 /* TipTap placeholder (studio editor): generic prompt text, never content. */
 .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;
   pointer-events: none;
-  color: #94a3b8;
+  color: var(--color-muted);
 }

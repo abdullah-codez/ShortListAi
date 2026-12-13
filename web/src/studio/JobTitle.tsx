@@ -1,3 +1,4 @@
+import { Check, CircleCheck } from "lucide-react";
 import { useState } from "react";
 import type { StudioOp } from "../api/http";
 import type { Node } from "../api/types.gen";
@@ -23,8 +24,9 @@ export function JobTitle({
   const [text, setText] = useState(title);
   if (headline !== null && current.toLowerCase().includes(title.toLowerCase())) {
     return (
-      <p className="text-xs text-slate-600" data-testid="job-title-ok">
-        Your headline has the job&apos;s title “{title}” ✓
+      <p className="flex items-start gap-1.5 text-xs font-semibold" data-testid="job-title-ok">
+        <CircleCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />
+        Your headline has the job&apos;s title “{title}”
       </p>
     );
   }
@@ -48,11 +50,11 @@ export function JobTitle({
   };
   return (
     <div
-      className="space-y-2 rounded-md border border-slate-200 p-3 text-sm"
+      className="space-y-2 rounded-lg border-2 border-ink bg-paper p-3 text-sm shadow-hard-sm"
       data-testid="job-title"
     >
-      <p className="font-medium">Job title</p>
-      <p className="text-xs text-slate-600">
+      <h3 className="font-bold">Job title</h3>
+      <p className="text-xs text-muted">
         The job is “{title}”.{" "}
         {headline !== null
           ? `Your headline says “${current}”.`
@@ -62,13 +64,15 @@ export function JobTitle({
       </p>
       <input
         aria-label="Headline"
-        className="w-full rounded border border-slate-300 px-2 py-1"
+        title="The line under your name"
+        className="field w-full !py-1"
         value={text}
         onChange={(e) => {
           setText(e.target.value);
         }}
       />
-      <Button tone="plain" onClick={apply}>
+      <Button tone="plain" size="sm" onClick={apply}>
+        <Check aria-hidden="true" className="h-3.5 w-3.5" />
         {headline !== null ? "Set headline" : "Add headline"}
       </Button>
     </div>
